@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#-instalação">Instalação</a> · <a href="#-recursos">Recursos</a> · <a href="#-como-usar">Como usar</a> · <a href="#-perguntas-frequentes">Perguntas</a> · <a href="README.md">English</a>
+  <a href="#-instalação">Instalação</a> · <a href="#-recursos">Recursos</a> · <a href="#-como-usar">Como usar</a> · <a href="#-modelos-de-orcamento">Modelos de orçamento</a> · <a href="#-perguntas-frequentes">Perguntas</a> · <a href="README.md">English</a>
 </p>
 
 ## ✨ O que faz
@@ -87,7 +87,7 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 | | Canais de venda | Os seus canais, cada um com taxa percentual, taxa fixa, imposto e faixas de preço opcionais. **Comparar canais** mostra todos lado a lado. |
 | | Arredondamento e mínimo | Pedido mínimo e quatro modos de arredondamento: Exato, Arredondar para 3 dígitos significativos, Termina em 9, Termina em 0 ou 5. O arredondamento sempre sobe. |
 | | Preço por lote | Quantidade, faixas de desconto e uma tabela com custo unitário, preço unitário, total do pedido, lucro do pedido e margem por faixa. |
-| | Folha de orçamento | **Imprimir orçamento** abre a folha detalhada ou resumida e a janela de impressão, onde dá para salvar em PDF. A folha leva seu logo, dados da empresa, condições de pagamento e cor de destaque. Escolha um dos três modelos em **Ajustes › Folha de orçamento** ou envie o seu em HTML ([como fazer, em inglês](docs/quote-templates.md)). Ao lado da prévia, cada orçamento pode ter seu próprio modelo, nomes dos itens, material, cor e fotos. |
+| | Folha de orçamento | **Imprimir orçamento** abre a folha detalhada ou resumida e a janela de impressão, onde dá para salvar em PDF. A folha leva seu logo, dados da empresa, condições de pagamento e cor de destaque. Escolha um dos três modelos em **Ajustes › Folha de orçamento** ou envie o seu em HTML ([como fazer](#-modelos-de-orcamento)). Ao lado da prévia, cada orçamento pode ter seu próprio modelo, nomes dos itens, material, cor e fotos. |
 | | Exportação | Os arquivos CSV e HTML vão para a pasta `exports`, dentro da pasta de dados do plugin. O caminho da última exportação fica sob os botões de exportar, com **Copiar caminho**, e **Ajustes › Geral** mostra a pasta. **Exportar lista**, na aba Orçamentos, grava uma linha de CSV por orçamento listado, com nome até o minuto (`quotes-AAAA-MM-DD-HHMM.csv`). Os CSV usam ";" e vírgula decimal em português, espanhol, alemão, polonês, russo e italiano, como o Excel espera, e "," com "." nos outros idiomas; **Ajustes › Geral › Separador do CSV** muda isso. Nomes de coluna, tipos de linha e yes/no ficam em inglês; os nomes dos itens seguem o idioma da página. |
 | | Valores iniciais | Em BRL, USD e EUR todo custo começa com um valor típico (preço do kWh, mão de obra, preço e vida útil da impressora, 5% de falha, 100% de markup). Outras moedas começam vazias. |
 | | Ajustes | Uma página com todos os grupos (conexões, custos, preço, canais de venda, impressoras, folha de orçamento, geral) e um índice que leva a cada um. As alterações são salvas sozinhas. |
@@ -114,6 +114,138 @@ Se outra janela alterar ou apagar o orçamento que você está editando, o rascu
   </picture>
 </p>
 
+<a id="-modelos-de-orcamento"></a>
+
+## 🧾 Modelos de orçamento em HTML
+
+Um orçamento é impresso com um dos três modelos prontos ou com o seu. Um modelo é um arquivo HTML: HTML e CSS comuns, com um nome entre chaves duplas, como `{{total}}`, onde entram os dados de cada orçamento. O plugin preenche os nomes na hora de imprimir.
+
+1. Abra **Ajustes › Folha de orçamento**, escolha o modelo mais próximo do que você quer e use **Baixar HTML**. Também dá para copiar o exemplo abaixo em um arquivo de texto e salvar como `meu-orcamento.html`.
+2. Edite o arquivo em um editor de texto ou entregue a um assistente de IA. Um pedido que funciona: *"Mude a aparência deste orçamento para … Mantenha todos os nomes entre chaves duplas exatamente como estão e devolva o arquivo inteiro."*
+3. Use **Enviar HTML**. O modelo passa a ser o padrão de todos os orçamentos, com uma amostra ao lado. A mensagem avisa se algum nome está errado ou se algo foi removido.
+4. Abra um orçamento com **Imprimir orçamento**. Em **Este orçamento**, escolha o modelo, mude o nome dos itens e adicione o material, a cor e a foto de cada um. Depois use **Imprimir ou salvar PDF** para o PDF, ou **Salvar HTML** para o orçamento pronto em um arquivo HTML.
+
+### Exemplo
+
+Este arquivo funciona do jeito que está.
+
+```html
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { margin: 14mm; }                       /* margens do papel */
+  body { margin: 0; padding: 36px; background: #fff; color: #222; font: 11pt/1.5 Georgia, serif; }
+  h1, p { margin: 0; }
+  h1 { color: {{accent}}; font-size: 24pt; line-height: 1.2; }
+  .top, .info { display: flex; justify-content: space-between; align-items: center; }
+  .top { padding-bottom: 18px; border-bottom: 4px solid {{accent}}; }
+  .info { margin: 20px 0; }
+  .logo { max-width: 160px; max-height: 72px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { color: #666; font-size: 9pt; text-align: left; border-bottom: 1px solid #222; }
+  td { padding: 12px 0; border-bottom: 1px solid #ddd; vertical-align: top; }
+  tr { break-inside: avoid; }                   /* um item nunca se divide entre páginas */
+  .photo { float: left; width: 84px; height: 84px; margin-right: 16px; object-fit: cover; }
+  .small { color: #666; font-size: 9.5pt; }
+  .right { text-align: right; }
+  .total { margin: 18px 0; color: {{accent}}; font-size: 20pt; text-align: right; }
+  .text { margin-top: 12px; white-space: pre-line; }   /* mantém as quebras de linha */
+</style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      {{#logo}}<img class="logo" src="{{logo}}" alt="">{{/logo}}
+      <h1>{{shop}}</h1>
+    </div>
+    <div class="small right">{{#contact}}<p>{{.}}</p>{{/contact}}</div>
+  </div>
+
+  <div class="info">
+    <p><strong>{{heading}}</strong><br>{{#customer}}{{labels.for}} {{customer}}{{/customer}}</p>
+    <p class="right">{{labels.date}} {{date}}{{#validUntil}}<br>{{labels.validUntil}} {{validUntil}}{{/validUntil}}</p>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>{{labels.item}}</th><th class="right">{{labels.amount}}</th></tr>
+    </thead>
+    <tbody>
+      {{#rows}}
+      <tr>
+        <td>
+          {{#photo}}<img class="photo" src="{{photo}}" alt="">{{/photo}}
+          <strong>{{label}}</strong>
+          {{#material}}<p class="small">{{labels.material}}: {{material}}</p>{{/material}}
+          {{#color}}<p class="small">{{labels.color}}: {{color}}</p>{{/color}}
+          {{#qty}}<p class="small">{{qty}} × {{unit}}</p>{{/qty}}
+        </td>
+        <td class="right">{{amount}}</td>
+      </tr>
+      {{/rows}}
+    </tbody>
+  </table>
+
+  {{#shipping}}<p class="right">{{labels.shipping}} {{shipping}}</p>{{/shipping}}
+  <p class="total">{{labels.total}} {{total}}</p>
+
+  {{#note}}<p class="text">{{note}}</p>{{/note}}
+  {{#payment}}<p class="text"><strong>{{labels.payment}}</strong><br>{{payment}}</p>{{/payment}}
+  <p class="text"><strong>Garantia</strong><br>{{field:Garantia|30 dias contra defeitos de impressão}}</p>
+  <p class="text small">{{footer}}</p>
+</body>
+</html>
+```
+
+Com dados de exemplo, ele sai assim:
+
+<p align="center"><img alt="O modelo de exemplo impresso: nome da loja e contato no topo, um item com foto, material e cor, o total, as condições de pagamento e a garantia" src="docs/screenshots/quote-design-pt-BR.png" width="640"></p>
+
+### Adapte ao seu orçamento
+
+Se você já tem um orçamento em HTML, troque cada texto que muda de um orçamento para outro pelo nome correspondente:
+
+| No seu arquivo | Escreva assim |
+|---|---|
+| `<h1>Studio Layer</h1>` | `<h1>{{shop}}</h1>` |
+| `<img src="logo.png">` | `{{#logo}}<img src="{{logo}}">{{/logo}}` |
+| `Orçamento nº 0042` | `{{heading}}` |
+| `Data: 10 nov. 2026` | `{{labels.date}}: {{date}}` |
+| `Para: Ana Souza` | `{{#customer}}{{labels.for}}: {{customer}}{{/customer}}` |
+| Um `<tr>` para cada peça | Um só `<tr>` entre `{{#rows}}` e `{{/rows}}`, com `{{label}}` e `{{amount}}` nas células. Ele se repete uma vez por item. |
+| `Total: R$ 514,00` | `{{labels.total}}: {{total}}` |
+| `Garantia: 30 dias` | `Garantia: {{field:Garantia\|30 dias}}` |
+| `color: #00675B` nos estilos | `color: {{accent}}` |
+
+Há quatro formas de escrever um nome:
+
+| Escreva | O que faz |
+|---|---|
+| `{{note}}` | Imprime o valor. |
+| `{{#note}} … {{/note}}` | Imprime o conteúdo só quando há um valor. Com `rows` e `contact`, repete uma vez por item; dentro de `contact`, `{{.}}` é cada linha. |
+| `{{^logo}} … {{/logo}}` | Imprime o conteúdo só quando não há valor. |
+| `{{field:Garantia\|30 dias}}` | Cria um texto seu. Um campo **Garantia** aparece nos Ajustes, para todos os orçamentos, e em **Este orçamento**, para um só. O texto depois da barra é o valor inicial. |
+
+### Nomes disponíveis
+
+| Onde | Nomes |
+|---|---|
+| Sua loja | `shop` (nome), `logo`, `accent` (cor de destaque), `contact` (todos os contatos, em linhas), `taxId` (CPF ou CNPJ), `phone`, `email`, `website`, `address`, `payment` (condições de pagamento), `footer` (rodapé) |
+| O orçamento | `heading` (a palavra "Orçamento" e o número), `title`, `customer` (cliente), `date`, `validUntil` (validade), `quantity`, `note` (observação) |
+| Dentro de `{{#rows}}` | `label` (nome do item), `amount` (valor), `material`, `color` (cor), `photo` (foto) e, no resumido, `qty` (quantidade) e `unit` (preço unitário) |
+| Valores | `subtotal`, `shipping` (frete), `discountNote` (aviso de desconto), `total` |
+| Legendas no idioma do plugin | `labels.for`, `labels.date`, `labels.validUntil`, `labels.item`, `labels.qty`, `labels.unitPrice`, `labels.amount`, `labels.material`, `labels.color`, `labels.subtotal`, `labels.shipping`, `labels.total`, `labels.payment` |
+| Outros | `itemized` (para `{{#itemized}}`: orçamento detalhado), `made` ("Feito com…"), `lang` (idioma) |
+
+- Escreva cada nome exatamente como na tabela, com as maiúsculas. Um nome errado sai em branco.
+- Feche todo `{{#nome}}` com o seu `{{/nome}}`, ou o arquivo é recusado.
+- Coloque imagens e fontes dentro do arquivo como URIs `data:`. Scripts, links e tudo o que vem da internet são removidos.
+- Custos, taxas, margem, pesos e tempos de impressão não têm nome, então um modelo não pode mostrá-los ao cliente.
+
+[docs/quote-templates.md](docs/quote-templates.md) (em inglês) traz os limites e as regras para o papel.
+
 ## 🔒 Privacidade e segurança
 
 Sem telemetria. Nada sai da sua máquina, a não ser as requisições ao endereço do Spoolman que você informou. O plugin só lê do Spoolman e nunca grava nele. Ele não se conecta a nenhum marketplace: as taxas dos canais são os números que você digita.
@@ -135,6 +267,7 @@ A pasta de dados dele fica em `orca_plugins/plugin_data/`, dentro da pasta de da
 | `settings.json`, `quotes.json` | Seus ajustes e orçamentos salvos. Cada arquivo tem limite de 16 MiB ao salvar; se os orçamentos passarem disso, apague os antigos. |
 | `quote-number.json` e sua cópia `.bak` | O próximo número de orçamento disponível. Apagar um orçamento ou redefinir os ajustes mantém o contador. Uma gravação interrompida pode pular um número. |
 | `quote-deletions.json` | O hash do identificador de cada orçamento apagado e um marcador aleatório. Isso impede que outra janela restaure um orçamento apagado. Só a janela que apagou aquela versão pode desfazer a exclusão. Mantenha esse arquivo junto dos orçamentos ao movê-los ou restaurá-los. |
+| `templates/`, `photos/` | Os modelos de orçamento que você enviou e as fotos dos orçamentos. Mantenha essas pastas junto de `settings.json` e `quotes.json` ao movê-los. Uma foto com mais de 30 dias que nenhum orçamento usa é apagada. |
 | `exports/` | Arquivos CSV e HTML exportados. Se o nome já existir, o próximo arquivo recebe `-2`, `-3` e assim por diante. **Copiar caminho** usa o novo nome. |
 | `plugin.log` | Um log rotativo de 512 kB com um backup. Registra capturas de mesas e erros, e nunca o endereço do seu Spoolman. |
 

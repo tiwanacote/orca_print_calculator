@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#-install">Install</a> · <a href="#-features">Features</a> · <a href="#-how-to-use">How to use</a> · <a href="#-faq">FAQ</a> · <a href="README.pt-BR.md">Português</a>
+  <a href="#-install">Install</a> · <a href="#-features">Features</a> · <a href="#-how-to-use">How to use</a> · <a href="#-quote-designs">Quote designs</a> · <a href="#-faq">FAQ</a> · <a href="README.pt-BR.md">Português</a>
 </p>
 
 ## ✨ What it does
@@ -87,7 +87,7 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 | | Sales channels | Your own channels, each with a percent fee, a fixed fee, tax and optional price tiers. **Compare channels** shows them side by side. |
 | | Rounding and minimum | A minimum order amount and four rounding modes: Exact, Round to 3 significant digits, Ends in 9, Ends in 0 or 5. Rounding always goes up. |
 | | Batch pricing | Quantity, discount tiers and a table with unit cost, unit price, order total, order profit and margin per tier. |
-| | Quote sheet | **Print quote** opens an itemised or summary sheet and the print dialog, where you can save a PDF. The sheet carries your logo, company details, payment terms and accent colour. Pick one of three designs in **Settings › Quote sheet** or upload your own HTML ([how to](docs/quote-templates.md)). Beside the preview, each quote can have its own design, row names, material, colour and photos. |
+| | Quote sheet | **Print quote** opens an itemised or summary sheet and the print dialog, where you can save a PDF. The sheet carries your logo, company details, payment terms and accent colour. Pick one of three designs in **Settings › Quote sheet** or upload your own HTML ([how to](#-quote-designs)). Beside the preview, each quote can have its own design, row names, material, colour and photos. |
 | | Export | CSV and HTML files go to the `exports` folder in the plugin's data folder. The path of the last export stays under the export buttons with **Copy path**, and **Settings › General** shows the folder. **Export list** in the Quotes tab writes one CSV row per quote shown, named to the minute (`quotes-YYYY-MM-DD-HHMM.csv`). CSV files use ";" and a decimal comma in Portuguese, Spanish, German, Polish, Russian and Italian, where Excel expects them, and "," with "." otherwise; **Settings › General › CSV separator** changes it. Column names, row kinds and yes/no stay in English; item names follow the page language. |
 | | Starting values | In BRL, USD and EUR every cost starts with a typical value (price per kWh, labour rate, printer price and lifetime, 5% failure rate, 100% markup). Other currencies start empty. |
 | | Settings | One page with every group (connections, costs, pricing, sales channels, printers, quote sheet, general) and an index that jumps to each. Changes save on their own. |
@@ -114,6 +114,138 @@ If another window edits or deletes a quote you are working on, your draft stays 
   </picture>
 </p>
 
+<a id="-quote-designs"></a>
+
+## 🧾 Quote designs in HTML
+
+A quote prints with one of three designs, or with your own. A design is one HTML file: ordinary HTML and CSS, with a name in double braces, such as `{{total}}`, wherever the data of each quote goes. The plugin fills in the names when you print.
+
+1. Open **Settings › Quote sheet**, pick the design closest to what you want and press **Download HTML**. You can also copy the example below into a text file and save it as `my-quote.html`.
+2. Edit the file in a text editor, or give it to an AI assistant. A request that works: *"Change the look of this quote to … Keep every name in double braces exactly as it is, and give me the whole file back."*
+3. Press **Upload HTML**. The design becomes the default for every quote, with a live sample beside it. The message says if a name is misspelled or if something was removed.
+4. Open a quote with **Print quote**. In **This quote**, choose the design, rename the rows and add the material, color and photo of each. Then press **Print or save PDF** for the PDF, or **Save HTML** for the finished quote as an HTML file.
+
+### Example
+
+This file works as it is.
+
+```html
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { margin: 14mm; }                       /* paper margins */
+  body { margin: 0; padding: 36px; background: #fff; color: #222; font: 11pt/1.5 Georgia, serif; }
+  h1, p { margin: 0; }
+  h1 { color: {{accent}}; font-size: 24pt; line-height: 1.2; }
+  .top, .info { display: flex; justify-content: space-between; align-items: center; }
+  .top { padding-bottom: 18px; border-bottom: 4px solid {{accent}}; }
+  .info { margin: 20px 0; }
+  .logo { max-width: 160px; max-height: 72px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { color: #666; font-size: 9pt; text-align: left; border-bottom: 1px solid #222; }
+  td { padding: 12px 0; border-bottom: 1px solid #ddd; vertical-align: top; }
+  tr { break-inside: avoid; }                   /* a row never splits between pages */
+  .photo { float: left; width: 84px; height: 84px; margin-right: 16px; object-fit: cover; }
+  .small { color: #666; font-size: 9.5pt; }
+  .right { text-align: right; }
+  .total { margin: 18px 0; color: {{accent}}; font-size: 20pt; text-align: right; }
+  .text { margin-top: 12px; white-space: pre-line; }   /* keeps line breaks */
+</style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      {{#logo}}<img class="logo" src="{{logo}}" alt="">{{/logo}}
+      <h1>{{shop}}</h1>
+    </div>
+    <div class="small right">{{#contact}}<p>{{.}}</p>{{/contact}}</div>
+  </div>
+
+  <div class="info">
+    <p><strong>{{heading}}</strong><br>{{#customer}}{{labels.for}} {{customer}}{{/customer}}</p>
+    <p class="right">{{labels.date}} {{date}}{{#validUntil}}<br>{{labels.validUntil}} {{validUntil}}{{/validUntil}}</p>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>{{labels.item}}</th><th class="right">{{labels.amount}}</th></tr>
+    </thead>
+    <tbody>
+      {{#rows}}
+      <tr>
+        <td>
+          {{#photo}}<img class="photo" src="{{photo}}" alt="">{{/photo}}
+          <strong>{{label}}</strong>
+          {{#material}}<p class="small">{{labels.material}}: {{material}}</p>{{/material}}
+          {{#color}}<p class="small">{{labels.color}}: {{color}}</p>{{/color}}
+          {{#qty}}<p class="small">{{qty}} × {{unit}}</p>{{/qty}}
+        </td>
+        <td class="right">{{amount}}</td>
+      </tr>
+      {{/rows}}
+    </tbody>
+  </table>
+
+  {{#shipping}}<p class="right">{{labels.shipping}} {{shipping}}</p>{{/shipping}}
+  <p class="total">{{labels.total}} {{total}}</p>
+
+  {{#note}}<p class="text">{{note}}</p>{{/note}}
+  {{#payment}}<p class="text"><strong>{{labels.payment}}</strong><br>{{payment}}</p>{{/payment}}
+  <p class="text"><strong>Warranty</strong><br>{{field:Warranty|30 days against printing defects}}</p>
+  <p class="text small">{{footer}}</p>
+</body>
+</html>
+```
+
+With sample data it prints like this:
+
+<p align="center"><img alt="The example design printed: shop name and contact on top, one row with photo, material and color, the total, payment terms and the warranty" src="docs/screenshots/quote-design-en.png" width="640"></p>
+
+### Fit it to your own quote
+
+If you already have a quote in HTML, replace each text that changes from quote to quote with its name:
+
+| In your file | Write this instead |
+|---|---|
+| `<h1>Studio Layer</h1>` | `<h1>{{shop}}</h1>` |
+| `<img src="logo.png">` | `{{#logo}}<img src="{{logo}}">{{/logo}}` |
+| `Quote #0042` | `{{heading}}` |
+| `Date: 10 Nov 2026` | `{{labels.date}}: {{date}}` |
+| `For: Ana Souza` | `{{#customer}}{{labels.for}}: {{customer}}{{/customer}}` |
+| A `<tr>` for each piece | One `<tr>` between `{{#rows}}` and `{{/rows}}`, with `{{label}}` and `{{amount}}` in its cells. It repeats once per row. |
+| `Total: $514.00` | `{{labels.total}}: {{total}}` |
+| `Warranty: 30 days` | `Warranty: {{field:Warranty\|30 days}}` |
+| `color: #00675B` in the styles | `color: {{accent}}` |
+
+There are four ways to write a name:
+
+| Write | What it does |
+|---|---|
+| `{{note}}` | Prints the value. |
+| `{{#note}} … {{/note}}` | Prints what is inside only when there is a value. With `rows` and `contact`, repeats it once per item; inside `contact`, `{{.}}` is each line. |
+| `{{^logo}} … {{/logo}}` | Prints what is inside only when there is no value. |
+| `{{field:Warranty\|30 days}}` | Creates a text of your own. A **Warranty** box appears in Settings, for every quote, and in **This quote**, for one quote. The text after the bar is its starting value. |
+
+### Names you can use
+
+| Where | Names |
+|---|---|
+| Your shop | `shop` (name), `logo`, `accent` (colour), `contact` (every contact detail, as lines), `taxId`, `phone`, `email`, `website`, `address`, `payment` (terms), `footer` (note) |
+| The quote | `heading` (the word "Quote" and its number), `title`, `customer`, `date`, `validUntil`, `quantity`, `note` |
+| Inside `{{#rows}}` | `label` (item name), `amount`, `material`, `color`, `photo` and, on a summary, `qty` and `unit` (unit price) |
+| Amounts | `subtotal`, `shipping`, `discountNote`, `total` |
+| Captions in the language of the plugin | `labels.for`, `labels.date`, `labels.validUntil`, `labels.item`, `labels.qty`, `labels.unitPrice`, `labels.amount`, `labels.material`, `labels.color`, `labels.subtotal`, `labels.shipping`, `labels.total`, `labels.payment` |
+| Other | `itemized` (for `{{#itemized}}`: an itemized quote), `made` ("Made with Orca Print Calculator"), `lang` |
+
+- Write each name exactly as in the table, capitals included. A misspelled name prints blank.
+- Close every `{{#name}}` with its `{{/name}}`, or the file is refused.
+- Put images and fonts inside the file as `data:` URIs. Scripts, links and anything from the internet are removed.
+- Costs, fees, margin, weights and print times have no name, so a design cannot show them to a customer.
+
+[docs/quote-templates.md](docs/quote-templates.md) has the limits and the rules for paper.
+
 ## 🔒 Privacy and safety
 
 No telemetry. Nothing leaves your machine except requests to the Spoolman address you entered. The plugin only reads from Spoolman and never writes to it. It is not connected to any marketplace: channel fees are the numbers you type.
@@ -135,6 +267,7 @@ Its data folder is under `orca_plugins/plugin_data/` inside OrcaSlicer's data fo
 | `settings.json`, `quotes.json` | Your settings and saved quotes. Each file is capped at 16 MiB when saved; if quotes grow past that, delete old ones. |
 | `quote-number.json` and its `.bak` copy | The next available quote number. Deleting a quote or resetting settings keeps this counter. An interrupted save may skip a number. |
 | `quote-deletions.json` | A hash of each deleted quote ID and a random marker. This keeps another window from bringing back a deleted quote. Only the window that deleted that revision can undo it. Keep this file with your saved quotes when moving or restoring them. |
+| `templates/`, `photos/` | The quote designs you uploaded and the photos added to quotes. Keep them with `settings.json` and `quotes.json` when moving them. A photo older than 30 days that no quote uses is deleted. |
 | `exports/` | CSV and HTML exports. If a name is taken, the next file gets `-2`, `-3` and so on. **Copy path** uses the new name. |
 | `plugin.log` | A rotating log of 512 kB with one backup. It records plate captures and errors, and never your Spoolman address. |
 

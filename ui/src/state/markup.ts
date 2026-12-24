@@ -1,5 +1,6 @@
 // Before direct markup entry, the field stored margin on price. Read these values as originally shown.
 export const MAX_MARKUP_BP = 100_000; // 1000%
+export const SLIDER_MARKUP_PCT = 500; // where the markup slider ends; the box goes on to MAX_MARKUP_BP
 export const MAX_MARGIN_BP = 9091; // marginOf(MAX_MARKUP_BP)
 
 export const marginOf = (markupBp: number): number => Math.round((markupBp * 10000) / (10000 + markupBp));

@@ -53,6 +53,21 @@ describe("the page's colours meet 4.5:1 for text, from the shared palette with t
   });
 });
 
+describe("the undo arrow", () => {
+  const arrow = readFileSync(new URL("../src/components/base/UndoArrow.vue", import.meta.url), "utf8");
+  const [light, dark] = [...arrow.matchAll(/color: (#[0-9A-F]{6});/g)].map((m) => m[1]!);
+  test("its orange is readable on every surface of its theme", () => {
+    for (const bg of ["background", "surface", "raised"]) {
+      expect(ratio(light!, palette.light[bg]!), `light on ${bg}`).toBeGreaterThanOrEqual(3); // an icon, not text
+      expect(ratio(dark!, palette.dark[bg]!), `dark on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  test("every undo arrow is UndoArrow, so none falls back to another colour", () => {
+    const SOURCES = import.meta.glob("../src/**/*.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    for (const [f, text] of Object.entries(SOURCES)) if (!f.endsWith("/UndoArrow.vue")) expect(text, f).not.toMatch(/\bI\.undo\b/);
+  });
+});
+
 describe("forced colors and checkbox accent", () => {
   test("focus and the current tab get system-colour styles of their own (box-shadow and fills are dropped there)", () => {
     const fc = css.slice(css.indexOf("@media (forced-colors: active)"));

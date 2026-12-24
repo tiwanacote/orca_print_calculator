@@ -555,7 +555,7 @@ labor rate. Channels: compared ∪ selected defs through `toChannelInput`; inval
 | `ToastHost` + `state/toast.ts` | `toast({text, tone?, action?: {label, run}, ms?})` | — | bottom-right 16px, width 360 max, stack ≤ 3, newest bottom; 5 s default, 8 s with an action; timers pause on hover/focus and restart after leaving, dismissal restores focus; errors stay until closed; `role="status"` / `role="alert"`; close button `x` |
 | `EmptyState` | `art: "plate" \| "spool" \| "quote"; title; body?` + actions slot | — | SVG from `assets/empty-*.svg` inlined at 240×160, `color: var(--opc-muted)`; title lg 500; body sm muted; max-width 360 centered |
 | `Popover` | `open: boolean; anchor: HTMLElement; label: string` + slot | `close` | `position: fixed` computed from anchor rect (never clipped by scroll containers); Esc and outside click close; focus moves to first field on open and returns to anchor on close; `role="dialog" aria-label` |
-| `ResetButton` | `label: string; defaultText: string` | `click` | `.btn.icon` with `reset` glyph, `aria-label` = t("a11y.resetTo", {label, value}) |
+| `ResetButton` | `label: string; defaultText: string` | `click` | `.btn.icon` with the `UndoArrow` arrow (orange: `#D34300` light, `#FF7B3D` dark; also in `MaterialRow`), `aria-label` = t("a11y.resetTo", {label, value}) |
 
 ### 5.3 Feature components
 
@@ -719,6 +719,9 @@ PriceSummary, top to bottom:
    settings order; problem channels suffixed " — no price"). **Rendered only when the user has 2+ channels**;
    with one channel the row is absent and the hero label carries no channel name. Row 2 grid `1fr 1fr`, gap 8:
    Stepper "Quantity" (min 1, max 100000) and PercentField "Target margin" (min 0, max 9500, step 100 bp).
+   `MarkupField` puts the foundation `Slider` under the box, over the full width: 0-500% in 5% steps, the same value as the
+   box. The box still takes up to 1000%; above 500% the slider rests at its end and the value stays. The Settings markup
+   has it too; the first-run checklist does not (its field is 128 px wide).
    Margin carries override dot/reset against defaults (quantity has no default; no dot). Under the quantity
    stepper, when `result.sparePieces > 0`: sm muted `.num` line `price.spare` ("3 spare pieces") with `title`
    `price.spareWhy`: one run makes `unitsPerSet` pieces, so the order prints the extras and pays for them.

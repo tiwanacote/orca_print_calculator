@@ -55,7 +55,7 @@ const reset = () => store.draft.overrides.targetMarkupBp === undefined ? margin.
       <span v-else-if="spare > 0 && !spareText" class="num oc-spare">{{ t("price.spare", { n: spare }) }}. {{ t('price.spareWhy', { set: store.draft.unitsPerSet, n: spare }) }}</span>
     </p>
     <MarkupField
-      id="price-margin" class="oc-markup" :model-value="markupTarget(derived.defaults)" :label="t('field.margin')" :helper="t('field.marginHelp')"
+      id="price-margin" class="oc-markup" slider :model-value="markupTarget(derived.defaults)" :label="t('field.margin')" :helper="t('field.marginHelp')"
       :default-value="original" @update:model-value="markup.set" @reset="reset"
     />
   </div>
@@ -67,8 +67,9 @@ const reset = () => store.draft.overrides.targetMarkupBp === undefined ? margin.
 .oc-note { grid-column: 1 / -1; display: grid; gap: 2px; white-space: normal; margin-top: calc(-1 * var(--oui-s1)); }
 .oc-spare { white-space: normal; }
 .oc-with { font-weight: 600; color: var(--oui-text); white-space: normal; }
-/* Markup: the field on the left, what it means beside it, so the one long explanation does not push the form down. */
-.oc-markup { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--oui-s3); align-items: start; }
+/* Markup: the field on the left, what it means beside it, so the one long explanation does not push the form down. The slider runs under both. */
+.oc-markup { grid-column: 1 / -1; }
+.oc-markup :deep(.nf) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--oui-s3); align-items: start; }
 .oc-markup :deep(.nf-head), .oc-markup :deep(.nf-box) { grid-column: 1; }
 .oc-markup :deep(.nf-help) { grid-column: 2; grid-row: 1 / span 2; margin: 0; align-self: center; }
 </style>

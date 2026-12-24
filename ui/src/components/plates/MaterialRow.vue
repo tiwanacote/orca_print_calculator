@@ -7,8 +7,8 @@ import { t } from "../../i18n";
 import { locale, store } from "../../state/store";
 import type { SlotMatchView } from "../../state/types";
 import { elOf } from "../base/el";
-import { OuiIcon, OuiSpool } from "@orca-plugins/ui-foundation/src/components";
-import * as I from "@orca-plugins/ui-foundation/src/icons";
+import UndoArrow from "../base/UndoArrow.vue";
+import { OuiSpool } from "@orca-plugins/ui-foundation/src/components";
 import SpoolPicker from "./SpoolPicker.vue";
 import { takePick, pickRequest } from "./pickRequest";
 import { clearSlot, hideInventory, presetName, hasSlotChoice, onFallback, perKg, pricedByText, viaText } from "./slots";
@@ -61,7 +61,7 @@ function useAuto(): void { clearSlot(props.match); emit("useAuto"); }
     </span>
     <span v-if="!frozen" class="actions">
       <Button :ref="(c) => (anchor = elOf(c))" severity="secondary" size="small" type="button" aria-haspopup="dialog" :aria-expanded="open ? 'true' : 'false'" @click="toggle">{{ t("match.change") }}</Button>
-      <Button v-if="showReset" text severity="secondary" type="button" class="icon-btn-sm" :aria-label="autoLabel" :title="autoLabel" @click="useAuto"><OuiIcon :icon="I.undo" /></Button>
+      <Button v-if="showReset" text severity="secondary" type="button" class="icon-btn-sm" :aria-label="autoLabel" :title="autoLabel" @click="useAuto"><UndoArrow /></Button>
     </span>
     <SpoolPicker v-if="!frozen" :match="match" :open="open" :anchor="anchor" @close="open = false" />
   </div>

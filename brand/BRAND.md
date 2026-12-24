@@ -43,6 +43,7 @@ Brand values above are for assets and docs. The plugin UI takes every colour fro
 
 ### UI rules (plugin CSS)
 - No colour literals in `ui/src`: use `--oui-*` tokens (`--oui-primary` for the accent, `--oui-warning` for warnings), or `.orca-dark` for anything else. Never `light-dark()`. `ui/tests/themeContrast.test.ts` checks the pairs from the shared palette.
+- The undo arrow is orange, `#D34300` on light and `#FF7B3D` on dark, set only in `ui/src/components/base/UndoArrow.vue`.
 - Price figure: the hero readout in the accent band, one per screen. A partial price leaves the band for the warning tint and is marked incomplete; a loss takes the danger tint.
 - The printed quote is the customer's document: white paper, the shop's own logo and rule colour (Settings, Quote sheet), ink text. It does not use the plugin's palette.
 

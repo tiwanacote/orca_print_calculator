@@ -3,6 +3,17 @@
 All notable changes to this project are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Please test
+- In the Price panel, drag the slider under **Markup**: the box and the price follow. Type 700 in the box: the slider rests at its end and the markup stays 700%.
+
+### Added
+- A slider from 0 to 500% under the Markup box, in the calculator and in Settings › Pricing. It moves in 5% steps; the box still takes any markup up to 1000%.
+
+### Changed
+- Every undo arrow (a changed cost, price or default, and a filament match set by hand) is orange: #D34300 on light, #FF7B3D on dark.
+
 ## [0.18.0] - 2026-12-24
 
 ### Please test

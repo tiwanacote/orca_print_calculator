@@ -22,7 +22,7 @@ const setShipping = (mode: ShippingMode): void => patchDefaults({ shipping: { mo
 <template>
   <div class="stack">
     <div class="form-grid">
-      <MarkupField :model-value="markupTarget(d)" :label="t('field.margin')" :helper="t('field.marginHelp')" @update:model-value="(v) => patchDefaults({ targetMarkupBp: v, targetMarginBp: marginOf(v) })" />
+      <MarkupField slider :model-value="markupTarget(d)" :label="t('field.margin')" :helper="t('field.marginHelp')" @update:model-value="(v) => patchDefaults({ targetMarkupBp: v, targetMarginBp: marginOf(v) })" />
       <SelectField :model-value="d.pretty" :label="t('field.pretty')" :options="prettyOptions()" :helper="t('pretty.help')" @update:model-value="(v) => patchDefaults({ pretty: v as PrettyMode })" />
       <MoneyField
         :model-value="d.minOrderMinor" :label="t('field.minOrder')" :digits="digits" :currency="currency" :step="major" :helper="t('field.minOrderHelp')"

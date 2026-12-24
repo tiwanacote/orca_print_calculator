@@ -10,6 +10,7 @@ export function createMockHost(name: ScenarioName): OrcaHost {
   const { state, behaviour } = buildScenario(name);
   let settings: Settings | null = state.settings;
   let quotes = state.quotes;
+  const kept = new Map<string, string>();
   // Real injected shape: onMessage registers; delivery goes through window.__orcaDispatch to every registered callback.
   const handlers: ((msg: unknown) => void)[] = [];
   (window as unknown as { __orcaDispatch?: (msg: unknown) => void }).__orcaDispatch = (msg) => handlers.forEach((fn) => fn(msg));
@@ -32,6 +33,12 @@ export function createMockHost(name: ScenarioName): OrcaHost {
         case "spoolman_fetch": return behaviour.spoolman === "offline" ? fail("unreachable", 400) : ok(spoolman(), 250);
         case "import_sliced": return importSliced(String(m.args?.name ?? ""), ok, fail);
         case "export_file": return ok({ path: `/mock/exports/${String(m.args?.name)}` });
+        case "put_file": kept.set(`${String(m.args?.kind)}/${String(m.args?.id)}`, String(m.args?.text)); return ok({}, 30);
+        case "get_file": {
+          const text = kept.get(`${String(m.args?.kind)}/${String(m.args?.id)}`);
+          return text === undefined ? fail("missing", 30) : ok({ text }, 30);
+        }
+        case "delete_file": kept.delete(`${String(m.args?.kind)}/${String(m.args?.id)}`); return ok({}, 30);
         default: return fail("unknown_command");
       }
     },

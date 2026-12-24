@@ -15,11 +15,12 @@ import { CALC_VERSION, LEGACY_CALC, PIECE_CALC } from "../engine/quote";
 import { calculationOf, defaultsDiff, defaultsFromInput, safeDigits } from "./derive";
 import { RECOVER_CODES, acceptQuotes, canApplySettings, closePreview, currency, currencyConflict, seen, derived, flushSettings, patchSettings, recoverState, setPlates, setView, store } from "./store";
 import { dismissToast, showToast } from "@orca-plugins/ui-foundation/src/components";
-import type { Draft, SavedQuote, SheetDetails } from "./types";
+import { cleanDetails } from "./sheet";
+import type { Draft, QuoteDetails, SavedQuote, SheetDetails } from "./types";
 
 const sheetNow = (): SheetDetails => {
-  const { shopName, footer, validityDays, taxId, phone, email, website, address, payment, accent } = store.settings.sheet;
-  return { shopName, footer, validityDays, taxId, phone, email, website, address, payment, accent };
+  const { shopName, footer, validityDays, taxId, phone, email, website, address, payment, accent, fields } = store.settings.sheet;
+  return { shopName, footer, validityDays, taxId, phone, email, website, address, payment, accent, ...(fields && Object.keys(fields).length ? { fields } : {}) };
 };
 
 // Error toasts persist. Dismiss only the one this recovery resolves, even if a newer error arrived meanwhile.
@@ -162,7 +163,7 @@ function draftFromQuote(q: SavedQuote): Draft | undefined {
   try {
     const plates = Object.fromEntries(q.input.plates.map((p) => [p.index, { include: p.include, copies: p.copies }]));
     return {
-      ...newDraft(store.settings), quoteId: q.id, quoteRevision: stable(q), title: q.title, customer: q.customer, note: q.note, channelId: q.channelId,
+      ...newDraft(store.settings), quoteId: q.id, quoteRevision: stable(q), title: q.title, customer: q.customer, note: q.note, details: q.details, channelId: q.channelId,
       quantity: q.input.quantity, unitsPerSet: q.input.unitsPerSet ?? 1, plates, extras: q.input.extras, discountTiers: q.input.discountTiers,
       needsReview: q.needsReview, overrides: {}, frozenPlates: q.plates, currency: q.currency, frozenInput: q.input, frozenDefaults: defaultsFromInput(q.input, safeDigits(q.currency)),
     };
@@ -340,7 +341,7 @@ async function doSave(asNew: boolean): Promise<SavedQuote | null> {
     title: store.draft.title, customer: store.draft.customer, note: store.draft.note,
     currency: currency.value, channelId: d.selectedChannelId, plates: d.snapshots, input: d.quoteInput,
     summary: { channelName: sel.name, price: sel.price, grandTotal: sel.grandTotal, marginBp: sel.marginBp, quantity: store.draft.quantity },
-    sheet: sheetNow(), id, createdAt: origin?.createdAt ?? now, updatedAt: now,
+    sheet: sheetNow(), details: store.draft.details, id, createdAt: origin?.createdAt ?? now, updatedAt: now,
   })) as Omit<SavedQuote, "no">;
   // Retire the button synchronously, but keep the operation if storage is temporarily unreadable.
   if (prior) prior.retryToast = undefined;
@@ -385,6 +386,29 @@ async function doSave(asNew: boolean): Promise<SavedQuote | null> {
     if (store.draft.gen !== gen || !isDirty()) showToast({ title: t("quote.saved", { no: quoteNo(saved.no, intlLocale()) }) });
   }, { draft: attempt });
   return attempt.saved ?? null;
+}
+
+/**
+ * Write what this quote says on its own sheet (design, row names, material, color, photos, the design's fields), and nothing else
+ * of it: the price, the number and the date the customer already has stay as issued. Returns the quote as saved, or null when it
+ * was not (persist has said why).
+ */
+export async function saveDetails(q: SavedQuote, edits: QuoteDetails): Promise<SavedQuote | null> {
+  const details = cleanDetails(edits);
+  const { details: _old, ...rest } = q;
+  const row = JSON.parse(JSON.stringify(Object.keys(details).length ? { ...rest, details } : rest)) as SavedQuote;
+  if (stable(row) === stable(q)) return q;
+  let saved: SavedQuote | null = null;
+  await persist(q.id, q, (cur) => {
+    // The sheet on screen is this same quote: it follows the write, or the reply would close it as superseded.
+    if (store.previewQuote && stable(store.previewQuote) === stable(q)) store.previewQuote = row;
+    return cur.map((x) => (x.id === q.id ? row : x));
+  }, (rows) => {
+    saved = rows.find((x) => x.id === q.id) ?? null;
+    if (saved && store.draft.quoteId === q.id && store.draft.quoteRevision === stable(q)) store.draft = { ...store.draft, details: saved.details, quoteRevision: stable(saved) };
+  });
+  if (!saved && store.previewQuote && stable(store.previewQuote) === stable(row)) store.previewQuote = q;
+  return saved;
 }
 
 export async function deleteQuote(id: string): Promise<void> {

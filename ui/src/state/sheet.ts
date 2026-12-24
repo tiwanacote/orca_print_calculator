@@ -1,5 +1,5 @@
 // Quote sheet branding: logo and company details (pure rules; the canvas work is in logoFile.ts).
-import type { SheetBrand } from "./types";
+import type { QuoteDetails, RowDetails, SheetBrand, SheetTemplate } from "./types";
 
 // The rule colour of a new quote sheet: the brand's deep green. Only the default: a colour saved in settings.json stays as stored.
 export const DEFAULT_ACCENT = "#446600";
@@ -13,3 +13,40 @@ const text = (max: number) => (v: unknown): boolean => typeof v === "string" && 
 export const BRAND_SHAPES: { [K in keyof SheetBrand]: (v: unknown) => boolean } = {
   logo: validLogo, accent: validAccent, taxId: text(40), phone: text(40), email: text(80), website: text(80), address: text(280), payment: text(280),
 };
+
+// ---- designs, the fields they add, and what one quote says on its own sheet ----
+export const KEPT_ID = /^[a-z0-9-]{8,64}$/; // core.py KEPT_ID
+export const TEMPLATE_NAME_MAX = 60;
+export const ROW_TEXT_MAX = 120;
+const FIELD_MAX = 500;
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isTemplate = (v: unknown): v is SheetTemplate => isRec(v) && typeof v.id === "string" && KEPT_ID.test(v.id) && typeof v.name === "string";
+
+export const DESIGN_SHAPES = {
+  templateId: (v: unknown): boolean => typeof v === "string",
+  templates: (v: unknown): boolean => Array.isArray(v) && v.every(isTemplate),
+  fields: (v: unknown): boolean => isRec(v) && Object.values(v).every((x) => typeof x === "string"),
+};
+
+const texts = (v: unknown, max: number): Record<string, string> =>
+  Object.fromEntries(Object.entries(isRec(v) ? v : {}).filter((e): e is [string, string] => typeof e[1] === "string").map(([k, x]) => [k, x.slice(0, max)]));
+
+/** A quote's sheet edits from a file of any age or author: what does not fit is left out, never a reason to refuse the quote.
+ *  An empty row text means "as calculated", so it is not kept; an empty field text is: it blanks the shop's one. */
+export function cleanDetails(raw: unknown): QuoteDetails {
+  if (!isRec(raw)) return {};
+  const out: QuoteDetails = {};
+  if (typeof raw.templateId === "string" && raw.templateId) out.templateId = raw.templateId;
+  const rows: Record<string, RowDetails> = {};
+  for (const [key, r] of Object.entries(isRec(raw.rows) ? raw.rows : {})) {
+    if (!/^(\d{1,6}|all)$/.test(key) || !isRec(r)) continue;
+    const row: RowDetails = {};
+    for (const k of ["label", "material", "color"] as const) if (typeof r[k] === "string" && r[k].trim()) row[k] = r[k].slice(0, ROW_TEXT_MAX);
+    if (typeof r.photo === "string" && KEPT_ID.test(r.photo)) row.photo = r.photo;
+    if (Object.keys(row).length) rows[key] = row;
+  }
+  if (Object.keys(rows).length) out.rows = rows;
+  const fields = texts(raw.fields, FIELD_MAX);
+  if (Object.keys(fields).length) out.fields = fields;
+  return out;
+}

@@ -29,11 +29,14 @@ export HOSTMOCK_OUT="$PWD/dist/audit-hostmock"
 pnpm -C ui exec vite build --config e2e/hostmock.config.mjs
 "$wrapper" orca_print_calculator node ui/e2e/verify-artifact.mjs ui/dist/index.html "$HOSTMOCK_OUT/hostmock.js" dist/artifact-check
 "$wrapper" orca_print_calculator node ui/e2e/verify-batch.mjs ui/dist/index.html "$HOSTMOCK_OUT/hostmock.js"
+"$wrapper" orca_print_calculator node ui/e2e/verify-template-print.mjs ui/dist/index.html "$HOSTMOCK_OUT/hostmock.js" dist/template-print
 ```
 
 The second check reads the browser accessibility tree in all eight languages on both sides of the batch table breakpoints. It tests
 a three-piece order that needs a ten-piece run, then an exact multiple. The order loses money in the first
 case while the unit margin stays positive. Both compact and full layouts must expose the cost and total.
+The third prints a 45-row quote to PDF with every sheet design and an uploaded one, and leaves the PDFs in
+`dist/template-print` to be looked at. It also runs from WSL with the Windows Chrome in `CHROME`.
 These checks use the packaged HTML with its content security policy. Native print dialogs and screen
 reader speech still need a host walkthrough.
 

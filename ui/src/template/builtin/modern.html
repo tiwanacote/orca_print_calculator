@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<style>
+:root { --accent: {{accent}}; --ink: #16191D; --muted: #606872; --line: #E3E6EA; --soft: #F5F6F8; }
+@page { margin: 14mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0 auto; max-width: 720px; padding: 0 36px 36px; background: #FFFFFF; color: var(--ink); font: 10.5pt/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+p, h1, h2 { margin: 0; }
+.bar { height: 8px; margin: 0 -36px 32px; background: var(--accent); }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.top > * + * { margin-left: 24px; }
+.logo { display: block; max-width: 220px; max-height: 72px; }
+.shop { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.contact { color: var(--muted); font-size: 9pt; line-height: 1.45; text-align: right; }
+.contact p { overflow-wrap: anywhere; }
+.head { margin: 36px 0 24px; }
+.head .no { color: var(--muted); font-size: 11pt; font-weight: 600; }
+.head h1 { margin-top: 2px; font-size: 30px; font-weight: 750; line-height: 1.15; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; margin: 0 0 28px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.facts div { margin-right: 40px; }
+.facts dt, .k { color: var(--muted); font-size: 8.5pt; }
+.facts dd { margin: 0; font-weight: 600; }
+.item { display: flex; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.photo { flex: none; width: 112px; height: 112px; margin-right: 18px; border-radius: 10px; background: var(--soft); object-fit: cover; }
+.what { flex: 1; min-width: 0; }
+.what h2 { font-size: 12pt; font-weight: 650; overflow-wrap: anywhere; }
+.what p { color: var(--muted); font-size: 9.5pt; }
+.price { margin-left: 18px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.price strong { font-size: 12pt; }
+.price p { color: var(--muted); font-size: 9.5pt; }
+.sums { width: 300px; max-width: 100%; margin: 20px 0 0 auto; break-inside: avoid; font-variant-numeric: tabular-nums; }
+.sums p { display: flex; justify-content: space-between; padding: 3px 0; }
+.sums .total { align-items: baseline; margin-top: 8px; padding-top: 12px; border-top: 3px solid var(--accent); font-weight: 650; }
+.sums .total strong { font-size: 24px; letter-spacing: -.02em; }
+.sums .small { display: block; color: var(--muted); font-size: 9pt; text-align: right; }
+.terms { margin-top: 32px; }
+.terms section { margin-top: 14px; break-inside: avoid; }
+.terms p { white-space: pre-line; overflow-wrap: anywhere; }
+.made { margin-top: 28px; color: var(--muted); font-size: 8.5pt; }
+@media print { body { max-width: none; padding: 0; } .bar { margin: 0 0 24px; } }
+</style>
+</head>
+<body>
+<div class="bar"></div>
+<header class="top">
+  <div>
+    {{#logo}}<img class="logo" src="{{logo}}" alt="">{{/logo}}
+    {{^logo}}<p class="shop">{{shop}}</p>{{/logo}}
+  </div>
+  <div class="contact">
+    {{#logo}}<p><strong>{{shop}}</strong></p>{{/logo}}
+    {{#contact}}<p>{{.}}</p>{{/contact}}
+  </div>
+</header>
+<div class="head">
+  <p class="no">{{heading}}</p>
+  <h1>{{title}}</h1>
+</div>
+<dl class="facts">
+  {{#customer}}<div><dt>{{labels.for}}</dt><dd>{{customer}}</dd></div>{{/customer}}
+  <div><dt>{{labels.date}}</dt><dd>{{date}}</dd></div>
+  {{#validUntil}}<div><dt>{{labels.validUntil}}</dt><dd>{{validUntil}}</dd></div>{{/validUntil}}
+  <div><dt>{{labels.qty}}</dt><dd>{{quantity}}</dd></div>
+</dl>
+{{#rows}}
+<article class="item">
+  {{#photo}}<img class="photo" src="{{photo}}" alt="">{{/photo}}
+  <div class="what">
+    <h2>{{label}}</h2>
+    {{#material}}<p>{{labels.material}}: {{material}}</p>{{/material}}
+    {{#color}}<p>{{labels.color}}: {{color}}</p>{{/color}}
+  </div>
+  <div class="price">
+    <strong>{{amount}}</strong>
+    {{#unit}}<p>{{qty}} × {{unit}}</p>{{/unit}}
+  </div>
+</article>
+{{/rows}}
+<div class="sums">
+  <p><span>{{labels.subtotal}}</span><span>{{subtotal}}</span></p>
+  {{#shipping}}<p><span>{{labels.shipping}}</span><span>{{shipping}}</span></p>{{/shipping}}
+  <p class="total"><span>{{labels.total}}</span><strong>{{total}}</strong></p>
+  {{#discountNote}}<p class="small">{{discountNote}}</p>{{/discountNote}}
+</div>
+<div class="terms">
+  {{#note}}<section><p>{{note}}</p></section>{{/note}}
+  {{#payment}}<section><p class="k">{{labels.payment}}</p><p>{{payment}}</p></section>{{/payment}}
+  {{#footer}}<section><p>{{footer}}</p></section>{{/footer}}
+</div>
+{{#made}}<p class="made">{{made}}</p>{{/made}}
+</body>
+</html>

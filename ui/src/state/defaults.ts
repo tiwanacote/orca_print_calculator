@@ -5,7 +5,7 @@ import { PRETTY_MODES } from "../engine/quotePricing";
 import { isLocale } from "../i18n";
 import type { CatalogExtra, Defaults, Draft, HostPlate, PrinterProfile, Settings } from "./types";
 import { MAX_MARGIN_BP, MAX_MARKUP_BP, presetFor } from "./markup";
-import { BRAND_SHAPES, EMPTY_BRAND } from "./sheet";
+import { BRAND_SHAPES, DESIGN_SHAPES, EMPTY_BRAND } from "./sheet";
 import { isRec } from "./validate";
 
 export const DEFAULT_PRETTY = "round" as const; // engine exports no PRETTY_DEFAULT; "round" is the closest to the spec's "whole"
@@ -119,7 +119,7 @@ const SCALARS: Record<string, (v: unknown) => boolean> = {
 export const NEXT_NO_MAX = 999_999_999;
 const NESTED: Record<string, Record<string, (v: unknown) => boolean>> = {
   spoolman: { url: (v) => typeof v === "string", picksUrl: (v) => typeof v === "string", refreshS: (v) => v === 0 || int(10, 300)(v) },
-  sheet: { shopName: (v) => typeof v === "string", footer: (v) => typeof v === "string", validityDays: int(0, 3650), nextNo: int(1, NEXT_NO_MAX), showMade: bool, ...BRAND_SHAPES },
+  sheet: { shopName: (v) => typeof v === "string", footer: (v) => typeof v === "string", validityDays: int(0, 3650), nextNo: int(1, NEXT_NO_MAX), showMade: bool, ...BRAND_SHAPES, ...DESIGN_SHAPES },
   ui: { open: (v) => isRec(v) && Object.values(v).every(bool), sheetMode: (v) => v === "itemized" || v === "summary" },
 };
 /** Names of every setting in a raw settings file that will be reset to a built-in value (for the one-time notice). */

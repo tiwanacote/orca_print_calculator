@@ -8,7 +8,7 @@ import type { SheetDetails } from "../src/state/types";
 import { parseQuotes } from "../src/state/validate";
 import { load, mount, txt } from "./priceKit";
 
-const saved: Required<SheetDetails> = {
+const saved: Required<Omit<SheetDetails, "fields">> = {
   shopName: "Shop A", footer: "Footer A", taxId: "ID A", address: "Street A", phone: "111", email: "a@example.org",
   website: "a.example.org", payment: "Deposit A", validityDays: 7, accent: "#112233",
 };

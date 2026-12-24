@@ -27,7 +27,12 @@ export type Commands = {
   spoolman_fetch: { args: { url: string }; data: SpoolmanData };
   import_sliced: { args: { name: string; b64: string }; data: { plates: HostPlate[] } };
   export_file: { args: { name: string; text: string }; data: { path: string } };
+  /** Sheet designs and row photos: files of their own in the plugin's storage, named by kind and id only. */
+  put_file: { args: { kind: KeptKind; id: string; text: string }; data: Record<string, never> };
+  get_file: { args: { kind: KeptKind; id: string }; data: { text: string } }; // `missing` when it is gone
+  delete_file: { args: { kind: KeptKind; id: string }; data: Record<string, never> };
 };
+export type KeptKind = "template" | "photo";
 export type CommandName = keyof Commands;
 
 /** Events pushed by the host. `host.kind` says why the host info changed. */
@@ -90,7 +95,7 @@ function host(): OrcaHost {
 }
 
 /** Every command times out with the code `timeout` so no spinner can wait forever: get_state 10 s (docs/ux.md 6.2), importing a big file 120 s, spoolman_fetch 30 s (the host's worst case is 25 s), the rest 25 s. */
-const TIMEOUTS: Record<CommandName, number> = { get_state: 10_000, check_requirements: 10_000, import_sliced: 120_000, save_settings: 25_000, save_quotes: 25_000, spoolman_fetch: 30_000, export_file: 25_000 };
+const TIMEOUTS: Record<CommandName, number> = { get_state: 10_000, check_requirements: 10_000, import_sliced: 120_000, save_settings: 25_000, save_quotes: 25_000, spoolman_fetch: 30_000, export_file: 25_000, put_file: 25_000, get_file: 25_000, delete_file: 25_000 };
 
 export function call<K extends CommandName>(cmd: K, args: Commands[K]["args"], timeoutMs: number = TIMEOUTS[cmd]): Promise<Commands[K]["data"]> {
   return new Promise((resolve, reject) => {

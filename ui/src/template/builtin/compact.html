@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<style>
+:root { --accent: {{accent}}; --ink: #1B1E22; --muted: #5A616A; --line: #B9BFC6; }
+@page { margin: 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 720px; padding: 24px; background: #FFFFFF; color: var(--ink); font: 9pt/1.35 Arial, "Helvetica Neue", Helvetica, sans-serif; }
+p, h1 { margin: 0; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 4px 7px; border: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+tr { break-inside: avoid; }
+.r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.frame { border-top: 4px solid var(--accent); }
+.frame td { width: 50%; }
+.logo { display: block; max-width: 150px; max-height: 40px; margin-bottom: 4px; }
+h1 { font-size: 12pt; line-height: 1.2; }
+.shop { font-size: 10.5pt; font-weight: 700; }
+.muted, .k { color: var(--muted); }
+.k { font-size: 8pt; }
+.lines { margin-top: -1px; }
+.lines th { color: var(--muted); font-size: 8pt; font-weight: 400; }
+.photo { float: left; width: 38px; height: 38px; margin-right: 7px; object-fit: cover; }
+.total td { border-top: 2px solid var(--ink); font-size: 12pt; font-weight: 700; }
+.terms { margin-top: 8px; }
+.terms p { margin-top: 4px; white-space: pre-line; overflow-wrap: anywhere; }
+.made { margin-top: 6px; color: var(--muted); font-size: 7.5pt; }
+@media print { body { max-width: none; padding: 0; } }
+</style>
+</head>
+<body>
+<table class="frame">
+  <tr>
+    <td>
+      {{#logo}}<img class="logo" src="{{logo}}" alt="">{{/logo}}
+      <p class="shop">{{shop}}</p>
+      {{#contact}}<p class="muted">{{.}}</p>{{/contact}}
+    </td>
+    <td>
+      <h1>{{heading}}</h1>
+      <p><span class="k">{{labels.date}}</span> {{date}}</p>
+      {{#validUntil}}<p><span class="k">{{labels.validUntil}}</span> {{validUntil}}</p>{{/validUntil}}
+      {{#customer}}<p><span class="k">{{labels.for}}</span> <strong>{{customer}}</strong></p>{{/customer}}
+      {{#itemized}}<p>{{title}} · <span class="k">{{labels.qty}}</span> {{quantity}}</p>{{/itemized}}
+    </td>
+  </tr>
+</table>
+<table class="lines">
+  <thead>
+    <tr>
+      <th>{{labels.item}}</th><th>{{labels.material}}</th><th>{{labels.color}}</th>
+      {{^itemized}}<th class="r">{{labels.qty}}</th><th class="r">{{labels.unitPrice}}</th>{{/itemized}}
+      <th class="r">{{labels.amount}}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{#rows}}
+    <tr>
+      <td>{{#photo}}<img class="photo" src="{{photo}}" alt="">{{/photo}}{{label}}</td><td>{{material}}</td><td>{{color}}</td>
+      {{^itemized}}<td class="r">{{qty}}</td><td class="r">{{unit}}</td>{{/itemized}}
+      <td class="r">{{amount}}</td>
+    </tr>
+    {{/rows}}
+    <tr><td class="r" colspan="{{#itemized}}3{{/itemized}}{{^itemized}}5{{/itemized}}">{{labels.subtotal}}</td><td class="r">{{subtotal}}</td></tr>
+    {{#shipping}}<tr><td class="r" colspan="{{#itemized}}3{{/itemized}}{{^itemized}}5{{/itemized}}">{{labels.shipping}}</td><td class="r">{{shipping}}</td></tr>{{/shipping}}
+    <tr class="total"><td class="r" colspan="{{#itemized}}3{{/itemized}}{{^itemized}}5{{/itemized}}">{{labels.total}}</td><td class="r">{{total}}</td></tr>
+  </tbody>
+</table>
+<div class="terms">
+  {{#discountNote}}<p class="muted">{{discountNote}}</p>{{/discountNote}}
+  {{#note}}<p>{{note}}</p>{{/note}}
+  {{#payment}}<p><strong>{{labels.payment}}:</strong> {{payment}}</p>{{/payment}}
+  {{#footer}}<p>{{footer}}</p>{{/footer}}
+</div>
+{{#made}}<p class="made">{{made}}</p>{{/made}}
+</body>
+</html>

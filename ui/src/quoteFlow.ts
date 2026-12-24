@@ -14,7 +14,10 @@ import { currentQuote, openQuote, saveQuote } from "./state/quotes";
 import { safeDigits } from "./state/derive";
 import { currencyConflict, derived, store } from "./state/store";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
-import type { SavedQuote } from "./state/types";
+import { assetsReady, designOf, loadAssets, photoData } from "./state/templates";
+import { sheetPainted } from "./template/mount";
+import { drawFile } from "./template/view";
+import type { QuoteDetails, SavedQuote } from "./state/types";
 
 export type ExportKind = "html" | "csv";
 
@@ -25,12 +28,14 @@ function priced(q: SavedQuote) {
   return result.ok && selected?.ok ? { result, selected } : null;
 }
 
-export function sheetFor(q: SavedQuote, itemized = store.settings.ui.sheetMode === "itemized"): SheetModel | null {
+/** `details`: sheet edits still being typed, in place of the saved ones. */
+export function sheetFor(q: SavedQuote, itemized = store.settings.ui.sheetMode === "itemized", details: QuoteDetails | undefined = q.details): SheetModel | null {
   const p = priced(q);
   if (!p) return null;
   return buildSheetModel({
     no: q.no, dateIso: q.updatedAt, title: q.title, customer: q.customer, note: q.note, currency: q.currency,
     plates: q.input.plates, quantity: q.input.quantity, result: p.result, selected: p.selected, sheet: { ...store.settings.sheet, ...q.sheet }, itemized,
+    details, photo: photoData,
   });
 }
 
@@ -50,6 +55,7 @@ export function savedExportBlock(q: SavedQuote): "quote.blockedNoPrice" | EditBl
 /** The CSV separator and decimal mark for an export now: the setting, else the page language (CALC-009). */
 const csvNow = () => csvFormat(store.settings.csvSeparator, currentLocale());
 
+/** The file for one quote. A design or photo of the shop's own must be loaded first (loadAssets). */
 export function exportText(q: SavedQuote, kind: ExportKind): { name: string; text: string } | null {
   const p = priced(q);
   if (!p || savedExportBlock(q)) return null;
@@ -59,7 +65,9 @@ export function exportText(q: SavedQuote, kind: ExportKind): { name: string; tex
     return { name: `${stem}.csv`, text };
   }
   const model = sheetFor(q);
-  return model ? { name: `${stem}.html`, text: sheetHtml(model) } : null;
+  if (!model) return null;
+  const { html } = designOf(q.details);
+  return { name: `${stem}.html`, text: html === null ? sheetHtml(model) : drawFile(model, html) };
 }
 
 export { isDirty, savedOf };
@@ -93,6 +101,7 @@ export async function exportQuote(kind: ExportKind, q: SavedQuote | null = null)
   if (why) { showToast({ title: t(why), tone: "error" }); return; }
   const rec = q ?? (isDirty() ? await saveQuote() : savedOf());
   if (!rec || refuse(rec) || !currentQuote(rec)) return; // a failed save already explained why
+  if (kind === "html" && !assetsReady(rec.details)) await loadAssets(rec.details);
   const file = exportText(rec, kind);
   if (!file) { showToast({ title: t("export.failed"), tone: "error" }); return; }
   await sendFile(file);
@@ -107,7 +116,7 @@ export async function exportQuoteList(quotes: readonly SavedQuote[], now: Date =
   await sendFile({ name: `quotes-${stamp}.csv`, text: buildQuoteListCsv(quotes, (q) => !savedExportBlock(q), csvNow()) });
 }
 
-async function sendFile(file: { name: string; text: string }): Promise<void> {
+export async function sendFile(file: { name: string; text: string }): Promise<void> {
   try {
     const { path } = await call("export_file", file);
     store.lastExport = path; // stays under the export buttons after the toast is gone
@@ -139,7 +148,11 @@ export function printQuote(q: SavedQuote): void {
   openQuote(q.id);
   if (store.draft.quoteId !== q.id) return;
   const sheet = showPreview(q);
-  setTimeout(() => {
-    if (store.view === "calc" && store.preview && store.previewQuote === sheet && !savedExportBlock(sheet)) window.print();
-  }, 50);
+  const shown = (): boolean => store.view === "calc" && store.preview && store.previewQuote === sheet && !savedExportBlock(sheet);
+  const print = (): void => { if (shown()) window.print(); };
+  if (plainSheet(q.details)) { setTimeout(print, 50); return; }
+  void loadAssets(q.details).then(() => { setTimeout(() => { if (shown()) void sheetPainted().then(print); }, 50); });
 }
+
+/** The classic sheet with no photo: on screen as soon as it is drawn, with nothing to read or decode first. */
+export const plainSheet = (details?: QuoteDetails): boolean => assetsReady(details) && designOf(details).html === null && !Object.values(details?.rows ?? {}).some((r) => r?.photo);

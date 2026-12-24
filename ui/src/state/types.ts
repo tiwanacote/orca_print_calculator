@@ -39,6 +39,7 @@ export type PrinterProfile = { watts: number | null; acquisitionMinor: number | 
 export type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order"; /** Units on hand at qty scale (E3); absent or null = stock not tracked. */ stockE3?: number | null };
 /** Logo (PNG/JPEG data URI or "") and company details printed on the quote sheet. */
 export type SheetBrand = { logo: string; taxId: string; phone: string; email: string; website: string; address: string; payment: string; accent: string };
+export type SheetTemplate = { id: string; name: string };
 export type Defaults = {
   energyPerKwh: string | null; // canonical "0.95" (dot decimal, major units); null = not set
   failureBp: number; failureMode: FailureMode; failureIncludesMachine: boolean;
@@ -61,7 +62,11 @@ export type Settings = {
   slotSpools: Record<string, SlotSpool>;
   manualPrices: Record<string, number>; // key = preset; minor units per kg
   extrasCatalog: CatalogExtra[];
-  sheet: { shopName: string; footer: string; validityDays: number; nextNo: number; /** The "Made with Orca Print Calculator" line; absent in older files (shown). */ showMade?: boolean } & SheetBrand;
+  sheet: { shopName: string; footer: string; validityDays: number; nextNo: number; /** The "Made with Orca Print Calculator" line; absent in older files (shown). */ showMade?: boolean;
+    /** Sheet design in use: a built-in id or one of `templates`. Absent: the classic one. The HTML of `templates` is kept in files of its own, never here. */
+    templateId?: string; templates?: SheetTemplate[];
+    /** Texts for the fields a design adds ({{field:Name}}), by name; a quote can override each. */
+    fields?: Record<string, string> } & SheetBrand;
   ui: { open: Record<string, boolean>; sheetMode: "itemized" | "summary" };
   /** Rows from an older or hand-edited file that this version could not read. Written back untouched, never deleted. */
   invalid?: Record<string, unknown>;
@@ -86,7 +91,12 @@ export type PlateSnapshot = {
   })[];
 };
 /** Frozen with a saved quote. The logo is not: it is large and belongs to the shop, so it always comes from settings. */
-export type SheetDetails = { shopName: string; footer: string; validityDays: number } & Partial<Omit<SheetBrand, "logo">>;
+export type SheetDetails = { shopName: string; footer: string; validityDays: number; fields?: Record<string, string> } & Partial<Omit<SheetBrand, "logo">>;
+/** What the customer reads on one row of the sheet, typed for this quote. `photo` is the id of a kept file. */
+export type RowDetails = { label?: string; material?: string; color?: string; photo?: string };
+/** Sheet edits that belong to one quote. Row keys: the plate index (itemized sheet) or "all" (the summary's single row).
+ *  Read it through cleanDetails: it comes from a file. */
+export type QuoteDetails = { templateId?: string; rows?: Record<string, RowDetails>; fields?: Record<string, string> };
 export type SavedQuote = {
   /** Saved while a field was invalid. Only its last valid value was persisted. */
   needsReview?: boolean;
@@ -97,6 +107,7 @@ export type SavedQuote = {
   summary: { channelName: string; price: number; grandTotal: number; marginBp: number; quantity: number };
   /** Shop name, footer and validity as they were at save time. Absent on quotes saved before this field existed (the sheet then uses today's settings). */
   sheet?: SheetDetails;
+  details?: QuoteDetails;
 };
 export type Draft = {
   needsReview?: boolean;
@@ -104,6 +115,8 @@ export type Draft = {
   gen: number;
   initialTitle?: string;
   quoteId: string | null; title: string; customer: string; note: string;
+  /** The saved quote's own sheet edits, carried so that saving the calculation keeps them. Changed only by saveDetails. */
+  details?: QuoteDetails;
   /** Exact row opened or saved by this draft. Follows draft Undo, never sent to the host. */
   quoteRevision?: string;
   channelId: string; quantity: number; unitsPerSet: number;

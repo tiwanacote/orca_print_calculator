@@ -4,10 +4,11 @@
 import { count, date, money, percent, quoteNo, quoteTitle } from "./format";
 import { currentLocale, intlLocale, t } from "./i18n";
 import type { ChannelOk, QuoteOk, QuotePlate } from "./engine/quote";
-import { DEFAULT_ACCENT, validAccent, validLogo } from "./state/sheet";
-import type { SheetBrand } from "./state/types";
+import { DEFAULT_ACCENT, cleanDetails, validAccent, validLogo } from "./state/sheet";
+import type { QuoteDetails, SheetBrand } from "./state/types";
 
-export type SheetRow = { label: string; qty: string; unit: string; amount: string };
+/** `key`: the row's place in QuoteDetails.rows. Material, color and photo are only ever what the user put on this quote. */
+export type SheetRow = { key: string; label: string; qty: string; unit: string; amount: string; material: string; color: string; photo: string };
 export type SheetModel = {
   lang: string; shop: string; heading: string; dateLabel: string; dateValue: string; validLabel: string; validValue: string;
   forLabel: string; customer: string; title: string; quantityLine: string; itemized: boolean;
@@ -16,11 +17,15 @@ export type SheetModel = {
   discountNote: string; total: { label: string; value: string }; note: string; footer: string; made: string;
   /** Branding: logo data URI ("" = none), company lines under the shop name, accent color, payment block. */
   logo: string; contact: string[]; accent: string; payment: { label: string; text: string } | null;
+  /** The same shop details one by one, the piece count and the texts of a design's own fields, for designs that place them apart. */
+  reach: { taxId: string; phone: string; email: string; website: string; address: string }; quantity: string; fields: Record<string, string>;
 };
 export type SheetSource = {
   no: number | null; dateIso: string; title: string; customer: string; note: string; currency: string;
   plates: QuotePlate[]; quantity: number; result: QuoteOk; selected: ChannelOk;
-  sheet: { shopName: string; footer: string; validityDays: number; showMade?: boolean } & Partial<SheetBrand>; itemized: boolean;
+  sheet: { shopName: string; footer: string; validityDays: number; showMade?: boolean; fields?: Record<string, string> } & Partial<SheetBrand>; itemized: boolean;
+  /** This quote's own sheet edits, and the picture behind a photo id ("" while it is not loaded). */
+  details?: QuoteDetails; photo?: (id: string) => string;
 };
 
 /** Split `total` across `weights` so the parts sum exactly to `total` (largest remainder; ties to the earlier index). */
@@ -61,6 +66,7 @@ export function brandOf(b: Partial<SheetBrand>): Pick<SheetModel, "logo" | "cont
     accent: validAccent(b.accent) ? b.accent : DEFAULT_ACCENT, payment: payment ? { label: t("sheet.payment"), text: payment } : null,
   };
 }
+const reachOf = (b: Partial<SheetBrand>): SheetModel["reach"] => ({ taxId: str(b.taxId).trim(), phone: str(b.phone).trim(), email: str(b.email).trim(), website: str(b.website).trim(), address: str(b.address).trim() });
 
 /** A made-up one-line quote that shows the shop's own details: the live preview in Settings. */
 export function sampleSheetModel(sheet: SheetSource["sheet"], currency: string): SheetModel {
@@ -73,10 +79,11 @@ export function sampleSheetModel(sheet: SheetSource["sheet"], currency: string):
     dateLabel: t("sheet.date"), dateValue: date(now.toISOString(), loc), validLabel: t("sheet.validUntil"), validValue: days(sheet.validityDays) > 0 ? date(end, loc) : "",
     forLabel: t("sheet.for"), customer: t("sheet.sampleCustomer"), title: t("sheet.sampleTitle"), quantityLine: "", itemized: false,
     head: { item: t("sheet.item"), qty: t("sheet.qty"), unit: t("sheet.unitPrice"), amount: t("sheet.amount") },
-    rows: [{ label: t("sheet.sampleTitle"), qty: count(qty, loc), unit: money(unit, currency, loc), amount: money(unit * qty, currency, loc) }],
+    rows: [{ key: "all", label: t("sheet.sampleTitle"), qty: count(qty, loc), unit: money(unit, currency, loc), amount: money(unit * qty, currency, loc), material: "", color: "", photo: "" }],
+    quantity: count(qty, loc), fields: { ...sheet.fields },
     subtotal: { label: t("sheet.subtotal"), value: money(unit * qty, currency, loc) }, shipping: null, discountNote: "",
     total: { label: t("sheet.total"), value: money(unit * qty, currency, loc) }, note: "", footer: str(sheet.footer), made: sheet.showMade === false ? "" : t("sheet.made"),
-    ...brandOf(sheet),
+    ...brandOf(sheet), reach: reachOf(sheet),
   };
 }
 
@@ -87,10 +94,16 @@ export function buildSheetModel(s: SheetSource): SheetModel {
   const quantity = s.quantity;
   const title = quoteTitle(s, loc);
   const included = s.plates.filter((p) => p.include);
+  const own = cleanDetails(s.details);
+  const row = (key: string, r: Pick<SheetRow, "label" | "qty" | "unit" | "amount">): SheetRow => {
+    const d = own.rows?.[key] ?? {};
+    const photo = d.photo ? s.photo?.(d.photo) ?? "" : "";
+    return { key, ...r, label: d.label ?? r.label, material: d.material ?? "", color: d.color ?? "", photo: validLogo(photo) ? photo : "" };
+  };
   const rows: SheetRow[] = s.itemized
     ? splitLargestRemainder(sel.orderTotal, included.map((p) => s.result.plates.find((r) => r.index === p.index)?.totalMinor ?? 0))
-      .map((amount, i) => ({ label: plateLabel(included[i]!), qty: "", unit: "", amount: m(amount) }))
-    : [{ label: title, qty: count(quantity, loc), unit: m(sel.price), amount: m(sel.orderTotal) }];
+      .map((amount, i) => row(String(included[i]!.index), { label: plateLabel(included[i]!), qty: "", unit: "", amount: m(amount) }))
+    : [row("all", { label: title, qty: count(quantity, loc), unit: m(sel.price), amount: m(sel.orderTotal) })];
   const end = validUntil(new Date(s.dateIso).getTime(), s.sheet.validityDays);
   return {
     lang: currentLocale(), shop: str(s.sheet.shopName),
@@ -104,7 +117,8 @@ export function buildSheetModel(s: SheetSource): SheetModel {
     shipping: sel.shippingCharged > 0 ? { label: t("sheet.shipping"), value: m(sel.shippingCharged) } : null,
     discountNote: sel.flags.discounted ? t("sheet.discountNote", { pct: percent(sel.effectiveDiscountBp, loc) }) : "",
     total: { label: t("sheet.total"), value: m(sel.grandTotal) }, note: s.note, footer: str(s.sheet.footer), made: s.sheet.showMade === false ? "" : t("sheet.made"),
-    ...brandOf(s.sheet),
+    quantity: count(quantity, loc), fields: { ...s.sheet.fields, ...own.fields },
+    ...brandOf(s.sheet), reach: reachOf(s.sheet),
   };
 }
 
@@ -127,10 +141,15 @@ td{padding:8px 0;border-bottom:1px solid ${PAPER.line};font-variant-numeric:tabu
 .total{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding:10px 12px;background:${PAPER.band};border-top:2px solid var(--accent,${PAPER.rule});font-weight:600}
 .total strong{font-size:22px;font-weight:700;letter-spacing:-.01em;color:${PAPER.fg};font-variant-numeric:tabular-nums}
 p.n{margin:12px 0 0;white-space:pre-wrap}
+td .small{display:block}.photo{display:block;max-width:120px;max-height:120px;margin-top:6px}
 @page{margin:16mm}@media print{body{color:#000;background:none}.muted,.small,th{color:#000}main{padding:0}.total{background:none}.total strong{color:#000}}
 `;
 
 const dl = (a: string, b: string) => (b ? `<span><span class="muted">${esc(a)}</span> ${esc(b)}</span>` : "<span></span>");
+
+/** "PLA · White", or whichever of the two the quote has. */
+export const rowDetail = (r: SheetRow): string => [r.material, r.color].filter(Boolean).join(" · ");
+const itemCell = (r: SheetRow): string => `<td>${esc(r.label)}${rowDetail(r) ? `<span class="small">${esc(rowDetail(r))}</span>` : ""}${r.photo ? `<img class="photo" alt="" src="${esc(r.photo)}">` : ""}</td>`;
 
 /** Standalone HTML: inline style, no scripts, no external resources, every string escaped. */
 export function sheetHtml(m: SheetModel): string {
@@ -138,8 +157,8 @@ export function sheetHtml(m: SheetModel): string {
     ? `<tr><th>${esc(m.head.item)}</th><th class="r">${esc(m.head.amount)}</th></tr>`
     : `<tr><th>${esc(m.head.item)}</th><th class="r">${esc(m.head.qty)}</th><th class="r">${esc(m.head.unit)}</th><th class="r">${esc(m.head.amount)}</th></tr>`;
   const rows = m.rows.map((r) => (m.itemized
-    ? `<tr><td>${esc(r.label)}</td><td class="r">${esc(r.amount)}</td></tr>`
-    : `<tr><td>${esc(r.label)}</td><td class="r">${esc(r.qty)}</td><td class="r">${esc(r.unit)}</td><td class="r">${esc(r.amount)}</td></tr>`)).join("");
+    ? `<tr>${itemCell(r)}<td class="r">${esc(r.amount)}</td></tr>`
+    : `<tr>${itemCell(r)}<td class="r">${esc(r.qty)}</td><td class="r">${esc(r.unit)}</td><td class="r">${esc(r.amount)}</td></tr>`)).join("");
   const body = [
     `<div class="top"><div>${m.logo ? `<img class="logo" alt="" src="${esc(m.logo)}">` : ""}<span class="shop">${esc(m.shop)}</span>${m.contact.map((c) => `<p class="co">${esc(c)}</p>`).join("")}</div><span class="no">${esc(m.heading)}</span></div>`,
     `<div class="meta">${dl(m.forLabel, m.customer)}${dl(m.dateLabel, m.dateValue)}</div>`,

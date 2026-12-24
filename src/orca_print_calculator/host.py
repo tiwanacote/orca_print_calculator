@@ -265,6 +265,7 @@ class Host:
         self.notes = {"restored": [], "reset": []}  # store files restored from .bak or reset; told once
         self.busy = set()        # store files another window held at the last load: unloaded, asked again
         self.no_lock = set()     # store files on a folder that cannot lock: never written
+        self.pruned = False      # unused row photos are looked for once per session
 
     # -- UI thread
     def storage(self):
@@ -489,6 +490,7 @@ class Host:
 
     def state(self):
         settings, quotes = self.load(core.SETTINGS_FILE, dict), self.load(core.QUOTES_FILE, list)
+        self.prune_photos(quotes)
         unreadable = [key for key, name in (("settings", core.SETTINGS_FILE), ("quotes", core.QUOTES_FILE))
                       if name in self.unreadable or name in self.unloaded]  # null + listed here = "can't read", not "first run"
         notes, self.notes = self.notes, {"restored": [], "reset": []}
@@ -500,6 +502,18 @@ class Host:
                 "noLock": [STORE_KEYS[n] for n in (core.SETTINGS_FILE, core.QUOTES_FILE) if n in self.no_lock],
                 # where export_file writes (core.write_export); None until OrcaSlicer gives a storage folder
                 "exportsDir": os.path.join(self.storage(), core.EXPORT_DIR) if self.storage() else None}
+
+    def prune_photos(self, quotes):
+        """Once per session, and only against a quote list that was really read. Never in the way of loading."""
+        if self.pruned or not isinstance(quotes, list) or not self.storage():
+            return
+        self.pruned = True
+        try:
+            gone = core.prune_photos(self.storage(), quotes)
+            if gone:
+                log.info("deleted %d row photo(s) no quote uses", gone)
+        except Exception as exc:
+            log.warning("row photos not pruned (%s)", type(exc).__name__)
 
     def on_message(self, page, data):
         self.page = page
@@ -806,6 +820,21 @@ def cmd_export_file(host, args, rid):
         raise core.CoreError("bad_name", str(exc)) from exc
 
 
+def cmd_put_file(host, args, rid):
+    """Keep a sheet design or a row photo. The page names a kind and an id, never a path."""
+    core.put_kept(host.storage_or_raise(), _arg(args, "kind", str), _arg(args, "id", str), _arg(args, "text", str))
+    return {}
+
+
+def cmd_get_file(host, args, rid):
+    return {"text": core.get_kept(host.storage_or_raise(), _arg(args, "kind", str), _arg(args, "id", str))}
+
+
+def cmd_delete_file(host, args, rid):
+    core.delete_kept(host.storage_or_raise(), _arg(args, "kind", str), _arg(args, "id", str))
+    return {}
+
+
 COMMANDS = {
     "get_state": cmd_get_state,
     "check_requirements": cmd_check_requirements,
@@ -814,4 +843,7 @@ COMMANDS = {
     "spoolman_fetch": cmd_spoolman_fetch,
     "import_sliced": cmd_import_sliced,
     "export_file": cmd_export_file,
+    "put_file": cmd_put_file,
+    "get_file": cmd_get_file,
+    "delete_file": cmd_delete_file,
 }

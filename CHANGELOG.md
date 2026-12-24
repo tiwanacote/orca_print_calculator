@@ -6,9 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Please test
+- In **Settings › Quote sheet**, pick **Modern** under Design and print a saved quote to PDF. Then press **Download HTML**, change a colour or a text in the file, press **Upload HTML** and print again: the PDF has your design, with no part of the app on it. Printing in OrcaSlicer on Windows and Linux is not verified yet.
+- Open a quote with **Print quote**, and in **This quote** press **Fill in material and color**, rename a row and add a photo. Print, close it and open it again: everything is still there, and other quotes are unchanged.
 - In the Price panel, drag the slider under **Markup**: the box and the price follow. Type 700 in the box: the slider rests at its end and the markup stays 700%.
 
 ### Added
+- Quote designs. **Settings › Quote sheet** has three to pick from (Classic, which is the sheet you know, Modern and Compact) and takes your own: download any of them as HTML, edit it by hand or with an AI assistant, and upload it. The downloaded file explains every value it can use. A design can ask for its own texts, such as a warranty, with a value for every quote and another for one quote. Scripts, links and anything from the internet are taken out of an uploaded design, and the page says what it removed. See `docs/quote-templates.md`.
+- **This quote**, a panel beside the preview: the design of that one quote and, for each row, the name, material, color and a photo. Changes show on the sheet as you type and are saved with that quote alone when you print, export or leave. They do not change its price, number or date. Quotes saved earlier print as before.
 - A slider from 0 to 500% under the Markup box, in the calculator and in Settings › Pricing. It moves in 5% steps; the box still takes any markup up to 1000%.
 
 ### Changed

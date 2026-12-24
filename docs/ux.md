@@ -818,6 +818,14 @@ HTML` (`export_file`), then the sheet centered on `--opc-raised` page background
 white paper look in both themes (sheet uses its own light tokens: bg `#FFFFFF`, fg `#2B2B2B`, muted `#5C6664`,
 rule `#00675B`, total `#8A5800`). Stale or imported-plates warnings show above the sheet (never printed).
 
+**QuoteDetailsPanel** ("This quote", `.app-chrome`): beside the sheet from 1100 px, 320 px wide and sticky; above it when narrower, at
+most 44vh tall, so the sheet stays in sight. Fields: Design (Select: "Default ({name})", then every design), then per sheet row the
+name (placeholder: the name the row has on its own), material, color and photo, then the texts the design asks for. "Fill in material
+and color" takes the plate's materials and a plain word for each filament color, fills empty boxes only, and is hidden when there is
+nothing to fill. Edits show on the sheet at once. They are written by `saveDetails` on Print, Save HTML and on leaving the preview:
+only `SavedQuote.details` changes, never the price, the number or `updatedAt`. If the write fails nothing prints and the text stays.
+Escape inside the panel does not close the preview. Print is disabled while a design or a photo is still being read.
+
 **QuoteSheet** content and rules: §9.
 
 #### Settings (T4.6) — `SettingsView.vue` + `settings/*.vue`, `FirstRunChecklist.vue`
@@ -842,7 +850,8 @@ Groups (anchor ids `settings-<id>`):
    Printer price, Lifetime (h), remove (`trash`, undo). Current printer row first with Badge neutral "Current".
    Helper: "Smart-plug kWh ÷ print hours × 1000 gives your printer's real average power."
 6. **extras** — catalog table: Name, Unit cost, Quantity, Applies to, remove; `+ Catalog item`.
-7. **sheet** — Shop name (text, max 60), Footer note (textarea 3 rows, max 280), Validity (days, 0 = no date),
+7. **sheet** — Design (TemplateGallery: a radio card per design with a small live sheet; Upload HTML, Download HTML; for the shop's own
+   ones also a name and Delete with Undo; then the texts the design in use asks for), Shop name (text, max 60), Footer note (textarea 3 rows, max 280), Validity (days, 0 = no date),
    Next quote number (integer ≥ 1).
 8. **language** — Language select; Currency (only editable when Spoolman is not connected: text input ISO code,
    3 letters, validated with `Intl.NumberFormat`; when connected: read-only "{cur} from Spoolman"). If
@@ -1854,6 +1863,21 @@ explicit whitelist object (`SheetModel`), never by hiding fields of the internal
 - Under a separate export lock, the host appends `-2`, `-3` and subsequent suffixes to colliding file names.
   This applies to individual quotes and to repeated list exports in the same minute. Copy path uses the
   host's returned path.
+
+### 9.2b Designs
+
+`docs/quote-templates.md` is the format. The classic design is `QuoteSheet.vue` and `sheetHtml`; every other one is HTML in
+`ui/src/template/`: `engine.ts` puts the `SheetModel` in (always escaped), `sanitize.ts` rebuilds the result from an allow list of
+elements and attributes, and `TemplateSheet.vue` mounts it in a shadow root. Not an iframe: `window.print()` prints the whole page, and
+a frame would be cut at the page edge. The sanitizer runs after the values are in, because the page allows inline scripts and an
+`onclick` in a design could reach `window.orca`. A saved HTML file carries its own policy that allows no script and no network.
+
+Which design a quote uses: its own (`details.templateId`), else `settings.sheet.templateId`, else classic. One that cannot be read gives
+way to the next, with a line above the sheet. Designs and photos are files of the host (`put_file`, `get_file`, `delete_file`):
+`templates/` up to 1 MB each, `photos/` up to 600 kB each. `settings.json` and `quotes.json` hold only their ids. A photo no quote has used
+for 30 days is deleted.
+
+A design sees only what §9.1 allows, plus what the user typed for the row (name, material, color, photo).
 
 ### 9.3 CSV (internal, `quote-0042.csv`)
 

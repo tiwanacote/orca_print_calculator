@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Customer sheet (docs/ux.md §9). Renders only the SheetModel whitelist; always light, it is paper.
-import type { SheetModel } from "../../quoteExport";
+import { rowDetail, type SheetModel } from "../../quoteExport";
 defineProps<{ model: SheetModel }>();
 </script>
 
@@ -29,7 +29,7 @@ defineProps<{ model: SheetModel }>();
       </thead>
       <tbody>
         <tr v-for="(r, i) in model.rows" :key="i">
-          <td>{{ r.label }}</td>
+          <td>{{ r.label }}<span v-if="rowDetail(r)" class="small detail">{{ rowDetail(r) }}</span><img v-if="r.photo" class="photo" :src="r.photo" alt=""></td>
           <template v-if="!model.itemized"><td class="r">{{ r.qty }}</td><td class="r">{{ r.unit }}</td></template>
           <td class="r">{{ r.amount }}</td>
         </tr>
@@ -58,6 +58,8 @@ defineProps<{ model: SheetModel }>();
 .no, .mu, .small { color: var(--mu); }
 .no { font-size: var(--oui-text-lg); font-weight: 600; letter-spacing: .01em; color: var(--ink); white-space: nowrap; }
 .small { font-size: var(--oui-text-sm); margin-top: 4px; }
+.detail { display: block; margin-top: 0; }
+.photo { display: block; max-width: 120px; max-height: 120px; margin-top: 6px; }
 .meta { margin-top: 6px; }
 .rule { border: 0; border-top: 2px solid var(--rule); margin: 12px 0; }
 .title { font-size: var(--oui-text-lg); font-weight: 650; margin: 0 0 8px; }

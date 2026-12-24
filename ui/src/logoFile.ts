@@ -1,10 +1,10 @@
-// Picked image file -> small PNG/JPEG data URI for the quote sheet. Re-encoding through a canvas drops metadata and
+// Picked image file -> small PNG/JPEG data URI for the quote sheet: the shop's logo, or the photo of one row. Re-encoding through a canvas drops metadata and
 // anything that is not pixels. Data URIs only: the page's CSP allows no blob: or remote images.
 import { MAX_LOGO_CHARS, validLogo } from "./state/sheet";
 
 const MAX_FILE = 5 * 1024 * 1024;
-const MAX_W = 480;
-const MAX_H = 240;
+const LOGO = [480, 240] as const;
+const PHOTO = [800, 800] as const; // about 7 cm at print resolution
 export type LogoError = "type" | "size" | "read";
 
 const readAsDataUrl = (f: File): Promise<string> => new Promise((ok, bad) => {
@@ -20,12 +20,16 @@ const loadImage = (src: string): Promise<HTMLImageElement> => new Promise((ok, b
   img.src = src;
 });
 
-export async function logoFromFile(f: File): Promise<{ ok: true; logo: string } | { ok: false; error: LogoError }> {
+type Picked = { ok: true; logo: string } | { ok: false; error: LogoError };
+export const logoFromFile = (f: File): Promise<Picked> => imageFromFile(f, LOGO);
+export const photoFromFile = (f: File): Promise<Picked> => imageFromFile(f, PHOTO);
+
+async function imageFromFile(f: File, [maxW, maxH]: readonly [number, number]): Promise<Picked> {
   if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return { ok: false, error: "type" };
   if (f.size > MAX_FILE) return { ok: false, error: "size" };
   try {
     const img = await loadImage(await readAsDataUrl(f));
-    const k = Math.min(1, MAX_W / img.naturalWidth, MAX_H / img.naturalHeight);
+    const k = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * k));

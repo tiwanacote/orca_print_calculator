@@ -61,6 +61,11 @@ LOAD_WAIT = 2.0    # a load is shorter: get_state reads two files inside the pag
 BAK_SUFFIX = ".bak"  # the previous good copy of a store file, kept by every save
 EXPORT_DIR = "exports"
 EXPORT_EXTENSIONS = (".html", ".csv")
+# What the quote sheet needs and settings.json / quotes.json are too small (and rewritten too often) for: the user's own
+# sheet designs (HTML) and the photos of quote rows (data URIs, as text). kind -> (folder, extension, size cap).
+KEPT_FILES = {"template": ("templates", ".html", 1024 * 1024), "photo": ("photos", ".txt", 600 * 1024)}
+KEPT_ID = re.compile(r"[a-z0-9-]{8,64}")
+PHOTO_KEEP = 30 * 24 * 3600  # seconds a photo no quote names is kept: an Undo or another window may still want it
 
 _DENY_COMPONENTS = frozenset({"conf", "config", "secret", "secrets", "cert", "certs"})
 _DENY_SUFFIXES = (".conf", ".ini")
@@ -1227,3 +1232,84 @@ def write_export(storage_dir, name, text):
             target = folder / safe_export_name(stem[:EXPORT_NAME_MAX - len(end)] + end)
         _atomic_write(target, data)
     return str(target)
+
+
+# -------------------------------------------------------------- sheet designs and row photos
+
+def _kept_path(storage_dir, kind, file_id):
+    """Where a kept file lives. The page only ever names a kind and an id: no path, name or extension of its own."""
+    if kind not in KEPT_FILES or not isinstance(file_id, str) or not KEPT_ID.fullmatch(file_id):
+        raise CoreError("bad_name", "kept file")
+    folder_name, ext, _ = KEPT_FILES[kind]
+    folder = Path(storage_dir) / folder_name
+    target = folder / (file_id + ext)
+    if folder.is_symlink() or target.is_symlink():
+        raise CoreError("denied", "%s is a symlink" % folder_name)
+    return target
+
+
+def put_kept(storage_dir, kind, file_id, text):
+    """Write one design or photo. An id always names the same content (the page makes a new one per upload), so two
+    windows never fight over a file and no lock is needed."""
+    target = _kept_path(storage_dir, kind, file_id)
+    if not isinstance(text, str):
+        raise CoreError("bad_text", "str expected")
+    data = text.encode("utf-8", "replace")  # a lone surrogate from the page must not break the save
+    if len(data) > KEPT_FILES[kind][2]:
+        raise CoreError("too_large", kind)
+    _atomic_write(target, data)
+
+
+def get_kept(storage_dir, kind, file_id):
+    target = _kept_path(storage_dir, kind, file_id)
+    cap = KEPT_FILES[kind][2]
+    try:
+        with target.open("rb") as stream:
+            data = stream.read(cap + 1)
+    except FileNotFoundError as exc:
+        raise CoreError("missing", kind) from exc
+    except PermissionError as exc:
+        raise CoreError("denied", str(exc)) from exc
+    except OSError as exc:
+        raise CoreError("io", str(exc)) from exc
+    if len(data) > cap:
+        raise CoreError("too_large", kind)
+    return data.decode("utf-8-sig", "replace")  # -sig: a design edited in place with Windows Notepad
+
+
+def delete_kept(storage_dir, kind, file_id):
+    """Already gone counts as deleted."""
+    try:
+        os.unlink(_kept_path(storage_dir, kind, file_id))
+    except FileNotFoundError:
+        pass
+    except PermissionError as exc:
+        raise CoreError("denied", str(exc)) from exc
+    except OSError as exc:
+        raise CoreError("io", str(exc)) from exc
+
+
+def prune_photos(storage_dir, quotes, now=None):
+    """Delete photos no saved quote names, once they are PHOTO_KEEP old. `quotes`: the list as read from disk, with the
+    rows the page cannot read. Returns how many went. Housekeeping: a file it cannot judge or delete stays."""
+    folder_name, ext, _ = KEPT_FILES["photo"]
+    folder = Path(storage_dir) / folder_name
+    now = time.time() if now is None else now
+    used = json.dumps([q.get("details") for q in quotes if isinstance(q, dict)])
+    gone = 0
+    try:
+        names = [] if folder.is_symlink() or not folder.is_dir() else os.listdir(folder)
+    except OSError:
+        return 0
+    for name in names:
+        stem, dot = os.path.splitext(name)
+        if dot != ext or not KEPT_ID.fullmatch(stem) or stem in used:
+            continue
+        try:
+            path = folder / name
+            if now - path.lstat().st_mtime > PHOTO_KEEP:
+                os.unlink(path)
+                gone += 1
+        except OSError:
+            continue
+    return gone

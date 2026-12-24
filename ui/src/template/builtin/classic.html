@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<style>
+:root { --accent: {{accent}}; --ink: #1F2328; --muted: #5C6664; --line: #DDE1E0; --band: #F4F6F5; }
+@page { margin: 16mm; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 720px; padding: 32px; background: #FFFFFF; color: var(--ink); font: 11pt/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+p, h1, h2 { margin: 0; }
+.top, .meta, .sum, .total { display: flex; justify-content: space-between; }
+.top > * + *, .meta > * + * { margin-left: 16px; }
+.logo { display: block; max-width: 240px; max-height: 64px; margin-bottom: 8px; }
+.shop { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.no { font-size: 17px; font-weight: 600; white-space: nowrap; }
+.contact, .small { font-size: 12px; color: var(--muted); }
+.muted { color: var(--muted); }
+.meta { margin-top: 6px; }
+.rule { height: 2px; margin: 12px 0; background: var(--accent); }
+h2 { margin-bottom: 8px; font-size: 17px; font-weight: 650; }
+table { width: 100%; border-collapse: collapse; }
+th { padding: 6px 0; border-bottom: 1px solid var(--muted); color: var(--muted); font-size: 10.5px; letter-spacing: .05em; text-align: left; text-transform: uppercase; }
+td { padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+tr { break-inside: avoid; }
+th.r, td.r { padding-left: 12px; text-align: right; white-space: nowrap; }
+.photo { display: block; max-width: 120px; max-height: 120px; margin-top: 6px; }
+.sum { margin-top: 6px; }
+.total { align-items: center; margin-top: 14px; padding: 10px 12px; border-top: 2px solid var(--accent); background: var(--band); font-weight: 600; break-inside: avoid; }
+.total strong { font-size: 22px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.text { margin-top: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+@media print { body { padding: 0; } .total { background: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    {{#logo}}<img class="logo" src="{{logo}}" alt="">{{/logo}}
+    <h1 class="shop">{{shop}}</h1>
+    {{#contact}}<p class="contact">{{.}}</p>{{/contact}}
+  </div>
+  <p class="no">{{heading}}</p>
+</header>
+<div class="meta">
+  <p>{{#customer}}<span class="muted">{{labels.for}}</span> {{customer}}{{/customer}}</p>
+  <p><span class="muted">{{labels.date}}</span> {{date}}</p>
+</div>
+{{#validUntil}}<div class="meta"><p></p><p><span class="muted">{{labels.validUntil}}</span> {{validUntil}}</p></div>{{/validUntil}}
+<div class="rule"></div>
+<h2>{{title}}</h2>
+{{#itemized}}<p class="small">{{labels.qty}} {{quantity}}</p>{{/itemized}}
+<table>
+  <thead>
+    <tr>
+      <th>{{labels.item}}</th>
+      {{^itemized}}<th class="r">{{labels.qty}}</th><th class="r">{{labels.unitPrice}}</th>{{/itemized}}
+      <th class="r">{{labels.amount}}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{#rows}}
+    <tr>
+      <td>
+        {{label}}
+        <div class="small">{{material}}{{#material}}{{#color}} · {{/color}}{{/material}}{{color}}</div>
+        {{#photo}}<img class="photo" src="{{photo}}" alt="">{{/photo}}
+      </td>
+      {{^itemized}}<td class="r">{{qty}}</td><td class="r">{{unit}}</td>{{/itemized}}
+      <td class="r">{{amount}}</td>
+    </tr>
+    {{/rows}}
+  </tbody>
+</table>
+<p class="sum"><span>{{labels.subtotal}}</span><span>{{subtotal}}</span></p>
+{{#shipping}}<p class="sum"><span>{{labels.shipping}}</span><span>{{shipping}}</span></p>{{/shipping}}
+{{#discountNote}}<p class="small">{{discountNote}}</p>{{/discountNote}}
+<p class="total"><span>{{labels.total}}</span><strong>{{total}}</strong></p>
+{{#note}}<p class="text">{{note}}</p>{{/note}}
+{{#payment}}<p class="text"><strong>{{labels.payment}}</strong><br>{{payment}}</p>{{/payment}}
+{{#footer}}<p class="text muted">{{footer}}</p>{{/footer}}
+{{#made}}<p class="small">{{made}}</p>{{/made}}
+</body>
+</html>

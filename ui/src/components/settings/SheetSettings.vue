@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Quote sheet: logo, company details, payment, footer, accent, validity and numbering, with a live sample beside the form.
+// Settings › Quote sheet: the design, logo, company details, payment, footer, accent, validity and numbering, with a live sample beside the form.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import Checkbox from "@orca-plugins/ui-foundation/src/ui/Checkbox.vue";
 import ColorPicker from "@orca-plugins/ui-foundation/src/ui/ColorPicker.vue";
@@ -15,7 +15,10 @@ import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import NumberField from "../base/NumberField.vue";
+import { designOf } from "../../state/templates";
 import QuoteSheet from "../quotes/QuoteSheet.vue";
+import TemplateSheet from "../quotes/TemplateSheet.vue";
+import TemplateGallery from "./TemplateGallery.vue";
 import TextField from "./TextField.vue";
 import { UNIT } from "./units";
 
@@ -24,6 +27,7 @@ type Sheet = typeof store.settings.sheet;
 const sheet = computed(() => store.settings.sheet);
 const patchSheet = (patch: Partial<Sheet>): void => patchSettings((s) => ({ sheet: { ...s.sheet, ...patch } }));
 const sample = computed(() => sampleSheetModel(sheet.value, currency.value));
+const design = computed(() => designOf());
 
 const file = ref<HTMLInputElement | null>(null);
 const busy = ref(false);
@@ -57,6 +61,7 @@ function removeLogo(): void {
 <template>
   <div class="se">
     <div class="se-form">
+      <TemplateGallery :sample="sample" />
       <fieldset class="se-group">
         <legend class="sm oui-muted">{{ t("sheet.groupBrand") }}</legend>
         <div class="se-logo row">
@@ -113,7 +118,8 @@ function removeLogo(): void {
     </div>
     <div class="se-preview">
       <p class="sm oui-muted">{{ t("sheet.previewLabel") }}</p>
-      <QuoteSheet :model="sample" />
+      <QuoteSheet v-if="design.html === null" :model="sample" />
+      <TemplateSheet v-else :model="sample" :html="design.html" />
     </div>
   </div>
 </template>
@@ -134,6 +140,7 @@ function removeLogo(): void {
 .se-check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .se-preview > p { margin-bottom: 6px; }
 .se-preview :deep(.quote-sheet) { width: 100%; margin: 0; padding: 20px; font-size: 9.5pt; }
+.se-preview :deep(.quote-sheet.designed) { padding: 0; }
 @media (min-width: 1280px) {
   .se { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-column-gap: 24px; align-items: start; }
   .se-preview { position: sticky; top: calc(52px + 12px); }

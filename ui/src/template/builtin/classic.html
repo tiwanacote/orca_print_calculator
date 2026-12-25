@@ -73,7 +73,9 @@ th.r, td.r { padding-left: 12px; text-align: right; white-space: nowrap; }
 <p class="sum"><span>{{labels.subtotal}}</span><span>{{subtotal}}</span></p>
 {{#shipping}}<p class="sum"><span>{{labels.shipping}}</span><span>{{shipping}}</span></p>{{/shipping}}
 {{#discountNote}}<p class="small">{{discountNote}}</p>{{/discountNote}}
+{{#tax}}<p class="sum"><span>{{taxName}}</span><span>{{tax}}</span></p>{{/tax}}
 <p class="total"><span>{{labels.total}}</span><strong>{{total}}</strong></p>
+{{#taxNote}}<p class="small">{{taxNote}}</p>{{/taxNote}}
 {{#note}}<p class="text">{{note}}</p>{{/note}}
 {{#payment}}<p class="text"><strong>{{labels.payment}}</strong><br>{{payment}}</p>{{/payment}}
 {{#footer}}<p class="text muted">{{footer}}</p>{{/footer}}

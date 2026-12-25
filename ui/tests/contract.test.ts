@@ -15,6 +15,7 @@ import { exportBlock, exportQuote } from "../src/quoteFlow";
 import { saveQuote } from "../src/state/quotes";
 import { EMPTY_BRAND } from "../src/state/sheet";
 import * as S from "../src/state/store";
+import { NO_TAX } from "../src/state/tax";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import type { HostPlate, SavedQuote, Settings } from "../src/state/types";
 
@@ -180,7 +181,7 @@ describe("boot through get_state", () => {
   test("saved settings + quotes + Spooler round-trip; Spoolman data loads", async () => {
     const r = await boot(load("saved_spooler"), load("spoolman"));
     expect(S.store.status).toBe("ready");
-    expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: inputSettings().defaults });
+    expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: { ...inputSettings().defaults, tax: NO_TAX } }); // an older file without the customer's tax gets none
     expect(S.store.settings.sheet).toEqual({ ...EMPTY_BRAND, ...inputSettings().sheet }); // an older file without brand fields gets the empty brand
     expect(S.store.quotes).toEqual(inputQuotes());
     expect(S.store.spooler).toEqual({ url: "http://192.168.1.10:7912", presetToFilament: { "Generic PLA @U1": 3, "Generic PETG (#12)": 12 }, presetToSpool: {} });

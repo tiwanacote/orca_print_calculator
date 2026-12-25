@@ -10,6 +10,7 @@ import { draftEstimate } from "./validate";
 import { snapshotGaps } from "./completeness";
 import { marginOf, markupTarget, presetFor } from "./markup";
 import { inventoryServer, sameServer } from "./server";
+import { NO_TAX } from "./tax";
 import type { Defaults, Draft, HostInfo, HostPlate, HostSlot, NotCounted, PlateSnapshot, Settings, SlotMatchView, SlotSpool, SpoolerInfo, SpoolmanSpoolRow } from "./types";
 
 export type DeriveInput = {
@@ -42,13 +43,14 @@ export function defaultsFromInput(input: QuoteInput, digits: number): Defaults {
     laborPerHourMinor: c.labor.perHourCents === 0 ? null : c.labor.perHourCents, laborMinutes: c.labor.minutes, setupMinutes: input.setup.minutes,
     targetMarginBp: input.targetMarginBp, pretty: input.pretty, minOrderMinor: input.minOrderMinor,
     ...(input.targetMarkupBp === undefined ? {} : { targetMarkupBp: input.targetMarkupBp }),
-    shipping: ship, discountTiers: input.discountTiers.map((t) => ({ ...t })),
+    shipping: ship, discountTiers: input.discountTiers.map((t) => ({ ...t })), tax: { ...(input.tax ?? NO_TAX) },
   };
 }
 /** Keys of `value` that differ from `base` (what a draft stores as overrides). */
 export function defaultsDiff(value: Defaults, base: Defaults): Draft["overrides"] {
   const o: Record<string, unknown> = {};
-  for (const k of Object.keys(value) as (keyof Defaults)[]) if (JSON.stringify(value[k]) !== JSON.stringify(base[k])) o[k] = value[k];
+  const noTax = !value.tax.bp && !base.tax.bp; // two ways of charging none are no difference
+  for (const k of Object.keys(value) as (keyof Defaults)[]) if (!(k === "tax" && noTax) && JSON.stringify(value[k]) !== JSON.stringify(base[k])) o[k] = value[k];
   if (base.targetMarkupBp !== undefined && value.targetMarkupBp === undefined) o.targetMarkupBp = markupTarget(value);
   return o as Draft["overrides"];
 }
@@ -281,6 +283,7 @@ export function deriveQuote(i: DeriveInput): Derived {
     ...(defaults.targetMarkupBp === undefined ? {} : { targetMarkupBp: defaults.targetMarkupBp }),
     discountTiers: i.draft.discountTiers,
     pretty: defaults.pretty, minOrderMinor: defaults.minOrderMinor,
+    ...(defaults.tax.bp > 0 ? { tax: { ...defaults.tax, name: defaults.tax.name.trim() } } : {}), // none leaves no trace: older quotes stay as saved
   };
   const result = run(quoteInput);
   return {

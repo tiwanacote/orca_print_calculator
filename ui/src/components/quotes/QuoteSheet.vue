@@ -38,7 +38,9 @@ defineProps<{ model: SheetModel }>();
     <p class="sum"><span>{{ model.subtotal.label }}</span><span class="num">{{ model.subtotal.value }}</span></p>
     <p v-if="model.shipping" class="sum"><span>{{ model.shipping.label }}</span><span class="num">{{ model.shipping.value }}</span></p>
     <p v-if="model.discountNote" class="small">{{ model.discountNote }}</p>
+    <p v-if="model.tax" class="sum"><span>{{ model.tax.label }}</span><span class="num">{{ model.tax.value }}</span></p>
     <p class="total"><span>{{ model.total.label }}</span><strong class="num">{{ model.total.value }}</strong></p>
+    <p v-if="model.taxNote" class="small num">{{ model.taxNote }}</p>
     <p v-if="model.note" class="free">{{ model.note }}</p>
     <p v-if="model.payment" class="free"><strong>{{ model.payment.label }}</strong><br>{{ model.payment.text }}</p>
     <p v-if="model.footer" class="free mu">{{ model.footer }}</p>

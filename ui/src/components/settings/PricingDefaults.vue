@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// Settings › Pricing: margin, rounding, minimum order, default shipping, default discount tiers (docs/ux.md §5.3 Settings 3).
+// Settings › Pricing: margin, rounding, minimum order, default shipping, the customer's tax, default discount tiers (docs/ux.md §5.3 Settings 3).
 import { computed } from "vue";
 import { PRETTY_MODES } from "../../engine/quotePricing";
 import { t } from "../../i18n";
 import { markupTarget, marginOf } from "../../state/markup";
 import { liveCurrency as currency, liveDigits as digits, patchDefaults, store } from "../../state/store";
+import { taxCosts } from "../../state/tax";
 import type { DiscountTier, PrettyMode, ShippingMode } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import MarkupField from "../base/MarkupField.vue";
 import Segmented from "../base/Segmented.vue";
 import SelectField from "../costs/SelectField.vue";
+import TaxFields from "../costs/TaxFields.vue";
 import DiscountTierEditor from "../price/DiscountTierEditor.vue";
 
 const d = computed(() => store.settings.defaults);
@@ -39,6 +41,11 @@ const setShipping = (mode: ShippingMode): void => patchDefaults({ shipping: { mo
         />
       </div>
       <p v-if="d.shipping.mode !== 'none'" class="sm oui-muted">{{ t(d.shipping.mode === "customer" ? "shipping.customerHelp" : "shipping.absorbedHelp") }}</p>
+    </div>
+    <div role="group" aria-labelledby="settings-tax-l">
+      <p class="sm oui-muted lbl" id="settings-tax-l">{{ t("section.tax") }}</p>
+      <TaxFields :model-value="d.tax" @update:model-value="(v) => patchDefaults({ tax: v })" />
+      <p v-if="d.tax.bp > 0" class="sm" role="status" data-tax-costs>{{ taxCosts(d.tax) }}</p>
     </div>
     <div>
       <p class="sm oui-muted lbl">{{ t("pricing.defaultTiers") }}</p>

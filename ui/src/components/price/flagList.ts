@@ -5,6 +5,7 @@ import { intlLocale, t } from "../../i18n";
 import type { FilamentShort } from "../../state/extrasDemand";
 import { isFallback, type Derived } from "../../state/derive";
 import { markupTarget } from "../../state/markup";
+import { taxName, taxRate } from "../../state/tax";
 import { presetName } from "../plates/slots";
 
 export type FlagTone = "bad" | "info";
@@ -79,6 +80,11 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
       const tier = d.quoteInput.discountTiers.filter((x) => x.minQty <= d.quoteInput.quantity).reduce((best, x) => (x.minQty > best ? x.minQty : best), 0);
       info.push({ id: "discount", tone: "info", text: t("flag.discount", { pct: f.pct(sel.effectiveDiscountBp), q: tier }) });
     }
+  }
+  // The same rate in both places is most likely one tax typed twice: once out of the price, once on top of it.
+  const tax = d.quoteInput.tax;
+  if (sel && tax && d.quoteInput.channels.find((c) => c.id === sel.id)?.taxBp === tax.bp) {
+    info.push({ id: "taxTwice", tone: "info", text: t("flag.taxTwice", { channel: sel.name, rate: taxRate(tax.bp, intlLocale()), tax: taxName(tax) }), ...(opts.frozen ? {} : { action: { label: t("field.editChannelFees"), kind: "fees" as const } }) });
   }
   if ([...includedIdx].some((idx) => d.slotMatches[idx]?.some((v) => v.stockUnverified))) {
     info.push({ id: "stockUnverified", tone: "info", text: t("flag.stockUnverified") });

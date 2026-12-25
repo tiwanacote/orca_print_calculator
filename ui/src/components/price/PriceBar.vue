@@ -8,7 +8,7 @@ import { derived, store } from "../../state/store";
 import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import { buildFlags } from "./flagList";
-import { hero, m, missingCount, pct, priceFromFallback } from "./priceState";
+import { hasOrderTotal, hero, m, missingCount, pct, priceFromFallback } from "./priceState";
 
 defineProps<{ hidden: boolean }>();
 
@@ -31,7 +31,7 @@ function toDetails(): void {
         <span v-if="missingCount > 0" class="oui-chip" data-tone="warn">{{ t("bar.incomplete") }}</span>
         <span v-else-if="priceFromFallback" class="oui-meta">{{ t("bar.origin") }}</span>
         <span class="oui-meta num">{{ pct(sel.marginBp) }}</span>
-        <span v-if="store.draft.quantity > 1" class="oui-meta num total">{{ t("bar.total", { total: m(sel.grandTotal), n: store.draft.quantity }) }}</span>
+        <span v-if="hasOrderTotal(sel)" class="oui-meta num total">{{ t("bar.total", { total: m(sel.grandTotal), n: store.draft.quantity }) }}</span>
         <span v-if="badCount" class="badge-wrap"><span class="oui-sr">{{ t("flag.srBad") }}</span><span class="oui-chip" data-tone="danger" data-solid>{{ badCount }}</span></span>
       </template>
       <span v-else class="oui-meta msg">{{ text }}</span>

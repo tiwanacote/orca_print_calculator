@@ -13,7 +13,7 @@ export function viewOf(m: SheetModel, tpl: Template): TemplateView {
     lang: m.lang, accent: m.accent, logo: m.logo, shop: m.shop, contact: m.contact, ...m.reach,
     heading: m.heading, date: m.dateValue, validUntil: m.validValue, customer: m.customer, title: m.title, quantity: m.quantity,
     itemized: m.itemized, rows: m.rows.map(({ key: _key, ...r }) => r),
-    subtotal: m.subtotal.value, shipping: m.shipping?.value ?? "", discountNote: m.discountNote, total: m.total.value,
+    subtotal: m.subtotal.value, shipping: m.shipping?.value ?? "", taxName: m.tax?.label ?? "", tax: m.tax?.value ?? "", taxNote: m.taxNote, discountNote: m.discountNote, total: m.total.value,
     note: m.note, payment: m.payment?.text ?? "", footer: m.footer, made: m.made,
   };
   for (const n of LABEL_NAMES) view[`labels.${n}`] = labelText(n);
@@ -38,6 +38,13 @@ export function templateOf(html: string): Template {
 export function drawSheet(m: SheetModel, html: string): string {
   const tpl = templateOf(html);
   return renderTemplate(tpl, viewOf(m, tpl));
+}
+
+/** The tags a design lacks to say this sheet's tax ("" = it says it): the total would hold an amount the customer cannot see. */
+export function missingTax(m: SheetModel, html: string | null): string {
+  const shows = (name: string): boolean => new RegExp(`\\{\\{\\{?\\s*&?\\s*${name}\\s*\\}\\}`).test((html ?? "").replace(/<!--[\s\S]*?-->/g, ""));
+  if (html === null) return "";
+  return m.tax && !shows("tax") ? "{{taxName}} {{tax}}" : m.taxNote && !shows("taxNote") ? "{{taxNote}}" : "";
 }
 
 export const drawFile = (m: SheetModel, html: string): string => standaloneHtml(drawSheet(m, html), m.lang, `${m.shop} ${m.heading}`.trim());

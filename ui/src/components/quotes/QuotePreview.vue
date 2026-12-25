@@ -11,7 +11,7 @@ import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n/messages";
 import { exportBlock, exportQuote, plainSheet, savedExportBlock, sheetFor } from "../../quoteFlow";
 import { buildSheetModel } from "../../quoteExport";
-import { designName } from "../../state/designs";
+import { designName, noTaxText } from "../../state/designs";
 import { stable } from "../../state/dirty";
 import { saveDetails } from "../../state/quotes";
 import { cleanDetails } from "../../state/sheet";
@@ -71,10 +71,11 @@ const model = computed(() => {
   return buildSheetModel({
     no: null, dateIso: now, title: store.draft.title,
     customer: store.draft.customer, note: store.draft.note, currency: currency.value, // the draft's currency: the saved quote's while frozen, today's after Use current slice
-    plates: d.quoteInput.plates, quantity: store.draft.quantity, result: d.result, selected: sel,
+    plates: d.quoteInput.plates, quantity: store.draft.quantity, result: d.result, selected: sel, tax: d.quoteInput.tax,
     sheet: store.settings.sheet, itemized: mode.value === "itemized",
   });
 });
+const noTax = computed(() => (model.value ? noTaxText(model.value, design.value.html) : ""));
 // Same barrier as the Print and CSV buttons: an incomplete quote never reaches a sheet, a file or a printer.
 const block = computed(() => saved.value ? savedExportBlock(saved.value) : exportBlock());
 const stale = computed(() => !store.draft.frozenPlates && store.plates.some((p) => p.stale));
@@ -139,6 +140,7 @@ onBeforeUnmount(() => {
     <OuiBanner :show="stale" class="warn app-chrome" tone="warn" dismissible :dismiss-key="`preview-stale:${staleKey}`" :close-label="t('common.close')" :title="lead(t('sheet.staleWarning'))[0]">{{ lead(t("sheet.staleWarning"))[1] }}</OuiBanner>
     <OuiBanner :show="imported" class="warn app-chrome" tone="info" dismissible :dismiss-key="`preview-imported:${importKey}`" :close-label="t('common.close')" :title="lead(t('sheet.importedWarning'))[0]">{{ lead(t("sheet.importedWarning"))[1] }}</OuiBanner>
     <p v-if="design.lost" class="warn app-chrome sm gap" role="status">{{ t("design.lost", { name: designName(design.id) }) }}</p>
+    <p v-if="noTax && !block" class="warn app-chrome sm gap" role="status" data-no-tax>{{ noTax }}</p>
     <div v-if="model && !block" class="desk">
       <QuoteDetailsPanel v-if="saved && plain" v-model="edits" class="app-chrome side" :quote="saved" :plain="plain" @keydown.esc.stop />
       <QuoteSheet v-if="design.html === null" :model="model" />

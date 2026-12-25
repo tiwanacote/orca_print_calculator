@@ -26,7 +26,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 type Sheet = typeof store.settings.sheet;
 const sheet = computed(() => store.settings.sheet);
 const patchSheet = (patch: Partial<Sheet>): void => patchSettings((s) => ({ sheet: { ...s.sheet, ...patch } }));
-const sample = computed(() => sampleSheetModel(sheet.value, currency.value));
+const sample = computed(() => sampleSheetModel(sheet.value, currency.value, store.settings.defaults.tax));
 const design = computed(() => designOf());
 
 const file = ref<HTMLInputElement | null>(null);

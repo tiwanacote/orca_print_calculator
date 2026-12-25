@@ -38,6 +38,7 @@ function isEngineInput(i: Rec): boolean {
   if (!str(c.failure.mode) || typeof c.failure.includesMachine !== "boolean" || typeof c.depreciationEnabled !== "boolean") return false;
   if (!isRec(i.setup) || !nums(i.setup.ratePerHourMinor, i.setup.minutes) || !isRec(i.shipping) || !str(i.shipping.mode) || !num(i.shipping.minor)) return false;
   if (!nums(i.targetMarginBp, i.minOrderMinor) || !(PRETTY_MODES as readonly unknown[]).includes(i.pretty) || (i.unitsPerSet !== undefined && !num(i.unitsPerSet)) || (i.calc !== undefined && !num(i.calc))) return false;
+  if (i.tax !== undefined && !(isRec(i.tax) && str(i.tax.name) && num(i.tax.bp) && typeof i.tax.included === "boolean" && typeof i.tax.shipping === "boolean")) return false;
   return each(i.extras, (e) => strs(e.key, e.label, e.per) && nums(e.unitMinor, e.qtyE3))
     && each(i.discountTiers, (t) => nums(t.minQty, t.discountBp))
     && each(i.channels, (ch) => strs(ch.id, ch.name) && nums(ch.taxBp, ch.surchargeCents) && each(ch.tiers, (t) => nums(t.minPriceCents, t.pctBp, t.fixedCents, t.shippingCents)));

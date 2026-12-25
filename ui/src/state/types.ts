@@ -2,9 +2,9 @@
 import type { ChannelDef } from "../engine/channels";
 import type { Lang } from "../i18n";
 import type { MatchSource, SlotOverride, SpoolmanFilament, SpoolmanSpool } from "../engine/match";
-import type { ChannelQuote, DiscountTier, FailureMode, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot } from "../engine/quote";
+import type { ChannelQuote, DiscountTier, FailureMode, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax } from "../engine/quote";
 
-export type { ChannelDef, DiscountTier, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, SlotOverride };
+export type { ChannelDef, DiscountTier, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax, SlotOverride };
 
 export type View = "calc" | "quotes" | "stock" | "settings";
 export type { Lang };
@@ -47,6 +47,8 @@ export type Defaults = {
   laborPerHourMinor: number | null; laborMinutes: number; setupMinutes: number;
   targetMarginBp: number; targetMarkupBp?: number; pretty: PrettyMode; minOrderMinor: number;
   shipping: { mode: ShippingMode; minor: number }; discountTiers: DiscountTier[];
+  /** The customer's tax; a rate of 0 is none (the name and the choices are kept for when it is set). */
+  tax: QuoteTax;
 };
 export type OverridableKey = keyof Defaults;
 export type CsvSeparator = "auto" | "comma" | "semicolon";

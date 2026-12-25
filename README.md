@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#-install">Install</a> · <a href="#-features">Features</a> · <a href="#-how-to-use">How to use</a> · <a href="#-quote-designs">Quote designs</a> · <a href="#-faq">FAQ</a> · <a href="README.pt-BR.md">Português</a>
+  <a href="#-install">Install</a> · <a href="#-features">Features</a> · <a href="#-how-to-use">How to use</a> · <a href="#-taxes">Taxes</a> · <a href="#-quote-designs">Quote designs</a> · <a href="#-faq">FAQ</a> · <a href="README.pt-BR.md">Português</a>
 </p>
 
 ## ✨ What it does
@@ -83,6 +83,7 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 | | Manual entry | **Add manual entry** (on the empty Plates panel and in its header) prices a part already printed, or a custom quote, with no sliced file: a name, the filament weight in grams, the print time in hours and minutes, and optionally the material and a price per kg. It is priced like a sliced plate (energy, wear, labour, failure, extras, fees and margin), stays when you slice, is saved with the quote, and **Edit** on its row changes or removes it, also on a reopened quote. With no price per kg, pick a Spoolman spool or type the price on the plate. |
 | | Printer power | Average watts are suggested from the printer model and marked "Estimated". Models with no entry get a generic 120 W. Your own value wins. |
 | | Cost sections | **Printer and energy** (power, printer price and lifetime, price per kWh, maintenance, fixed cost per print hour, failure rate), **Labor**, **Extras and accessories**, **Shipping** and **Channel fees and tax**. |
+| | Customer tax | IVA, VAT, GST or any other name, with its rate, in **Settings › Pricing**. It is added after the subtotal, on a line of its own, or your prices already include it and the sheet says how much of the total is tax. It can apply to shipping or not, and each quote can change it or leave it out ([how taxes work](#-taxes)). |
 | | Extras and stock | A catalogue of extras with an optional count on hand, and a read-only summary of your Spoolman filament. The calculator warns when a quote needs more than you have. Nothing is deducted. |
 | | Sales channels | Your own channels, each with a percent fee, a fixed fee, tax and optional price tiers. **Compare channels** shows them side by side. |
 | | Rounding and minimum | A minimum order amount and four rounding modes: Exact, Round to 3 significant digits, Ends in 9, Ends in 0 or 5. Rounding always goes up. |
@@ -101,7 +102,7 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 2. To connect Spoolman later, open **Settings › Connections**, type the **Spoolman address** (for example `http://localhost:7912`) and press **Test connection**. OrcaSlicer asks once whether the plugin may reach that address.
 3. Slice a plate, or use "Slice all". Each plate appears under **Plates**. Press **Refresh** if one is missing, or use **Import sliced file** for a `.gcode.3mf`. Cancelling the import leaves the current plates in place. For a part with no sliced file, **Add manual entry** takes the filament weight and print time instead.
 4. Click the filament chips of a plate to see the price per kg of each slot and what priced it. **Change** picks the Spoolman spool loaded in that slot (best matches first), goes back to **Auto**, or lets you type a price per kg.
-5. Open the sections under **Costs** and fill in what applies: **Printer and energy**, **Labor**, **Extras and accessories**, **Shipping**, **Channel fees and tax**.
+5. Open the sections under **Costs** and fill in what applies: **Printer and energy**, **Labor**, **Extras and accessories**, **Shipping**, **Channel fees and tax**, **Customer tax**. [Taxes](#-taxes) says which costs to enter with tax and which without.
 6. In **Price**, choose the **Sales channel**, the **Pieces ordered** and the **Markup**. **Where the price goes** splits the price by cost line, fees, tax and profit.
 7. Press **Save quote**. Then **Print quote** for a sheet or a PDF, or **CSV** for a file. Saved quotes are in the **Quotes** tab.
 
@@ -113,6 +114,60 @@ If another window edits or deletes a quote you are working on, your draft stays 
     <img alt="The Quotes tab: a search box, Export list, and two saved quotes with number, title, date, quantity, channel, total and margin" src="docs/screenshots/quotes-light-en.png" width="100%">
   </picture>
 </p>
+
+## 🧮 Taxes
+
+The plugin handles two taxes, and they are not the same one:
+
+| | Customer tax | Tax of a sales channel |
+|---|---|---|
+| What it is | IVA, VAT, GST, sales tax: what the customer pays | A percent of each sale that you pay yourself |
+| Where you set it | **Settings › Pricing**, under **Customer tax** | **Settings › Sales channels**, or **Channel fees and tax** in the Costs panel |
+| What it does | Never changes the price per piece. It is added to the order, or it is already inside your prices | Raises the suggested price, so that your profit stays after paying it |
+| On the quote | Printed, with the name and rate you typed | Never printed |
+
+Set each tax in one place only. If a channel takes the same rate as the customer tax, the calculator warns that it may be counted twice.
+
+### Set up the customer tax
+
+1. Open **Settings › Pricing** and, under **Customer tax**, type the **Tax name** as it has to appear on the quote, and the **Tax rate**. A rate of 0 means no tax.
+2. Choose how you work:
+   - **My prices already include it** not ticked: the tax is added at the end. The quote reads subtotal, shipping, tax, total.
+   - **My prices already include it** ticked: the total does not change. A line under it says how much of it is tax, such as "IVA 21% included: $840.00".
+3. Untick **Apply it to shipping too** if you do not charge tax on shipping. The tax line then says "(on the subtotal)".
+
+For one quote only, such as a customer who is exempt, open **Customer tax** at the end of the Costs panel and change it or set it to 0. Your settings stay as they are.
+
+### Enter your costs with or without tax?
+
+The plugin uses every cost exactly as you type it, and never adds or removes tax from it. That includes filament prices that come from Spoolman or from an Orca preset.
+
+| Your case | Filament, electricity, supplies, printer | Labor rate |
+|---|---|---|
+| The tax is added at the end | Without the tax | As it is: it carries none |
+| Your prices already include it | With the tax | Add the tax to it, or it comes out of your profit |
+| You do not charge tax (rate 0) | What you really pay, tax included | As it is |
+
+Both ways reach the same total when the costs are entered like this. With a 21% tax, a 100% markup, no channel fees and exact rounding:
+
+| | Added at the end | Already included |
+|---|---:|---:|
+| Materials, energy and printer | 1,000 | 1,210 |
+| Labor | 1,000 | 1,210 |
+| Price | 4,000 | 4,840 |
+| Tax | + 840 | 840 inside the price |
+| **The customer pays** | **4,840** | **4,840** |
+| Profit shown | 2,000 | 2,420, of which 420 is tax |
+
+If your prices include the tax, the profit on the page still has tax in it, as the last row shows. If it is added at the end, the profit has none.
+
+### Good to know
+
+- Rounding and the minimum order apply to the price before an added tax, so the total may not be a round number.
+- A channel's percent fee is worked out without the added tax. A marketplace that charges its fee on the full amount keeps a little more than shown.
+- Order totals in the Price panel, **Batch pricing**, the **Quotes** tab and the CSV contain the tax. The CSV of a quote has it on a row of its own, `sales_tax` or `sales_tax_included`.
+- A saved quote keeps its own tax. Changing the settings does not touch it, and quotes saved before this option existed have none.
+- There is one customer tax per quote. The quote is not a tax invoice, and the plugin does not know the rates or rules of your country: check them with your accountant.
 
 <a id="-quote-designs"></a>
 
@@ -216,6 +271,7 @@ If you already have a quote in HTML, replace each text that changes from quote t
 | `For: Ana Souza` | `{{#customer}}{{labels.for}}: {{customer}}{{/customer}}` |
 | A `<tr>` for each piece | One `<tr>` between `{{#rows}}` and `{{/rows}}`, with `{{label}}` and `{{amount}}` in its cells. It repeats once per row. |
 | `Total: $514.00` | `{{labels.total}}: {{total}}` |
+| `VAT 20%: $85.67` | `{{#tax}}{{taxName}}: {{tax}}{{/tax}}` |
 | `Warranty: 30 days` | `Warranty: {{field:Warranty\|30 days}}` |
 | `color: #00675B` in the styles | `color: {{accent}}` |
 
@@ -236,6 +292,7 @@ There are four ways to write a name:
 | The quote | `heading` (the word "Quote" and its number), `title`, `customer`, `date`, `validUntil`, `quantity`, `note` |
 | Inside `{{#rows}}` | `label` (item name), `amount`, `material`, `color`, `photo` and, on a summary, `qty` and `unit` (unit price) |
 | Amounts | `subtotal`, `shipping`, `discountNote`, `total` |
+| Customer tax | `taxName` (name and rate) and `tax` (amount) when it is added at the end; `taxNote` (one line) when your prices include it |
 | Captions in the language of the plugin | `labels.for`, `labels.date`, `labels.validUntil`, `labels.item`, `labels.qty`, `labels.unitPrice`, `labels.amount`, `labels.material`, `labels.color`, `labels.subtotal`, `labels.shipping`, `labels.total`, `labels.payment` |
 | Other | `itemized` (for `{{#itemized}}`: an itemized quote), `made` ("Made with Orca Print Calculator"), `lang` |
 

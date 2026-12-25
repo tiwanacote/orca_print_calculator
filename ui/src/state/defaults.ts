@@ -1,11 +1,12 @@
 // Built-in settings and draft (docs/ux.md §5.1 "Initial Defaults"). Pure.
 import { DEFAULT_CHANNELS } from "../engine/channels";
 import type { ChannelDef } from "../engine/channels";
-import { PRETTY_MODES } from "../engine/quotePricing";
+import { MAX_TAX_BP, PRETTY_MODES } from "../engine/quotePricing";
 import { isLocale } from "../i18n";
 import type { CatalogExtra, Defaults, Draft, HostPlate, PrinterProfile, Settings } from "./types";
 import { MAX_MARGIN_BP, MAX_MARKUP_BP, presetFor } from "./markup";
 import { BRAND_SHAPES, DESIGN_SHAPES, EMPTY_BRAND } from "./sheet";
+import { NO_TAX, TAX_NAME_MAX } from "./tax";
 import { isRec } from "./validate";
 
 export const DEFAULT_PRETTY = "round" as const; // engine exports no PRETTY_DEFAULT; "round" is the closest to the spec's "whole"
@@ -16,7 +17,7 @@ export const defaultDefaults = (currency?: string | null): Defaults => ({
   depreciationEnabled: true, maintenancePerHourMinor: 0, fixedPerPrintHourMinor: 0,
   laborPerHourMinor: presetFor(currency)?.laborPerHourMinor ?? null, laborMinutes: 10, setupMinutes: 0,
   targetMarginBp: 5000 /* 100% markup */, pretty: DEFAULT_PRETTY, minOrderMinor: 0,
-  shipping: { mode: "none", minor: 0 }, discountTiers: [],
+  shipping: { mode: "none", minor: 0 }, discountTiers: [], tax: { ...NO_TAX },
 });
 
 /** One zero-fee channel named by the caller (i18n lives outside this pure module). */
@@ -96,6 +97,7 @@ const SHAPES: { [K in keyof Defaults]-?: (v: unknown) => boolean } = {
   pretty: (v) => (PRETTY_MODES as readonly unknown[]).includes(v), minOrderMinor: int(0, BIG),
   shipping: (v) => isRec(v) && (v.mode === "none" || v.mode === "customer" || v.mode === "absorbed") && int(0, BIG)(v.minor),
   discountTiers: (v) => Array.isArray(v) && v.length <= 20 && v.every((t) => isRec(t) && int(1, 1_000_000)(t.minQty) && int(0, 9999)(t.discountBp)),
+  tax: (v) => isRec(v) && typeof v.name === "string" && v.name.length <= TAX_NAME_MAX && int(0, MAX_TAX_BP)(v.bp) && bool(v.included) && bool(v.shipping),
 };
 /** Every cost default is checked for type and range; a bad one falls back to the built-in value and is named in `reset`. */
 export function migrateDefaults(saved: unknown, base: Defaults): { value: Defaults; reset: string[] } {

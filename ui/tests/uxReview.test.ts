@@ -35,7 +35,7 @@ describe("Costs panel: the rows add up to Cost per piece", () => {
   test("filament is the first row, and the five cost rows are the total to the cent", async () => {
     load("ok");
     const el = await show(SectionsArea);
-    expect([...el.querySelectorAll("[data-section]")].map((s) => s.getAttribute("data-section"))).toEqual([...COST_ROWS, "sales"]);
+    expect([...el.querySelectorAll("[data-section]")].map((s) => s.getAttribute("data-section"))).toEqual([...COST_ROWS, "sales", "tax"]);
     const total = minor(el.querySelector("[data-testid=cost-per-piece]"));
     expect(total).toBeGreaterThan(0);
     expect(rowsSum(el)).toBe(total);

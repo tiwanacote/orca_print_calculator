@@ -5,9 +5,9 @@ import { t } from "../i18n";
 import { liveCurrency, patchSettings, store } from "./store";
 import { TEMPLATE_NAME_MAX } from "./sheet";
 import { BUILTIN, CLASSIC, MAX_TEMPLATES, MAX_TEMPLATE_BYTES, dropFile, isBuiltin, keepFile, ownTemplates, restoreFile, templateHtml } from "./templates";
-import { sampleSheetModel } from "../quoteExport";
+import { sampleSheetModel, type SheetModel } from "../quoteExport";
 import { sanitizeSheet } from "../template/sanitize";
-import { drawSheet, templateOf } from "../template/view";
+import { drawSheet, missingTax, templateOf } from "../template/view";
 import { withGuide } from "../template/guide";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import type { SheetTemplate } from "./types";
@@ -18,6 +18,12 @@ const patchSheet = (patch: Partial<Sheet>): void => patchSettings((s) => ({ shee
 export const designName = (id: string): string => (isBuiltin(id) ? t(`design.${id}`) : ownTemplates().find((x) => x.id === id)?.name || t("design.untitled"));
 export const useDesign = (id: string): void => patchSheet({ templateId: id });
 export const renameDesign = (id: string, name: string): void => patchSheet({ templates: ownTemplates().map((x) => (x.id === id ? { ...x, name: name.slice(0, TEMPLATE_NAME_MAX) } : x)) });
+
+/** Why this design is wrong for this sheet's tax, or "" when it shows it. */
+export function noTaxText(m: SheetModel, html: string | null): string {
+  const tags = missingTax(m, html);
+  return tags && t("design.noTax", { tags });
+}
 
 const refuse = (title: string): null => { showToast({ title, tone: "error" }); return null; };
 
@@ -32,7 +38,7 @@ export async function addDesign(f: File): Promise<string | null> {
   const tpl = templateOf(html);
   if (tpl.error) return refuse(t("design.error.tag", { tag: `{{${tpl.error.name}}}` }));
   // Judge it drawn with a full quote, so that parts shown only for some quotes are looked at too.
-  const sample = sampleSheetModel(store.settings.sheet, liveCurrency.value);
+  const sample = sampleSheetModel(store.settings.sheet, liveCurrency.value, store.settings.defaults.tax);
   const { removed } = sanitizeSheet(drawSheet(sample, html));
   let id: string;
   try { id = await keepFile("template", html); } catch (e) {
@@ -44,6 +50,7 @@ export async function addDesign(f: File): Promise<string | null> {
     removed.length ? t("design.cleaned", { list: removed.join(", ") }) : "",
     tpl.unknown.length ? t("design.unknown", { list: tpl.unknown.map((x) => `{{${x}}}`).join(", ") }) : "",
     /\{\{\{?\s*&?\s*total\s*\}\}/.test(html) ? "" : t("design.noTotal"),
+    noTaxText(sample, html),
   ].filter(Boolean);
   showToast({ title: t("design.added", { name }), body: notes.join(" ") || undefined, tone: notes.length ? "warn" : undefined, timeout: notes.length ? 0 : undefined });
   return id;

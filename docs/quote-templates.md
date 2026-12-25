@@ -24,12 +24,22 @@ You can keep 20 designs of up to 1 MB each. The one selected in Settings is the 
 | `date`, `validUntil` | Dates, written for that language |
 | `customer`, `title`, `quantity`, `note` | From the quote |
 | `subtotal`, `shipping`, `discountNote`, `total` | Amounts with their currency |
+| `taxName`, `tax` | The tax added for the customer: its name with the rate, such as "IVA 21%", and its amount. Empty with no tax, and when your prices include it |
+| `taxNote` | "IVA 21% included: $3,471.07", when your prices already include the tax. Empty otherwise |
 | `payment`, `footer`, `made` | Payment terms, footer note, "Made with Orca Print Calculator" |
 | `lang` | The language code, for `<html lang="{{lang}}">` |
 
 `{{#rows}} … {{/rows}}` repeats once per row. Inside it: `label`, `qty`, `unit`, `amount`, `material`, `color`, `photo`. An itemized quote has one row per plate, without `qty` and `unit`. A summary has one row.
 
 `{{labels.name}}` prints a caption in the language of the plugin: `for`, `date`, `validUntil`, `item`, `qty`, `unitPrice`, `amount`, `material`, `color`, `subtotal`, `shipping`, `total`, `payment`.
+
+`total` contains the tax. A design should show it, or the subtotal and the total do not add up for the customer:
+
+```html
+{{#tax}}<p>{{taxName}} {{tax}}</p>{{/tax}}
+<p>{{labels.total}} {{total}}</p>
+{{#taxNote}}<p>{{taxNote}}</p>{{/taxNote}}
+```
 
 Costs, fees, margin, weights and print times have no name: a design cannot show them to a customer.
 

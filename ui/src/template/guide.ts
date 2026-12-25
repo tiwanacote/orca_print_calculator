@@ -9,7 +9,8 @@ const TOP = (): Record<Top, string> => ({
   shop: t("sheet.shopName"), logo: t("sheet.logo"), accent: t("sheet.accent"), contact: t("sheet.groupContact"), taxId: t("sheet.taxId"),
   phone: t("sheet.phone"), email: t("sheet.email"), website: t("sheet.website"), address: t("sheet.address"), heading: t("sheet.quote", { no: "0042" }),
   date: t("sheet.date"), validUntil: t("sheet.validUntil"), customer: t("quote.customer"), title: t("quote.title"), quantity: t("sheet.qty"),
-  subtotal: t("sheet.subtotal"), shipping: t("sheet.shipping"), discountNote: t("sheet.discountNote", { pct: "10%" }), total: t("sheet.total"),
+  subtotal: t("sheet.subtotal"), shipping: t("sheet.shipping"), taxName: t("field.taxName"), tax: t("field.tax"),
+  taxNote: t("sheet.taxIncluded", { tax: `${t("field.tax")} 10%`, amount: "…" }), discountNote: t("sheet.discountNote", { pct: "10%" }), total: t("sheet.total"),
   note: t("quote.note"), payment: t("sheet.payment"), footer: t("sheet.footer"), made: t("sheet.made"), lang: t("header.language"),
 });
 const ROW = (): Record<(typeof ROW_NAMES)[number], string> => ({

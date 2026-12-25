@@ -14,7 +14,7 @@ export type TemplateItem = string | Record<string, string>;
 export type TemplateView = Record<string, string | boolean | TemplateItem[]>;
 
 export const TOP_NAMES = ["shop", "logo", "accent", "contact", "taxId", "phone", "email", "website", "address", "heading", "date", "validUntil", "customer",
-  "title", "quantity", "rows", "itemized", "subtotal", "shipping", "discountNote", "total", "note", "payment", "footer", "made", "lang"] as const;
+  "title", "quantity", "rows", "itemized", "subtotal", "shipping", "taxName", "tax", "taxNote", "discountNote", "total", "note", "payment", "footer", "made", "lang"] as const;
 export const ROW_NAMES = ["label", "qty", "unit", "amount", "material", "color", "photo"] as const;
 export const LABEL_NAMES = ["for", "date", "validUntil", "item", "qty", "unitPrice", "amount", "material", "color", "subtotal", "shipping", "total", "payment"] as const;
 const KNOWN = new Set<string>([...TOP_NAMES, ...LABEL_NAMES.map((n) => `labels.${n}`)]);

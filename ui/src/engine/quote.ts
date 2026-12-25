@@ -18,13 +18,14 @@
 // orderFixed (setup labor, per-order extras, absorbed shipping) is charged once per order, not per run.
 //
 // Fees: channel fees apply to the item price only. Customer-paid shipping is passed through with no
-// channel fee, outside the margin base (grandTotal = orderTotal + shipping). A minimum order raises the
-// per-piece price to ceil(minOrder / quantity) and re-prices it through the channel's fees.
+// channel fee, outside the margin base (grandTotal = orderTotal + shipping + the customer's tax, when it is not
+// already in the prices). A minimum order raises the per-piece price to ceil(minOrder / quantity) and re-prices it
+// through the channel's fees.
 import { computeCost, computeRunsCost, mulDivRound, type CostBreakdown, type EngineInput, type MaterialRate } from "./costs";
 import { MAX_MARKUP_BP, markupTarget } from "../state/markup";
-import { duplicateThresholds, PRETTY_MODES, priceChannel, type ChannelOk, type ChannelQuote, type DiscountTier, type PrettyMode, type QuoteChannel } from "./quotePricing";
+import { duplicateThresholds, MAX_TAX_BP, PRETTY_MODES, priceChannel, type ChannelOk, type ChannelQuote, type DiscountTier, type PrettyMode, type QuoteChannel, type QuoteTax } from "./quotePricing";
 
-export type { ChannelOk, ChannelQuote, DiscountTier, PrettyMode, QuoteChannel } from "./quotePricing";
+export type { ChannelOk, ChannelQuote, DiscountTier, PrettyMode, QuoteChannel, QuoteTax } from "./quotePricing";
 export type QuoteSlot = { n: number; gramsMg: number; pricePerKgMinor: number; rate?: MaterialRate; label: string; key: string };
 export type QuotePlate = { index: number; name?: string; seconds: number; include: boolean; copies: number; slots: QuoteSlot[] };
 /** `catalogKey`: the catalog item this row came from (optional: rows saved without it are matched by name). */
@@ -71,6 +72,8 @@ export type QuoteInput = {
   discountTiers: DiscountTier[];
   pretty: PrettyMode;
   minOrderMinor: number;
+  /** The customer's tax. Absent = none, so a quote saved before it existed keeps its total and stays unedited. */
+  tax?: QuoteTax;
 };
 export type ProblemCode =
   | "not_integer" | "negative" | "quantity_min" | "units_per_set_min" | "copies_min" | "no_plates"
@@ -148,6 +151,8 @@ function ruleProblems(i: QuoteInput): Problem[] {
   at(i.targetMarkupBp !== undefined && (!Number.isSafeInteger(i.targetMarkupBp) || i.targetMarkupBp > MAX_MARKUP_BP), "invalid_option", "targetMarkupBp");
   at(!PRETTY_MODES.includes(i.pretty), "invalid_option", "pretty");
   at(i.shipping.mode !== "absorbed" && i.shipping.mode !== "customer", "invalid_option", "shipping.mode");
+  at(i.tax !== undefined && (!isObj(i.tax) || typeof i.tax.name !== "string" || !Number.isSafeInteger(i.tax.bp) || i.tax.bp < 1 || i.tax.bp > MAX_TAX_BP
+    || typeof i.tax.included !== "boolean" || typeof i.tax.shipping !== "boolean"), "invalid_option", "tax");
   i.extras.forEach((e, k) => at(!["piece", "plate", "order"].includes(e.per), "invalid_option", `extras.${k}.per`));
   at(!["markup", "expected_waste", "plate_waste"].includes(i.costs.failure.mode), "invalid_option", "costs.failure.mode");
   return p;
@@ -277,7 +282,7 @@ function atQuantity(i: QuoteInput, { project: p, engine }: Built, q: number) {
     legacyMinimum: (i.calc ?? LEGACY_CALC) < PRECISE_CALC,
     legacyRecovery: (i.calc ?? LEGACY_CALC) < TIER_RECOVERY_CALC,
     discountTiers: i.discountTiers, pretty: i.pretty, minOrderMinor: i.minOrderMinor,
-    customerShippingMinor: i.shipping.mode === "customer" ? i.shipping.minor : 0,
+    customerShippingMinor: i.shipping.mode === "customer" ? i.shipping.minor : 0, tax: i.tax,
   };
   // v1: engine lines rounded per piece, then × pieces (each perOrder within 0.5 × pieces of exact).
   // v2: lines rounded once on the whole order, so they add up to the production cost in orderCost.

@@ -3,8 +3,10 @@
 // Every field is already formatted text; the Vue sheet and the HTML export both render this same object.
 import { count, date, money, percent, quoteNo, quoteTitle } from "./format";
 import { currentLocale, intlLocale, t } from "./i18n";
-import type { ChannelOk, QuoteOk, QuotePlate } from "./engine/quote";
+import type { ChannelOk, QuoteOk, QuotePlate, QuoteTax } from "./engine/quote";
+import { taxOn } from "./engine/quotePricing";
 import { DEFAULT_ACCENT, cleanDetails, validAccent, validLogo } from "./state/sheet";
+import { taxLabel } from "./state/tax";
 import type { QuoteDetails, SheetBrand } from "./state/types";
 
 /** `key`: the row's place in QuoteDetails.rows. Material, color and photo are only ever what the user put on this quote. */
@@ -14,6 +16,8 @@ export type SheetModel = {
   forLabel: string; customer: string; title: string; quantityLine: string; itemized: boolean;
   head: { item: string; qty: string; unit: string; amount: string };
   rows: SheetRow[]; subtotal: { label: string; value: string }; shipping: { label: string; value: string } | null;
+  /** The customer's tax: a line of its own before the total (`tax`), or a note under it when the prices include it (`taxNote`). */
+  tax: { label: string; value: string } | null; taxNote: string;
   discountNote: string; total: { label: string; value: string }; note: string; footer: string; made: string;
   /** Branding: logo data URI ("" = none), company lines under the shop name, accent color, payment block. */
   logo: string; contact: string[]; accent: string; payment: { label: string; text: string } | null;
@@ -22,7 +26,7 @@ export type SheetModel = {
 };
 export type SheetSource = {
   no: number | null; dateIso: string; title: string; customer: string; note: string; currency: string;
-  plates: QuotePlate[]; quantity: number; result: QuoteOk; selected: ChannelOk;
+  plates: QuotePlate[]; quantity: number; result: QuoteOk; selected: ChannelOk; tax?: QuoteTax;
   sheet: { shopName: string; footer: string; validityDays: number; showMade?: boolean; fields?: Record<string, string> } & Partial<SheetBrand>; itemized: boolean;
   /** This quote's own sheet edits, and the picture behind a photo id ("" while it is not loaded). */
   details?: QuoteDetails; photo?: (id: string) => string;
@@ -68,21 +72,30 @@ export function brandOf(b: Partial<SheetBrand>): Pick<SheetModel, "logo" | "cont
 }
 const reachOf = (b: Partial<SheetBrand>): SheetModel["reach"] => ({ taxId: str(b.taxId).trim(), phone: str(b.phone).trim(), email: str(b.email).trim(), website: str(b.website).trim(), address: str(b.address).trim() });
 
+/** `shipping`: this quote charges it apart. With shipping left out of the tax, the line says what the rate was taken on. */
+function taxLines(tax: QuoteTax | undefined, amount: number, shipping: boolean, m: (minor: number) => string): Pick<SheetModel, "tax" | "taxNote"> {
+  if (!tax?.bp) return { tax: null, taxNote: "" };
+  const label = taxLabel(tax, intlLocale());
+  if (tax.included) return { tax: null, taxNote: t("sheet.taxIncluded", { tax: label, amount: m(amount) }) };
+  return { tax: { label: shipping && !tax.shipping ? t("sheet.taxOnSubtotal", { tax: label }) : label, value: m(amount) }, taxNote: "" };
+}
+
 /** A made-up one-line quote that shows the shop's own details: the live preview in Settings. */
-export function sampleSheetModel(sheet: SheetSource["sheet"], currency: string): SheetModel {
+export function sampleSheetModel(sheet: SheetSource["sheet"], currency: string, tax?: QuoteTax): SheetModel {
   const loc = intlLocale();
   const now = new Date();
   const end = validUntil(now.getTime(), sheet.validityDays);
-  const unit = 4500, qty = 2;
+  const unit = 4500, qty = 2, m = (minor: number) => money(minor, currency, loc);
+  const taxed = tax?.bp ? taxOn(unit * qty, tax) : 0;
   return {
     lang: currentLocale(), shop: str(sheet.shopName), heading: t("sheet.quote", { no: quoteNo(1, loc) }),
     dateLabel: t("sheet.date"), dateValue: date(now.toISOString(), loc), validLabel: t("sheet.validUntil"), validValue: days(sheet.validityDays) > 0 ? date(end, loc) : "",
     forLabel: t("sheet.for"), customer: t("sheet.sampleCustomer"), title: t("sheet.sampleTitle"), quantityLine: "", itemized: false,
     head: { item: t("sheet.item"), qty: t("sheet.qty"), unit: t("sheet.unitPrice"), amount: t("sheet.amount") },
-    rows: [{ key: "all", label: t("sheet.sampleTitle"), qty: count(qty, loc), unit: money(unit, currency, loc), amount: money(unit * qty, currency, loc), material: "", color: "", photo: "" }],
+    rows: [{ key: "all", label: t("sheet.sampleTitle"), qty: count(qty, loc), unit: m(unit), amount: m(unit * qty), material: "", color: "", photo: "" }],
     quantity: count(qty, loc), fields: { ...sheet.fields },
-    subtotal: { label: t("sheet.subtotal"), value: money(unit * qty, currency, loc) }, shipping: null, discountNote: "",
-    total: { label: t("sheet.total"), value: money(unit * qty, currency, loc) }, note: "", footer: str(sheet.footer), made: sheet.showMade === false ? "" : t("sheet.made"),
+    subtotal: { label: t("sheet.subtotal"), value: m(unit * qty) }, shipping: null, ...taxLines(tax, taxed, false, m), discountNote: "",
+    total: { label: t("sheet.total"), value: m(unit * qty + (tax?.included ? 0 : taxed)) }, note: "", footer: str(sheet.footer), made: sheet.showMade === false ? "" : t("sheet.made"),
     ...brandOf(sheet), reach: reachOf(sheet),
   };
 }
@@ -115,6 +128,7 @@ export function buildSheetModel(s: SheetSource): SheetModel {
     head: { item: t("sheet.item"), qty: t("sheet.qty"), unit: t("sheet.unitPrice"), amount: t("sheet.amount") },
     rows, subtotal: { label: t("sheet.subtotal"), value: m(sel.orderTotal) },
     shipping: sel.shippingCharged > 0 ? { label: t("sheet.shipping"), value: m(sel.shippingCharged) } : null,
+    ...taxLines(s.tax, sel.salesTax, sel.shippingCharged > 0, m),
     discountNote: sel.flags.discounted ? t("sheet.discountNote", { pct: percent(sel.effectiveDiscountBp, loc) }) : "",
     total: { label: t("sheet.total"), value: m(sel.grandTotal) }, note: s.note, footer: str(s.sheet.footer), made: s.sheet.showMade === false ? "" : t("sheet.made"),
     quantity: count(quantity, loc), fields: { ...s.sheet.fields, ...own.fields },
@@ -170,7 +184,9 @@ export function sheetHtml(m: SheetModel): string {
     `<div class="sum"><span>${esc(m.subtotal.label)}</span><span>${esc(m.subtotal.value)}</span></div>`,
     m.shipping ? `<div class="sum"><span>${esc(m.shipping.label)}</span><span>${esc(m.shipping.value)}</span></div>` : "",
     m.discountNote ? `<p class="small">${esc(m.discountNote)}</p>` : "",
+    m.tax ? `<div class="sum"><span>${esc(m.tax.label)}</span><span>${esc(m.tax.value)}</span></div>` : "",
     `<div class="total"><span>${esc(m.total.label)}</span><strong>${esc(m.total.value)}</strong></div>`,
+    m.taxNote ? `<p class="small">${esc(m.taxNote)}</p>` : "",
     m.note ? `<p class="n">${esc(m.note)}</p>` : "",
     m.payment ? `<p class="n"><strong>${esc(m.payment.label)}</strong><br>${esc(m.payment.text)}</p>` : "",
     m.footer ? `<p class="n muted">${esc(m.footer)}</p>` : "",

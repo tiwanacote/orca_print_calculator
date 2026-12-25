@@ -64,10 +64,12 @@ h1 { font-size: 12pt; line-height: 1.2; }
     {{/rows}}
     <tr><td class="r" colspan="{{#itemized}}3{{/itemized}}{{^itemized}}5{{/itemized}}">{{labels.subtotal}}</td><td class="r">{{subtotal}}</td></tr>
     {{#shipping}}<tr><td class="r" colspan="{{#itemized}}3{{/itemized}}{{^itemized}}5{{/itemized}}">{{labels.shipping}}</td><td class="r">{{shipping}}</td></tr>{{/shipping}}
+    {{#tax}}<tr><td class="r" colspan="{{#itemized}}3{{/itemized}}{{^itemized}}5{{/itemized}}">{{taxName}}</td><td class="r">{{tax}}</td></tr>{{/tax}}
     <tr class="total"><td class="r" colspan="{{#itemized}}3{{/itemized}}{{^itemized}}5{{/itemized}}">{{labels.total}}</td><td class="r">{{total}}</td></tr>
   </tbody>
 </table>
 <div class="terms">
+  {{#taxNote}}<p class="muted">{{taxNote}}</p>{{/taxNote}}
   {{#discountNote}}<p class="muted">{{discountNote}}</p>{{/discountNote}}
   {{#note}}<p>{{note}}</p>{{/note}}
   {{#payment}}<p><strong>{{labels.payment}}:</strong> {{payment}}</p>{{/payment}}

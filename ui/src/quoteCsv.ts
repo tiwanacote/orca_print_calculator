@@ -5,6 +5,7 @@
 import { mulDivRound } from "./engine/costs";
 import { LEGACY_CALC, PIECE_CALC, type ChannelOk, type QuoteOk, type QuoteInput } from "./engine/quote";
 import { safeDigits } from "./state/derive";
+import { taxLabel } from "./state/tax";
 import type { SavedQuote } from "./state/types";
 import { decimalString, quoteTitle } from "./format";
 import { intlLocale, t, type Locale } from "./i18n";
@@ -64,6 +65,8 @@ export function buildCsv(s: CsvSource, f: CsvFormat = COMMA): string {
     row("tax", t("line.tax"), m(tax), m(tax * q)),
     row("price", t("sheet.unitPrice"), m(sel.price), m(sel.orderTotal)),
     row("shipping", t("line.shipping"), "", m(sel.shippingCharged)),
+    // the customer's tax, never the channel's own ("tax", above): on top of price and shipping, or already inside them
+    ...(s.input.tax ? [row(s.input.tax.included ? "sales_tax_included" : "sales_tax", taxLabel(s.input.tax, intlLocale()), "", m(sel.salesTax))] : []),
     row("total", t("sheet.total"), "", m(sel.grandTotal)),
     row("profit", t("line.profit"), m(sel.profit), m(sel.orderProfit)),
     row("margin", t("quotes.col.margin"), csvPct(sel.marginBp, f), ""),

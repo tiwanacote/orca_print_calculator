@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The Costs panel: what one piece costs to make, row by row (filament, then the four cost sections), and their sum. The rows
 // add up to "Cost per piece" to the minor unit. What selling takes (channel fees and tax) comes out of the price, not the
-// cost, so it sits under the sum in a block of its own.
+// cost, so it sits under the sum in a block of its own. Last, the customer's tax: neither a cost nor taken from the price.
 import { computed } from "vue";
-import { OuiPanel } from "@orca-plugins/ui-foundation/src/components";
+import { OuiBanner, OuiPanel } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import ExtrasSection from "../components/costs/ExtrasSection.vue";
 import FilamentSection from "../components/costs/FilamentSection.vue";
@@ -11,11 +11,14 @@ import LaborSection from "../components/costs/LaborSection.vue";
 import MachineSection from "../components/costs/MachineSection.vue";
 import SalesSection from "../components/costs/SalesSection.vue";
 import ShippingSection from "../components/costs/ShippingSection.vue";
+import TaxSection from "../components/costs/TaxSection.vue";
+import { lead } from "../components/base/lead";
 import { m } from "../components/price/priceState";
 import { unknownLines } from "../components/price/unknownLines";
 import { LEGACY_CALC, PIECE_CALC } from "../engine/quote";
 import { t } from "../i18n";
 import { derived, result, store } from "../state/store";
+import { taxCosts } from "../state/tax";
 
 const cost = computed(() => (result.value.ok ? m(result.value.unitCostAtQuantity) : null));
 // calc 4 with several pieces per run: the run and this order are numbers of their own, not the piece's
@@ -24,11 +27,16 @@ const totals = computed(() => {
   if (!r.ok || (derived.value.quoteInput.calc ?? LEGACY_CALC) < PIECE_CALC || store.draft.unitsPerSet <= 1) return null;
   return { run: m(r.runCost), note: t("costs.perRunNote", { pieces: t("qty.pieces", { n: store.draft.unitsPerSet }) }), spare: r.sparePieces > 0 ? { label: t("price.spare", { n: r.sparePieces }), amount: m(r.spareCost) } : null, order: m(r.orderCost) };
 });
+// Costs are used as typed: with a tax, say once whether they have to carry it. Closed, it comes back when the tax changes.
+const taxNote = computed(() => lead(taxCosts(derived.value.defaults.tax)));
 const partial = computed(() => result.value.ok && Object.keys(unknownLines(derived.value)).length > 0);
 </script>
 
 <template>
   <OuiPanel class="sections-area" :title="t('costs.title')" :icon="I.coins" tone="orange" flush :meta="t('costs.perPiece')">
+    <OuiBanner
+      :show="!!taxNote[0]" class="tax-note" data-tax-costs tone="info" dismissible :dismiss-key="`tax-costs:${taxNote[0]}`" :close-label="t('common.close')" :title="taxNote[0]"
+    >{{ taxNote[1] }}</OuiBanner>
     <FilamentSection /><MachineSection /><LaborSection /><ExtrasSection /><ShippingSection />
     <p class="cost-total" data-row="costTotal">
       <span class="oui-strong">{{ t("line.costTotal") }}</span><span v-if="partial" class="oui-chip" data-tone="warn">{{ t("price.partial") }}</span>
@@ -44,6 +52,7 @@ const partial = computed(() => result.value.ok && Object.keys(unknownLines(deriv
       <p class="sell-head"><span id="costs-selling" class="oui-label">{{ t("costs.selling") }}</span><span class="oui-meta">{{ t("costs.sellingNote") }}</span></p>
       <SalesSection />
     </div>
+    <div class="customer-tax"><TaxSection /></div>
   </OuiPanel>
 </template>
 
@@ -58,6 +67,7 @@ const partial = computed(() => result.value.ok && Object.keys(unknownLines(deriv
 .totals > div { display: flex; align-items: baseline; gap: var(--oui-s2); }
 .totals dt { flex: 1; min-width: 0; }
 .totals dd { margin: 0; font-weight: 600; }
-.selling { border-top: 1px solid var(--oui-border); }
+.selling, .customer-tax { border-top: 1px solid var(--oui-border); }
+.tax-note { margin: var(--oui-s3) var(--oui-s4); }
 .sell-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--oui-s2); padding: var(--oui-s3) var(--oui-s4) 0; }
 </style>

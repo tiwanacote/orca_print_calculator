@@ -5,6 +5,17 @@ export type PrettyMode = "none" | "round" | "ending9" | "step5";
 export const PRETTY_MODES: readonly PrettyMode[] = ["none", "round", "ending9", "step5"];
 export type DiscountTier = { minQty: number; discountBp: number };
 export type QuoteChannel = ChannelInput & { id: string; name: string };
+/**
+ * The tax the customer pays (IVA, VAT, GST…), one rate per quote. It is worked out on the order, after the price: it is never a
+ * cost nor part of the profit. Not the channel's taxBp, which the seller pays out of the price and the customer never sees.
+ * `included`: the prices already contain it, so the total stays as it is. `shipping`: it applies to shipping charged apart too.
+ */
+export type QuoteTax = { name: string; bp: number; included: boolean; shipping: boolean };
+/** Highest rate a quote takes: 100%. */
+export const MAX_TAX_BP = 10000;
+/** The tax added on top of `base`, or the part of `base` that is tax when prices include it. */
+export const taxOn = (base: number, tax: Pick<QuoteTax, "bp" | "included">): number =>
+  mulDivRound(base, tax.bp, tax.included ? 10000 + tax.bp : 10000);
 export type ChannelProblem = "margin_impossible" | "search_bound_exceeded" | "channel_invalid" | "overflow";
 type Zones = { fromCents: number; untilCents: number }[];
 
@@ -13,6 +24,7 @@ type Zones = { fromCents: number; untilCents: number }[];
  * discountBp is the nominal volume tier; effectiveDiscountBp is what the customer actually gets after
  * pretty rounding (vs the undiscounted pretty price). belowBreakEven judges the per-piece price;
  * orderBelowBreakEven judges the whole order (includes order-level costs).
+ * salesTax is the customer's tax on the order: on top of orderTotal and shipping in grandTotal, or already inside them.
  */
 export type ChannelOk = {
   id: string; name: string; ok: true;
@@ -20,7 +32,7 @@ export type ChannelOk = {
   /** Profit over the unit cost (markup reached), in bp; null when the cost is 0. */
   markupBp: number | null;
   breakEven: number; deadZones: Zones;
-  discountBp: number; effectiveDiscountBp: number; orderTotal: number; shippingCharged: number; grandTotal: number;
+  discountBp: number; effectiveDiscountBp: number; orderTotal: number; shippingCharged: number; salesTax: number; grandTotal: number;
   orderProfit: number; profitPerPrintHour: number | null;
   flags: { discounted: boolean; belowTarget: boolean; belowBreakEven: boolean; orderBelowBreakEven: boolean; deadZoneJumped: boolean; minimumApplied: boolean };
 };
@@ -38,6 +50,7 @@ export type PricingContext = {
   legacyRecovery?: boolean;
   discountTiers: DiscountTier[]; pretty: PrettyMode;
   minOrderMinor: number; customerShippingMinor: number;
+  tax?: QuoteTax;
 };
 
 const ceilTo = (p: number, step: number) => Math.ceil(p / step) * step;
@@ -220,12 +233,13 @@ export function priceChannel(ch: QuoteChannel, x: PricingContext): ChannelQuote 
     if (!pick) return fail("search_bound_exceeded");
     const { price } = pick, fees = feeFor(ch, price).totalCents, net = price - fees, profit = net - cost;
     const orderTotal = price * x.quantity, orderProfit = net * x.quantity - x.orderCost;
-    const grandTotal = orderTotal + x.customerShippingMinor;
+    const salesTax = x.tax ? taxOn(orderTotal + (x.tax.shipping ? x.customerShippingMinor : 0), x.tax) : 0;
+    const grandTotal = orderTotal + x.customerShippingMinor + (x.tax?.included ? 0 : salesTax);
     if (![orderTotal, orderProfit, grandTotal].every(Number.isSafeInteger)) return fail("overflow");
     return {
       id, name, ok: true, price, fees, net, profit, marginBp: marginBpOf(profit, price), markupBp: cost > 0 ? marginBpOf(profit, cost) : null,
       breakEven: floor, deadZones: zones, discountBp: pick.discountBp, effectiveDiscountBp: pick.effectiveDiscountBp, orderTotal,
-      shippingCharged: x.customerShippingMinor, grandTotal, orderProfit,
+      shippingCharged: x.customerShippingMinor, salesTax, grandTotal, orderProfit,
       profitPerPrintHour: x.orderPrintSeconds > 0 ? signedMulDiv(orderProfit, 3600, x.orderPrintSeconds) : null,
       flags: {
         discounted: pick.effectiveDiscountBp > 0, belowTarget: !targetOf(x)(profit, price), belowBreakEven: profit < 0,

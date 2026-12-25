@@ -68,6 +68,9 @@ export async function focusMissing(): Promise<void> {
 /** The selected channel when it has a price, else null. */
 export const priced = computed<ChannelOk | null>(() => (hero.value.kind === "price" ? hero.value.sel : null));
 
+/** Whether the order total says more than the price of a piece: several pieces, or a tax added on top. */
+export const hasOrderTotal = (sel: ChannelOk): boolean => store.draft.quantity > 1 || sel.grandTotal > sel.orderTotal + sel.shippingCharged;
+
 /** What the selected channel takes from one piece at its price (its own fees, and the tax). Null while there is no price. */
 export const charges = computed<{ fees: number; tax: number } | null>(() => {
   const sel = priced.value;

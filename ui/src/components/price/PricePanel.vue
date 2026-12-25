@@ -10,6 +10,7 @@ import { computeQuote } from "../../engine/quote";
 import { t } from "../../i18n";
 import { exportBlock } from "../../quoteFlow";
 import { currency, currencySource, derived, result, store } from "../../state/store";
+import { taxName } from "../../state/tax";
 import { gotoSettings } from "../costs/shared";
 import GapList from "../quotes/GapList.vue";
 import QuoteActions from "../quotes/QuoteActions.vue";
@@ -19,7 +20,7 @@ import BreakdownBars from "./BreakdownBars.vue";
 import ChannelComparison from "./ChannelComparison.vue";
 import OrderControls from "./OrderControls.vue";
 import PriceFlags from "./PriceFlags.vue";
-import { editChannelFees, focusMissing, focusSelector, hasPlates, hero, m, missingCount, pct, priceFromFallback, signed } from "./priceState";
+import { editChannelFees, focusMissing, focusSelector, hasOrderTotal, hasPlates, hero, m, missingCount, pct, priceFromFallback, signed } from "./priceState";
 
 const incomplete = computed(() => missingCount.value > 0);
 const label = computed(() => (incomplete.value ? t("price.labelIncomplete") : t("price.label")));
@@ -46,11 +47,16 @@ const exactPrice = computed<number | null>(() => {
 const sub = computed(() => {
   const s = sel.value;
   if (!s) return "";
-  if (q.value === 1 && s.shippingCharged === 0) return exactPrice.value !== null && exactPrice.value < s.price ? t("price.roundedUp", { price: m(exactPrice.value) }) : "";
-  return t("price.orderTotal", { total: m(s.grandTotal), n: q.value }) + (s.shippingCharged > 0 ? ` ${t("price.inclShipping", { amount: m(s.shippingCharged) })}` : "");
+  if (!orderLine.value) return exactPrice.value !== null && exactPrice.value < s.price ? t("price.roundedUp", { price: m(exactPrice.value) }) : "";
+  const tax = derived.value.quoteInput.tax;
+  const incl = [
+    ...(s.shippingCharged > 0 ? [t("price.inclShipping", { amount: m(s.shippingCharged) })] : []),
+    ...(tax ? [t("price.inclTax", { amount: m(s.salesTax), tax: taxName(tax) })] : []),
+  ].join(" · ");
+  return t("price.orderTotal", { total: m(s.grandTotal), n: q.value }) + (incl && ` ${incl}`);
 });
-// Past one piece (or with shipping on top) the order total is a result of its own, not a footnote under the unit price.
-const orderLine = computed(() => !!sel.value && (q.value > 1 || sel.value.shippingCharged > 0));
+// Past one piece (or with shipping or tax on top) the order total is a result of its own, not a footnote under the unit price.
+const orderLine = computed(() => !!sel.value && (hasOrderTotal(sel.value) || sel.value.shippingCharged > 0));
 const orderQualifier = computed(() => {
   const s = sel.value;
   if (!s) return "";

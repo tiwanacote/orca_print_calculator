@@ -9,7 +9,7 @@ import * as I from "@orca-plugins/ui-foundation/src/icons";
 import { t } from "../../i18n";
 import type { SheetModel } from "../../quoteExport";
 import { sendFile } from "../../quoteFlow";
-import { addDesign, deleteDesign, designFile, designName, fieldsOf, renameDesign, useDesign } from "../../state/designs";
+import { addDesign, deleteDesign, designFile, designName, fieldsOf, noTaxText, renameDesign, useDesign } from "../../state/designs";
 import { FIELD_TEXT_MAX } from "../../template/engine";
 import { fieldText } from "../../template/view";
 import { BUILTIN, CLASSIC, designOf, isBuiltin, loadTemplates, ownTemplates, templateHtml } from "../../state/templates";
@@ -19,12 +19,13 @@ import QuoteSheet from "../quotes/QuoteSheet.vue";
 import TemplateSheet from "../quotes/TemplateSheet.vue";
 import TextField from "./TextField.vue";
 
-defineProps<{ sample: SheetModel }>();
+const props = defineProps<{ sample: SheetModel }>();
 const ids = computed(() => [...Object.keys(BUILTIN), ...ownTemplates().map((x) => x.id)]);
 const current = computed(() => designOf());
 // what the list marks: the design asked for, also while it cannot be read (the line below says which one stands in)
 const picked = computed(() => { const id = store.settings.sheet.templateId; return id && ids.value.includes(id) ? id : CLASSIC; });
 const own = computed(() => ownTemplates().find((x) => x.id === picked.value));
+const noTax = computed(() => noTaxText(props.sample, current.value.html));
 const fields = computed(() => fieldsOf(current.value.id));
 const setField = (name: string, text: string): void => patchSettings((s) => ({ sheet: { ...s.sheet, fields: { ...s.sheet.fields, [name]: text } } }));
 onMounted(loadTemplates);
@@ -60,6 +61,7 @@ function download(): void {
       </label>
     </div>
     <p v-if="current.lost" class="sm gap" role="status">{{ t("design.lost", { name: designName(current.id) }) }}</p>
+    <p v-if="noTax" class="sm gap" role="status" data-no-tax>{{ noTax }}</p>
     <div class="row tg-actions">
       <Button severity="secondary" type="button" :aria-busy="busy ? 'true' : undefined" @click="file?.click()"><OuiIcon :icon="I.upload" /><span>{{ t("design.upload") }}</span></Button>
       <Button text type="button" :disabled="!isBuiltin(picked) && !templateHtml(picked)" @click="download"><OuiIcon :icon="I.download" /><span>{{ t("design.download") }}</span></Button>

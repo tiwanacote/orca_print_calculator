@@ -82,7 +82,9 @@ p, h1, h2 { margin: 0; }
 <div class="sums">
   <p><span>{{labels.subtotal}}</span><span>{{subtotal}}</span></p>
   {{#shipping}}<p><span>{{labels.shipping}}</span><span>{{shipping}}</span></p>{{/shipping}}
+  {{#tax}}<p><span>{{taxName}}</span><span>{{tax}}</span></p>{{/tax}}
   <p class="total"><span>{{labels.total}}</span><strong>{{total}}</strong></p>
+  {{#taxNote}}<p class="small">{{taxNote}}</p>{{/taxNote}}
   {{#discountNote}}<p class="small">{{discountNote}}</p>{{/discountNote}}
 </div>
 <div class="terms">

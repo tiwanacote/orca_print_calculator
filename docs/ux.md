@@ -511,7 +511,7 @@ type Draft = {
 Initial `Defaults` (built-in, used until the user edits): `energyPerKwh null, failureBp 500, failureMode
 "expected_waste", failureIncludesMachine false, depreciationEnabled true, maintenancePerHourMinor 0,
 fixedPerPrintHourMinor 0, laborPerHourMinor null, laborMinutes 10, setupMinutes 0, targetMarginBp 3000, pretty
-(engine default, §12.13), minOrderMinor 0, shipping {none, 0}, discountTiers []`. Initial sheet: `shopName "", footer "",
+(engine default, §12.13), minOrderMinor 0, shipping {none, 0}, discountTiers [], tax {name "", bp 0, included false, shipping true}`. Initial sheet: `shopName "", footer "",
 validityDays 15, nextNo 1`. Initial channels: one channel `{id: "direct", name: t("channel.directName"), taxBp 0,
 surchargeMinor 0, tiers [{0,0,0,0}], currency null, note "", sourceUrl "", asOf ""}`; compared = all; default
 `direct`. The UI does not call `channelsForCurrency` or read `DEFAULT_CHANNELS` presets. Initial `pretty` = the
@@ -707,6 +707,12 @@ show; a footer text button "Save as defaults" appears only when the section has 
   from the engine, §7.6) and **Minimum order** (money). The plugin is not tied to any marketplace: no names,
   presets, rate sources or "as of" dates appear anywhere. Summary `summary.sales`: "Fee {pct} + {fixed} · tax
   {tax}" (all zero → "No fees"). On first run this section starts **open**.
+- **Customer tax** (`TaxSection.vue`, last row, in a block of its own): what the customer pays on top, or finds inside the prices
+  (`QuoteTax`: name, rate, `included`, `shipping`). One overridable default like shipping, so each quote can change it. `TaxFields.vue`
+  is shared with Settings › Pricing; the two checkboxes show only with a rate. It is worked out on the order after the price, and never
+  enters cost, profit, margin or rounding. A quote with no tax carries no `tax` in its input, so quotes saved before it existed do
+  not change. It is not the channel's `taxBp`; the same rate in both raises the flag `taxTwice`. Costs are used as typed: a
+  dismissible banner on top of the Costs panel, and a line in Settings › Costs and › Pricing, say whether they must carry the tax.
 
 #### PricePanel and details (T4.5) — `PricePanel.vue`, `OrderControls.vue`, `ChannelSelect.vue`, `PriceFlags.vue`, `BreakdownBars.vue`, `ChannelComparison.vue`, `BatchTable.vue`, `DiscountTierEditor.vue`, `PriceBar.vue`
 
@@ -728,8 +734,8 @@ PriceSummary, top to bottom:
 2. Hero label (`id="price-title"`, sm muted): "Suggested price · per piece" (incomplete: "Suggested price
    (incomplete) · per piece").
 3. **Hero number**: `selected.price` formatted, `--opc-fs-price` 600 `--opc-price` `.num`. The only amber.
-4. Sub-line sm muted `.num`: q = 1 and no customer shipping → "Rounded {mode label}"; else "{grandTotal} order
-   total for {q} pieces" + (shipping > 0 ? " incl. {s} shipping" : "").
+4. Sub-line sm muted `.num`: q = 1, no customer shipping and no tax on top → "Rounded {mode label}"; else "{grandTotal} order
+   total for {q} pieces" + (shipping > 0 ? " incl. {s} shipping" : "") + (tax ? " incl. {amount} {tax}" : "").
 5. **Tiles** (grid 2 cols, 1px divider between, no boxes): "Profit per piece" → `selected.profit` (xl 600 fg;
    negative in `--opc-bad` with leading "−"), qualifier sm muted: q > 1 ? "{orderProfit} on the order" :
    "{profitPerPrintHour}/print hour" (null → omitted). "Margin" → `marginBp` as percent 1 decimal (xl 600),
@@ -843,7 +849,7 @@ Groups (anchor ids `settings-<id>`):
    must start with `http://` or `https://`; else inline error `spoolman.error.scheme`. Saving the URL triggers a
    fetch (host shows a one-time permission prompt; status "prompt").
 2. **costs** — same fields as Machine (non-printer), Labor sections; they write `defaults`.
-3. **pricing** — Target margin, Pretty rounding, Minimum order, Default shipping (Segmented + amount), Default
+3. **pricing** — Target margin, Pretty rounding, Minimum order, Default shipping (Segmented + amount), Customer tax, Default
    discount tiers (DiscountTierEditor reused from T4.5 — import it, do not copy).
 4. **channels** — `ChannelEditor` (below).
 5. **printers** — table: Printer model, Average power (W, editable), Suggested (`{w} W` + Estimated badge),
@@ -1228,6 +1234,7 @@ Scope: D = default (overridable per quote), P = printer profile, S = preset, Q =
 | extras[].qtyE3 | field.extraQty | — | E3 | parseScaled ×1000 | 1 (=1000) | 0 | 10^6 | Q |
 | manualPrices[preset] | field.manualPrice | money/kg | minor | parseMoney | 1 major | 0 | — | S |
 | channel taxBp, tier pctBp | field.tax / field.fee | % | bp | parseScaled ×100 | 50 | 0 | 9000 (fee + tax) | Channel (Sales fee section and Settings) |
+| tax.bp | field.taxRate | % | bp | parseScaled ×100 | 50 | 0 | 10000 | Q, S |
 | tier minMinor, fixedMinor | field.tierFrom / field.fixedFee | money | minor | parseMoney | 1 major | 0 | — | Channel |
 
 "Major" step = `10^digits` minor units (JPY step 1 = ¥1).
@@ -1432,7 +1439,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | field.fee | Fee | Taxa |
 | field.feeHelp | Percent of the sale price the platform or payment provider keeps. | Percentual do preço que a plataforma ou o meio de pagamento retém. |
 | field.fixedFee | Fixed fee per piece | Taxa fixa por peça |
-| field.taxHelp | Percent of the sale price paid as tax. | Percentual do preço pago como imposto. |
+| field.taxHelp | Percent of the sale price you pay as tax. It comes out of your price and is never printed. The tax the customer pays (VAT, GST) is set under Customer tax. | Percentual do preço de venda que você paga como imposto. Sai do seu preço e nunca é impresso. O imposto que o cliente paga fica em Imposto do cliente. |
 | field.savedForChannel | Saved for {channel} | Salvo para {channel} |
 | field.watts | Average power | Potência média |
 | field.printerPrice | Printer price | Preço da impressora |
@@ -1809,11 +1816,11 @@ Quote-engine problem codes map to field errors (`path` prefix → field): `not_i
 
 Customer sheet shows: shop name (or nothing if empty; never "Orca Print Calculator" as a shop name), quote number
 (or "Draft"), date, valid-until (if validity > 0), customer name (if set), title, items, subtotal, shipping
-charged to the customer, volume-discount note, total, customer note, footer note,
+charged to the customer, volume-discount note, the customer's tax, total, customer note, footer note,
 "Made with Orca Print Calculator" (sm muted).
 
 **Never on the customer sheet:** any cost line (filament, energy, wear, maintenance, failures, labor, fixed,
-extras cost, setup), unit cost, fees, tax amount, net, profit, margin, break-even, dead zones, channel name,
+extras cost, setup), unit cost, fees, the channel's tax, net, profit, margin, break-even, dead zones, channel name,
 spool/filament ids or prices, grams, print time, printer, absorbed shipping. T4.7 builds the sheet from an
 explicit whitelist object (`SheetModel`), never by hiding fields of the internal result with CSS.
 
@@ -1848,7 +1855,9 @@ explicit whitelist object (`SheetModel`), never by hiding fields of the internal
   Extras get no lines of their own; their cost is already inside the plate shares.
 - Then subtotal (= `orderTotal` = `price × q`; the engine folds the minimum order into the per-piece price, so
   there is no adjustment line), shipping line if `shippingCharged > 0`, discount note if `flags.discounted`
-  using `effectiveDiscountBp`, total = `grandTotal`.
+  using `effectiveDiscountBp`, the tax line ("IVA 21%", `salesTax`) when it is added on top, total = `grandTotal`. When the prices
+  include the tax there is no line: a note under the total says how much of it is tax. With shipping charged and not taxed, the line
+  reads "IVA 21% (on the subtotal)".
 - The total is the sheet's single price-coloured number (`#8A5800` on white). Sheet is always light: it is paper.
 - Print CSS (`@media print`): hide everything except `.quote-sheet`; `@page { margin: 16mm }`; no backgrounds
   except the total border; black text `#000` except the total; font = host font; 11pt body.
@@ -1899,6 +1908,7 @@ line:
 | `tax` | Tax | tax | × q |
 | `price` | Unit price | `price` | `orderTotal` |
 | `shipping` | Shipping charged | — | `shippingCharged` |
+| `sales_tax` or `sales_tax_included` | the customer's tax with its rate; no row without one | — | `salesTax` |
 | `total` | Total | — | `grandTotal` |
 | `profit` | Profit | `profit` | `orderProfit` |
 | `margin` | Margin | percent with 1 decimal, no `%` | — |

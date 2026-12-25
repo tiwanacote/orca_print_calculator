@@ -3,6 +3,7 @@
 import { computed } from "vue";
 import { t } from "../../i18n";
 import { liveCurrency as currency, liveDigits as digits, patchDefaults, store } from "../../state/store";
+import { taxCosts } from "../../state/tax";
 import type { Defaults } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
@@ -25,6 +26,7 @@ const modes = (): { value: string; label: string }[] => [
 
 <template>
   <div>
+  <p v-if="d.tax.bp > 0" class="sm tax-note" data-tax-costs>{{ taxCosts(d.tax) }}</p>
   <div class="form-grid">
     <MoneyField
       :model-value="energyUnits(d.energyPerKwh, digits)" :label="t('field.energy')" :digits="digits + 2" :currency="currency" :step="major" :unit="UNIT.kwh" :max="maxEnergyUnits(digits)" nullable
@@ -50,4 +52,5 @@ const modes = (): { value: string; label: string }[] => [
 
 <style scoped>
 .checks { margin-top: 12px; }
+.tax-note { margin-bottom: 12px; }
 </style>

@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#-instalação">Instalação</a> · <a href="#-recursos">Recursos</a> · <a href="#-como-usar">Como usar</a> · <a href="#-modelos-de-orcamento">Modelos de orçamento</a> · <a href="#-perguntas-frequentes">Perguntas</a> · <a href="README.md">English</a>
+  <a href="#-instalação">Instalação</a> · <a href="#-recursos">Recursos</a> · <a href="#-como-usar">Como usar</a> · <a href="#-impostos">Impostos</a> · <a href="#-modelos-de-orcamento">Modelos de orçamento</a> · <a href="#-perguntas-frequentes">Perguntas</a> · <a href="README.md">English</a>
 </p>
 
 ## ✨ O que faz
@@ -83,6 +83,7 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 | | Entrada manual | **Adicionar entrada manual** (no painel Placas vazio e no cabeçalho dele) orça uma peça já impressa, ou um orçamento personalizado, sem arquivo fatiado: um nome, o peso do filamento em gramas, o tempo de impressão em horas e minutos e, se quiser, o material e um preço por kg. Ela é calculada como uma mesa fatiada (energia, desgaste, mão de obra, falhas, extras, taxas e margem), continua na tela quando você fatia, é salva com o orçamento, e **Editar** na linha dela altera ou remove a entrada, também em um orçamento reaberto. Sem preço por kg, escolha um carretel do Spoolman ou informe o preço na mesa. |
 | | Potência da impressora | Os watts médios são sugeridos pelo modelo da impressora, com o selo "Estimado". Modelos sem entrada recebem 120 W genéricos. O seu valor prevalece. |
 | | Seções de custo | **Impressora e energia** (potência, preço e vida útil da impressora, preço do kWh, manutenção, custo fixo por hora de impressão, taxa de falha), **Mão de obra**, **Extras e acessórios**, **Frete** e **Taxas do canal e imposto**. |
+| | Imposto do cliente | ICMS, ISS, IVA ou outro nome, com a alíquota, em **Ajustes › Preço**. Ele é somado depois do subtotal, em uma linha própria, ou seus preços já o incluem e a folha diz quanto do total é imposto. Pode valer ou não para o frete, e cada orçamento pode mudá-lo ou ficar sem ele ([como funcionam os impostos](#-impostos)). |
 | | Extras e estoque | Um catálogo de extras com a quantidade em estoque opcional e um resumo somente leitura do filamento no Spoolman. A calculadora avisa quando um orçamento precisa de mais do que você tem. Nada é descontado. |
 | | Canais de venda | Os seus canais, cada um com taxa percentual, taxa fixa, imposto e faixas de preço opcionais. **Comparar canais** mostra todos lado a lado. |
 | | Arredondamento e mínimo | Pedido mínimo e quatro modos de arredondamento: Exato, Arredondar para 3 dígitos significativos, Termina em 9, Termina em 0 ou 5. O arredondamento sempre sobe. |
@@ -101,7 +102,7 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 2. Para conectar o Spoolman depois, abra **Ajustes › Conexões**, digite o **Endereço do Spoolman** (por exemplo `http://localhost:7912`) e use **Testar conexão**. O OrcaSlicer pergunta uma vez se o plugin pode acessar esse endereço.
 3. Fatie uma mesa, ou use "Fatiar tudo". Cada mesa aparece em **Placas**. Use **Atualizar** se faltar alguma, ou **Importar arquivo fatiado** para um `.gcode.3mf`. Se você cancelar a importação, as mesas atuais serão mantidas. Para uma peça sem arquivo fatiado, **Adicionar entrada manual** recebe o peso do filamento e o tempo de impressão.
 4. Clique nos filamentos de uma mesa para ver o preço por kg de cada slot e de onde ele veio. **Trocar** escolhe o carretel do Spoolman que está naquele slot (os mais parecidos primeiro), volta para **Automático** ou deixa você digitar um preço por kg.
-5. Abra as seções em **Custos** e preencha o que se aplica: **Impressora e energia**, **Mão de obra**, **Extras e acessórios**, **Frete**, **Taxas do canal e imposto**.
+5. Abra as seções em **Custos** e preencha o que se aplica: **Impressora e energia**, **Mão de obra**, **Extras e acessórios**, **Frete**, **Taxas do canal e imposto**, **Imposto do cliente**. [Impostos](#-impostos) diz quais custos informar com imposto e quais sem.
 6. Em **Preço**, escolha o **Canal de venda**, as **Peças pedidas** e o **Markup**. **Para onde vai o preço** divide o preço por linha de custo, taxas, imposto e lucro.
 7. Use **Salvar orçamento**. Depois, **Imprimir orçamento** para uma folha ou um PDF, ou **CSV** para um arquivo. Os orçamentos salvos ficam na aba **Orçamentos**.
 
@@ -113,6 +114,60 @@ Se outra janela alterar ou apagar o orçamento que você está editando, o rascu
     <img alt="A aba Orçamentos: a busca, Exportar lista e dois orçamentos salvos com número, título, data, quantidade, canal, total e margem" src="docs/screenshots/quotes-light-pt-BR.png" width="100%">
   </picture>
 </p>
+
+## 🧮 Impostos
+
+O plugin trata de dois impostos, e eles não são o mesmo:
+
+| | Imposto do cliente | Imposto de um canal de venda |
+|---|---|---|
+| O que é | ICMS, ISS, IVA: o que o cliente paga | Um percentual de cada venda que você mesmo paga |
+| Onde se define | **Ajustes › Preço**, em **Imposto do cliente** | **Ajustes › Canais de venda**, ou **Taxas do canal e imposto** no painel Custos |
+| O que faz | Nunca muda o preço por peça. É somado ao pedido, ou já está dentro dos seus preços | Aumenta o preço sugerido, para que seu lucro continue depois de pagá-lo |
+| No orçamento | Impresso, com o nome e a alíquota que você digitou | Nunca é impresso |
+
+Defina cada imposto em um lugar só. Se um canal desconta a mesma alíquota do imposto do cliente, a calculadora avisa que ele pode estar contando duas vezes.
+
+### Configure o imposto do cliente
+
+1. Abra **Ajustes › Preço** e, em **Imposto do cliente**, digite o **Nome do imposto** como deve aparecer no orçamento e a **Alíquota**. Alíquota 0 quer dizer sem imposto.
+2. Escolha como você trabalha:
+   - **Meus preços já incluem o imposto** desmarcado: o imposto é somado no final. O orçamento mostra subtotal, frete, imposto e total.
+   - **Meus preços já incluem o imposto** marcado: o total não muda. Uma linha abaixo dele diz quanto é imposto, como "IVA 21% incluído: R$ 840,00".
+3. Desmarque **Aplicar também ao frete** se você não cobra imposto sobre o frete. A linha do imposto passa a dizer "(sobre o subtotal)".
+
+Para um só orçamento, como o de um cliente isento, abra **Imposto do cliente** no fim do painel Custos e mude-o ou deixe-o em 0. Seus ajustes continuam como estão.
+
+### Informe os custos com ou sem imposto?
+
+O plugin usa cada custo exatamente como você o digita, e nunca soma nem tira imposto dele. Isso inclui os preços de filamento que vêm do Spoolman ou de um perfil do Orca.
+
+| Seu caso | Filamento, energia, insumos, impressora | Valor da hora |
+|---|---|---|
+| O imposto é somado no final | Sem o imposto | Como está: não leva imposto |
+| Seus preços já o incluem | Com o imposto | Some o imposto a ele, ou ele sai do seu lucro |
+| Você não cobra imposto (alíquota 0) | O que você paga de fato, com imposto | Como está |
+
+Os dois jeitos chegam ao mesmo total quando os custos são informados assim. Com imposto de 21%, markup de 100%, sem taxas de canal e com arredondamento exato:
+
+| | Somado no final | Já incluído |
+|---|---:|---:|
+| Materiais, energia e impressora | 1.000 | 1.210 |
+| Mão de obra | 1.000 | 1.210 |
+| Preço | 4.000 | 4.840 |
+| Imposto | + 840 | 840 dentro do preço |
+| **O cliente paga** | **4.840** | **4.840** |
+| Lucro mostrado | 2.000 | 2.420, dos quais 420 são imposto |
+
+Se os seus preços incluem o imposto, o lucro da página ainda contém imposto, como mostra a última linha. Se ele é somado no final, o lucro não contém nenhum.
+
+### Bom saber
+
+- O arredondamento e o pedido mínimo valem para o preço antes do imposto somado, então o total pode não ficar redondo.
+- A taxa percentual do canal é calculada sem o imposto somado. Um marketplace que cobra sobre o valor cheio fica com um pouco mais do que o mostrado.
+- Os totais do pedido no painel Preço, em **Preço por lote**, na aba **Orçamentos** e no CSV contêm o imposto. O CSV de um orçamento o traz em uma linha própria, `sales_tax` ou `sales_tax_included`.
+- Um orçamento salvo mantém o próprio imposto. Mudar os ajustes não mexe nele, e os orçamentos salvos antes desta opção não têm nenhum.
+- Há um só imposto do cliente por orçamento. O orçamento não é uma nota fiscal, e o plugin não conhece as alíquotas nem as regras do seu país: confirme com seu contador.
 
 <a id="-modelos-de-orcamento"></a>
 
@@ -216,6 +271,7 @@ Se você já tem um orçamento em HTML, troque cada texto que muda de um orçame
 | `Para: Ana Souza` | `{{#customer}}{{labels.for}}: {{customer}}{{/customer}}` |
 | Um `<tr>` para cada peça | Um só `<tr>` entre `{{#rows}}` e `{{/rows}}`, com `{{label}}` e `{{amount}}` nas células. Ele se repete uma vez por item. |
 | `Total: R$ 514,00` | `{{labels.total}}: {{total}}` |
+| `ISS 5%: R$ 24,45` | `{{#tax}}{{taxName}}: {{tax}}{{/tax}}` |
 | `Garantia: 30 dias` | `Garantia: {{field:Garantia\|30 dias}}` |
 | `color: #00675B` nos estilos | `color: {{accent}}` |
 
@@ -236,6 +292,7 @@ Há quatro formas de escrever um nome:
 | O orçamento | `heading` (a palavra "Orçamento" e o número), `title`, `customer` (cliente), `date`, `validUntil` (validade), `quantity`, `note` (observação) |
 | Dentro de `{{#rows}}` | `label` (nome do item), `amount` (valor), `material`, `color` (cor), `photo` (foto) e, no resumido, `qty` (quantidade) e `unit` (preço unitário) |
 | Valores | `subtotal`, `shipping` (frete), `discountNote` (aviso de desconto), `total` |
+| Imposto do cliente | `taxName` (nome e alíquota) e `tax` (valor) quando ele é somado no final; `taxNote` (uma linha) quando seus preços já o incluem |
 | Legendas no idioma do plugin | `labels.for`, `labels.date`, `labels.validUntil`, `labels.item`, `labels.qty`, `labels.unitPrice`, `labels.amount`, `labels.material`, `labels.color`, `labels.subtotal`, `labels.shipping`, `labels.total`, `labels.payment` |
 | Outros | `itemized` (para `{{#itemized}}`: orçamento detalhado), `made` ("Feito com…"), `lang` (idioma) |
 

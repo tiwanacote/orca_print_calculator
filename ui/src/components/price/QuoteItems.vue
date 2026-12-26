@@ -20,6 +20,7 @@ import { breakProduct, derived, locale, patchDraft, quoteItems, quotePart, resul
 import Stepper from "../base/Stepper.vue";
 import { elOf } from "../base/el";
 import { m, missingCount, orderedCount, pct, priced, signed } from "./priceState";
+import { partIcon, productIcon } from "./itemIcons";
 import ItemPhoto from "./ItemPhoto.vue";
 import ProductDialog from "./ProductDialog.vue";
 
@@ -117,6 +118,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
           <tr role="row" :class="{ opened: open[p.id] }">
             <td role="cell" class="who">
               <div class="line">
+                <OuiIcon class="kind" :icon="p.product ? productIcon : partIcon" :tone="p.product ? 'lime' : 'cobalt'" :data-kind="p.product ? 'product' : 'part'" />
                 <InputText
                   type="text" autocomplete="off" spellcheck="false" class="nm" data-item-name :maxlength="ITEM_NAME_MAX" :aria-label="t('items.rename', { name: p.shown })" :placeholder="p.shown"
                   :model-value="typing?.id === p.id ? typing.text : p.name" @input="rename(p.id, $event)" @blur="typing = null"
@@ -198,6 +200,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 .pt tbody + tbody { border-top: 1px solid var(--oui-border); }
 .who { width: 40%; min-width: 0; }
 .line { display: flex; align-items: center; gap: 2px; }
+.kind { margin-inline-end: 6px; }
 .nm { flex: 1 1 auto; min-width: 0; width: 100%; font-weight: 600; }
 .ph { width: 60px; text-align: center; }
 .small { margin-top: 2px; font-size: var(--oui-text-xs); white-space: normal; overflow-wrap: anywhere; }

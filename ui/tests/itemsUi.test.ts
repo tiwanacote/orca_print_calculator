@@ -64,6 +64,7 @@ describe("after slicing", () => {
     expect(ids()).toEqual([loose(SIDE), loose(BASE), LAMP]);
     const names = [...el.querySelectorAll<HTMLInputElement>("[data-item-name]")];
     expect(names.map((x) => [x.value, x.placeholder])).toEqual([["Side", "Side"], ["Base", "Base"], ["", "Product 1"]]);
+    expect([...el.querySelectorAll("[data-kind]")].map((x) => x.getAttribute("data-kind"))).toEqual(["part", "part", "product"]);
     expect([...el.querySelectorAll<HTMLInputElement>(".stepper-input")].map((x) => x.value)).toEqual(["12", "6", "1"]);
     expect(txt(el.querySelector(`[data-item="${LAMP}"] .small`))).toBe("1 × Lamp foot + 2 × Lamp arm + 1 × Shade + 4 × Hinge");
     expect(txt(el.querySelector(`[data-item="${loose(SIDE)}"] .small`))).toBe("loose part · 12 per plate");

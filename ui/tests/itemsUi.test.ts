@@ -138,17 +138,31 @@ describe("the Quote table", () => {
     expect(ids()).toContain(loose(SIDE));
     expect(el.querySelector(`[data-part="${SIDE}"] [data-testid=item-also-loose]`)).toBeNull();
   });
+  const dlg = (what: "cancel" | "confirm") => document.querySelector(`button[data-dlg=${what}]`);
+  test("breaking a product up asks first: Cancel leaves it as it was", async () => {
+    load("products"); organizer();
+    const el = await show(QuoteItems), before = JSON.stringify(store.draft.rows), button = el.querySelector("[data-item='prod:org'] [data-testid=item-drop]");
+    await press(button);
+    const box = document.querySelector<HTMLElement>("[role=dialog]")!;
+    expect(txt(box)).toContain("Break up Desk organizer");
+    expect(txt(box.querySelector("[data-testid=item-split-ask]"))).toBe("Are you sure you want to break up the product and have its parts go back to loose?");
+    expect(JSON.stringify(store.draft.rows)).toBe(before);
+    await press(dlg("cancel")); await settle();
+    expect(document.querySelector("[data-testid=item-split-ask]")).toBeNull();
+    expect(JSON.stringify(store.draft.rows)).toBe(before);
+    expect(toastList.list).toHaveLength(0);
+  });
   test("breaking a product up frees its parts; Undo brings it back, unless the rows changed since", async () => {
     load("products"); organizer();
     const el = await show(QuoteItems), before = JSON.stringify(store.draft.rows);
-    await press(el.querySelector("[data-item='prod:org'] [data-testid=item-drop]"));
+    const breakUp = async () => { await press(el.querySelector("[data-item='prod:org'] [data-testid=item-drop]")); await press(dlg("confirm")); await settle(); };
+    await breakUp();
     expect(ids().slice(0, 2)).toEqual([loose(SIDE), loose(BASE)]);
-    await nextTick();
     expect((document.activeElement as HTMLElement).dataset.testid).toBe("product-add"); // the pressed button is gone
     expect(toastList.list[0]!.title).toBe("Desk organizer was broken up");
     toastList.list[0]!.action!.run(); await nextTick();
     expect(JSON.stringify(store.draft.rows)).toBe(before);
-    await press(el.querySelector("[data-item='prod:org'] [data-testid=item-drop]"));
+    await breakUp();
     setRow(loose(SIDE), { quantity: 7 });
     toastList.list.find((x) => x.title === "Desk organizer was broken up")!.action!.run(); await nextTick();
     expect(ids()).not.toContain("prod:org");

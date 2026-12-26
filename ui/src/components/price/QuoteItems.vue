@@ -5,7 +5,7 @@
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import InputText from "@orca-plugins/ui-foundation/src/ui/InputText.vue";
 import { computed, nextTick, ref } from "vue";
-import { OuiIcon, OuiPanel, showToast } from "@orca-plugins/ui-foundation/src/components";
+import { OuiConfirm, OuiIcon, OuiPanel, showToast } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import { mulDivRound } from "../../engine/costs";
 import { splitLargestRemainder } from "../../engine/quoteCosts";
@@ -73,8 +73,8 @@ function rename(id: string, e: Event): void {
 }
 
 const addBtn = ref<HTMLElement | null>(null);
-/** Take a row away. The rows only go back while nothing else changed them since. The focused button is gone: "New product" takes over. */
-async function drop(r: { id: string; product: boolean; shown: string }): Promise<void> {
+/** Take a row away. The rows only go back while nothing else changed them since. */
+function drop(r: { id: string; product: boolean; shown: string }): void {
   const before = { rows: store.draft.rows, out: store.draft.out };
   if (r.product) breakProduct(r.id); else unquotePart(r.id);
   const now = stable([store.draft.rows, store.draft.out]);
@@ -84,8 +84,21 @@ async function drop(r: { id: string; product: boolean; shown: string }): Promise
       if (stable([store.draft.rows, store.draft.out]) === now) patchDraft(before); else showToast({ title: t("draft.undoStale") });
     }) },
   });
+}
+/** The focused button went away with its row: "New product" takes over. */
+const refocus = (): void => { if (document.activeElement === document.body) addBtn.value?.focus(); };
+async function remove(r: { id: string; product: boolean; shown: string }): Promise<void> {
+  drop(r);
   await nextTick();
-  addBtn.value?.focus();
+  refocus();
+}
+// Breaking a product up asks first. `split` stays while the dialog fades out, so its title does not go blank.
+const split = ref<{ id: string; product: boolean; shown: string } | null>(null);
+const asking = ref(false);
+function ask(r: { id: string; product: boolean; shown: string }): void { split.value = r; asking.value = true; }
+function breakUp(): void {
+  asking.value = false;
+  if (split.value && rows.value.some((r) => r.id === split.value!.id)) drop(split.value); // a new slice may have taken it away meanwhile
 }
 const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePart(p.key); };
 </script>
@@ -119,7 +132,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
                 <Button v-if="p.product" text severity="secondary" size="small" type="button" class="icon-btn-sm" data-testid="item-edit" :aria-label="t('items.edit', { name: p.shown })" :title="t('items.edit', { name: p.shown })" @click="openProduct(p.id)"><OuiIcon :icon="I.edit" :size="14" /></Button>
                 <Button
                   text severity="secondary" size="small" type="button" class="icon-btn-sm" data-testid="item-drop" :aria-label="p.product ? t('items.split', { name: p.shown }) : t('common.removeNamed', { name: p.shown })"
-                  :title="p.product ? t('items.split', { name: p.shown }) : t('common.removeNamed', { name: p.shown })" @click="drop(p)"
+                  :title="p.product ? t('items.split', { name: p.shown }) : t('common.removeNamed', { name: p.shown })" @click="p.product ? ask(p) : remove(p)"
                 ><OuiIcon :icon="p.product ? I.unlink : I.x" :size="14" /></Button>
               </div>
               <p class="oui-meta num small"><template v-for="(n, i) in p.notes" :key="n.text"><span v-if="i" aria-hidden="true"> · </span><span :title="n.title">{{ n.text }}</span></template></p>
@@ -170,6 +183,10 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
       </ul>
     </div>
     <ProductDialog />
+    <OuiConfirm
+      v-model:visible="asking" danger :title="t('items.splitTitle', { name: split?.shown ?? '' })" :confirm-label="t('items.splitConfirm')" :cancel-label="t('manual.cancel')"
+      @confirm="breakUp" @closed="refocus"
+    ><p data-testid="item-split-ask">{{ t("items.splitAsk") }}</p></OuiConfirm>
   </OuiPanel>
 </template>
 

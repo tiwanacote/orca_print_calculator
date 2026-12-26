@@ -309,7 +309,7 @@ describe("extras for one row", () => {
     load("products"); organizer();
     patchDraft({ extras: [screw] });
     const bare = item(LAMP).unitCost, el = await show(ExtrasEditor);
-    expect(await optionLabels(target(el)!)).toEqual(["Every product and loose part", "Desk organizer", "Product 2"]);
+    expect(await optionLabels(target(el)!)).toEqual(["Every product and loose part", "Desk organizer", "Product 2", "Each printed plate", "Once per order"]);
     await choose(target(el)!, "Product 2");
     expect(store.draft.extras[0]!.item).toBe(LAMP);
     expect(item(LAMP).unitCost).toBe(bare);
@@ -319,11 +319,21 @@ describe("extras for one row", () => {
     await choose(target(el)!, "Every product and loose part");
     expect("item" in store.draft.extras[0]!).toBe(false);
   });
-  test("one row asks nothing; an extra per plate or per order neither", async () => {
+  test("a single row is offered too; going to a plate or to the order lets go of the row", async () => {
     load("parts"); patchDraft({ extras: [screw] });
-    expect(target(await show(ExtrasEditor))).toBeNull();
-    load("products"); patchDraft({ extras: [{ ...screw, per: "plate" }, { ...screw, key: "t", per: "order" }] });
-    expect(target(await show(ExtrasEditor))).toBeNull();
+    const id = quoteItems.value.rows[0]!.id, el = await show(ExtrasEditor), name = (await optionLabels(target(el)!))[1]!;
+    await choose(target(el)!, name);
+    expect(store.draft.extras[0]).toEqual({ ...screw, item: id });
+    await choose(target(el)!, "Each printed plate");
+    expect(store.draft.extras[0]).toEqual({ ...screw, per: "plate" });
+    await choose(target(el)!, name);
+    expect(store.draft.extras[0]).toEqual({ ...screw, item: id });
+    await choose(target(el)!, "Once per order");
+    expect(store.draft.extras[0]).toEqual({ ...screw, per: "order" });
+  });
+  test("a quote from before products keeps the three it had", async () => {
+    load("products"); patchDraft({ extras: [screw], byPlates: true });
+    expect(await optionLabels(target(await show(ExtrasEditor))!)).toEqual(["Each piece", "Each printed plate", "Once per order"]);
   });
   test("when its row is gone it is not charged, says so, and nothing is sent until it is settled", async () => {
     load("products"); organizer(); holdRow(LAMP);
@@ -331,7 +341,7 @@ describe("extras for one row", () => {
     expect(exportBlock()).toBe("");
     store.draft.rows = store.draft.rows!.filter((x) => x.id !== "prod:org");
     const el = await show(ExtrasEditor);
-    expect(txt(target(el))).toContain("What this extra was for is gone, so it is not charged. Choose another one.");
+    expect(txt(el.querySelector("[data-testid=extra-lost]"))).toBe("What this extra was for is gone, so it is not charged. Choose another one.");
     expect(r().lines.find((l) => l.id === "extras")?.perOrder ?? 0).toBe(0);
     expect(exportBlock()).toBe("quote.blockedExtra");
     expect(txt((await show(PricePanel)).querySelector("[data-flag^=extraLost]"))).toContain("Screw: what it was for is no longer in the quote");

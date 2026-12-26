@@ -17,22 +17,30 @@ import * as I from "@orca-plugins/ui-foundation/src/icons";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
 import { elOf } from "../base/el";
-import SelectField from "./SelectField.vue";
+import { partIcon, productIcon } from "../price/itemIcons";
+import SelectField, { type SelectOption } from "./SelectField.vue";
 import { foreignCurrency, newKey, smallStep } from "./shared";
 
 type Per = QuoteExtra["per"];
 const rows = computed(() => store.draft.extras);
 const catalog = computed(() => store.settings.extrasCatalog);
-const pers = computed(() => (["piece", "plate", "order"] as Per[]).map((value) => ({ value, label: t(`extra.per.${value}`) })));
-/** Which row an "each piece" extra goes to. Every one of them unless one is picked, so with a single row there is nothing to ask. */
-const ALL = "";
-const targets = computed(() => { const labels = itemLabels(quoteItems.value.rows, store.draft.title); return quoteItems.value.rows.map((r) => ({ value: r.id, label: labels.get(r.id)! })); });
-const lost = (r: QuoteExtra): boolean => r.item !== undefined && !targets.value.some((x) => x.value === r.item);
-const targetable = (r: QuoteExtra): boolean => r.per === "piece" && !store.draft.byPlates && (targets.value.length > 1 || r.item !== undefined);
-const targetsOf = (r: QuoteExtra) => [{ value: ALL, label: t("extras.all") }, ...targets.value, ...(lost(r) ? [{ value: r.item!, label: t("extras.gone") }] : [])];
-function aim(r: QuoteExtra, id: string): void {
-  if (id !== ALL) holdRow(id); // the row stays as it is now, or the extra could lose it when the plates change
-  setRows(rows.value.map((x) => { if (x.key !== r.key) return x; const { item: _item, ...rest } = x; return id === ALL ? rest : { ...rest, item: id }; }));
+/** What an extra goes to: each unit sold of every row, or of one of them; each plate printed; the order. A quote from before products has no rows to pick. */
+const ROW = "row:";
+const items = computed(() => {
+  const labels = itemLabels(quoteItems.value.rows, store.draft.title);
+  return quoteItems.value.rows.map((r) => ({ value: ROW + r.id, label: labels.get(r.id)!, icon: r.product ? productIcon : partIcon, tone: r.product ? "lime" as const : "cobalt" as const }));
+});
+const lost = (r: QuoteExtra): boolean => r.per === "piece" && r.item !== undefined && !quoteItems.value.rows.some((x) => x.id === r.item);
+const targetOf = (r: QuoteExtra): string => (r.per === "piece" && r.item !== undefined ? ROW + r.item : r.per);
+const targetsOf = (r: QuoteExtra): SelectOption[] => [
+  ...(store.draft.byPlates ? [{ value: "piece", label: t("extra.per.piece") }] : [{ value: "piece", label: t("extras.all") }, ...items.value]),
+  ...(lost(r) ? [{ value: targetOf(r), label: t("extras.gone") }] : []),
+  { value: "plate", label: t("extra.per.plate") }, { value: "order", label: t("extra.per.order") },
+];
+function aim(r: QuoteExtra, to: string): void {
+  const id = to.startsWith(ROW) ? to.slice(ROW.length) : undefined;
+  if (id !== undefined) holdRow(id); // the row stays as it is now, or the extra could lose it when the plates change
+  setRows(rows.value.map((x) => { if (x.key !== r.key) return x; const { item: _item, ...rest } = x; return id === undefined ? { ...rest, per: to as Per } : { ...rest, per: "piece", item: id }; }));
 }
 const addBtn = ref<HTMLElement | null>(null);
 const menuOpen = ref(false);
@@ -114,12 +122,9 @@ const menuItems = computed<MenuRow[]>(() => [
       </div>
       <MoneyField :model-value="r.unitMinor" :label="t('field.extraCost')" :digits="digits" :currency="currency" :step="smallStep(digits)" @update:model-value="(v) => patchRow(r.key, { unitMinor: v ?? 0 })" />
       <NumberField :model-value="r.qtyE3" :label="t('field.extraQty')" :scale="1000" :step="1000" :max="1000000" required @update:model-value="(v) => patchRow(r.key, { qtyE3: v ?? 0 })" />
-      <SelectField :model-value="r.per" :label="t('field.extraPer')" :options="pers" @update:model-value="(v) => patchRow(r.key, { per: v as Per })" />
+      <SelectField class="xto" data-testid="extra-target" :model-value="targetOf(r)" :label="t('field.extraPer')" :options="targetsOf(r)" @update:model-value="(v) => aim(r, v)" />
       <Button text severity="secondary" type="button" class="xdel icon-btn" :aria-label="t('common.removeNamed', { name: r.label || t('field.extraName') })" :title="t('common.remove')" @click="remove(r)"><OuiIcon :icon="I.trash" /></Button>
-      <div v-if="targetable(r)" class="xtarget" data-testid="extra-target">
-        <SelectField :model-value="r.item ?? ALL" :label="t('extras.target')" :options="targetsOf(r)" @update:model-value="(v) => aim(r, v)" />
-        <p v-if="lost(r)" class="sm bad-text" role="alert">{{ t("extras.lost") }}</p>
-      </div>
+      <p v-if="lost(r)" class="sm xlost" role="alert" data-testid="extra-lost">{{ t("extras.lost") }}</p>
       <p v-if="stockOf(r)" class="xstock sm">
         <span class="oui-muted">{{ t("extras.inStock", { n: stockOf(r)!.have }) }}</span>
         <span v-if="stockOf(r)!.short" class="short"><OuiIcon :icon="I.warning" /><span>{{ stockOf(r)!.short }}</span></span>
@@ -149,8 +154,8 @@ const menuItems = computed<MenuRow[]>(() => [
 .bad-text { grid-area: 1 / 2; color: var(--oui-danger); overflow-wrap: anywhere; }
 .xdel { justify-self: end; margin-bottom: 2px; }
 .xsave { grid-column: 1 / -1; justify-self: start; }
-.xstock, .xtarget { grid-column: 1 / -1; }
-.xtarget { max-width: 420px; }
+.xstock, .xlost { grid-column: 1 / -1; }
+.xlost { color: var(--oui-danger); overflow-wrap: anywhere; }
 .xstock > * + * { margin-left: 12px; }
 .short { display: inline-flex; align-items: center; color: var(--oui-warning); }
 .short > * + * { margin-left: 4px; }
@@ -164,11 +169,11 @@ const menuItems = computed<MenuRow[]>(() => [
 }
 @media (min-width: 1100px) {
   /* In one row, let the error grow below Name without moving its neighbours. */
-  .xrow { grid-template-columns: minmax(0, 2fr) 128px 96px 140px 36px; align-items: start; }
+  .xrow { grid-template-columns: minmax(0, 1fr) 128px 96px minmax(0, 1fr) 36px; align-items: start; }
   .xname { grid-column: auto; display: block; }
   .bad-text { margin-top: 2px; }
   .xrow:not(.later) .xdel { margin-top: 24px; }
-  .xsave, .xstock, .xtarget { grid-column: 1 / -1; }
+  .xsave, .xstock, .xlost { grid-column: 1 / -1; }
   .xrow.later .xl, .xrow.later :deep(.nf-head), .xrow.later :deep(.sf-head) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 }
 </style>

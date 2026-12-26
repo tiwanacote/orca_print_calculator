@@ -723,11 +723,11 @@ show; a footer text button "Save as defaults" appears only when the section has 
 - **Labor**: Labor rate (money/h), Hands-on time per plate (min; charged for every plate printed), Setup time per order (min). Helper under setup:
   "Charged once per order, spread over the quantity." Summary `{laborMinutes} min · {labor+setup}`.
   A quote saved before products existed (`input.mode` absent) charges the time once per run and its field still says "per run".
-- **Extras and accessories** (`ExtrasEditor`): rows grid `minmax(0,2fr) 120px 88px 132px 24px`: Name (text,
-  required), Unit cost (money), Quantity (scale 1000, 3 decimals), Applies to (select: "Each piece" / "Each
-  printed plate" / "Once per order"), remove (`trash`, undo toast). "Each piece" is each unit sold: with several rows in the Quote table
-  a second select, **For**, takes every one of them (default) or one (`QuoteExtra.item`, a row id). When that row is gone the extra is not
-  charged, says so (`extras.lost`, `flag.extraLost`), and the quote cannot be sent until it is settled. Under the rows: `[+ Extra]` opens a Popover menu
+- **Extras and accessories** (`ExtrasEditor`): rows grid `minmax(0,1fr) 128px 96px minmax(0,1fr) 36px`: Name (text,
+  required), Unit cost (money), Quantity (scale 1000, 3 decimals), Applies to (select: "Every product and
+  loose part" (default) / each row of the Quote table, with its icon / "Each printed plate" / "Once per order"), remove (`trash`, undo
+  toast). The first two are per unit sold; one row is `per: "piece"` with `QuoteExtra.item`, the row's id. A quote from before products says
+  "Each piece" and lists no rows. When the chosen row is gone the extra is not charged, says so (`extras.lost`, `flag.extraLost`), and the quote cannot be sent until it is settled. Under the rows: `[+ Extra]` opens a Popover menu
   listing `extrasCatalog` items (label + unit cost + scope) and "Custom extra" (empty row, focus name). Custom
   rows show a `.btn.ghost` "Save to catalog". At M the row wraps into 2 lines (`grid-template-columns: 1fr 1fr`).
   Empty: only the `+ Extra` button and helper "Rings, magnets, boxes, inserts." Summary `{n} · {extras +

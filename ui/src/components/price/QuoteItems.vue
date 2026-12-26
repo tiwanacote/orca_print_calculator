@@ -115,8 +115,8 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
       <table class="oui-table pt" role="table" :aria-label="t('items.title')">
         <thead role="rowgroup">
           <tr role="row">
-            <th role="columnheader" scope="col">{{ t("items.name") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.priceEach") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.ordered") }}</th>
-            <th role="columnheader" scope="col" class="oui-num">{{ t("parts.profitEach") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.total") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.totalProfit") }}</th>
+            <th role="columnheader" scope="col">{{ t("items.name") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.priceEach") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.profitEach") }}</th>
+            <th role="columnheader" scope="col" class="oui-num">{{ t("parts.ordered") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.total") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.totalProfit") }}</th>
             <th role="columnheader" scope="col" class="ph">{{ t("details.photo") }}</th>
           </tr>
         </thead>
@@ -142,8 +142,8 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
               <p v-if="p.missing.length" class="small bad" role="alert" data-testid="item-missing"><OuiIcon :icon="I.error" :size="14" /> {{ t("items.missing", { parts: p.missing.join(", ") }) }}</p>
             </td>
             <td role="cell" class="oui-num num" data-cell="price"><span class="cap" aria-hidden="true">{{ t("parts.priceEach") }}</span><span>{{ p.ok ? m(p.ok.price) : "—" }}</span></td>
-            <td role="cell" class="oui-num qty"><span class="cap" aria-hidden="true">{{ t("parts.ordered") }}</span><Stepper :model-value="p.quantity" :min="1" :max="100000" :label="t('parts.quantity', { name: p.shown })" @update:model-value="(v) => setRow(p.id, { quantity: v })" /></td>
             <td role="cell" class="oui-num num" data-cell="profit" :class="{ bad: p.ok && p.ok.profit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.profitEach") }}</span><span>{{ p.ok ? signed(p.ok.profit) : "—" }}</span></td>
+            <td role="cell" class="oui-num qty"><span class="cap" aria-hidden="true">{{ t("parts.ordered") }}</span><Stepper :model-value="p.quantity" :min="1" :max="100000" :label="t('parts.quantity', { name: p.shown })" @update:model-value="(v) => setRow(p.id, { quantity: v })" /></td>
             <td role="cell" class="oui-num num" data-cell="total"><span class="cap" aria-hidden="true">{{ t("parts.total") }}</span><strong>{{ p.ok ? m(p.ok.orderTotal) : "—" }}</strong></td>
             <td role="cell" class="oui-num num" data-cell="totalProfit" :class="{ bad: p.ok && p.ok.orderProfit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.totalProfit") }}</span><span>{{ p.ok ? signed(p.ok.orderProfit) : "—" }}</span></td>
             <td role="cell" class="ph"><ItemPhoto :id="p.id" :name="p.shown" /></td>
@@ -170,7 +170,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
         <tfoot v-if="priced" role="rowgroup">
           <tr role="row" data-item-total>
             <th role="rowheader" scope="row" class="who">{{ t("parts.order") }} <span v-if="missingCount" class="oui-chip" data-tone="warn">{{ t("price.partial") }}</span></th>
-            <td role="cell" class="skip" /><td role="cell" class="oui-num num" data-cell="count"><span class="cap" aria-hidden="true">{{ t("parts.ordered") }}</span><span>{{ count(orderedCount, locale) }}</span></td><td role="cell" class="skip" />
+            <td role="cell" class="skip" /><td role="cell" class="skip" /><td role="cell" class="oui-num num" data-cell="count"><span class="cap" aria-hidden="true">{{ t("parts.ordered") }}</span><span>{{ count(orderedCount, locale) }}</span></td>
             <td role="cell" class="oui-num num" data-cell="total"><span class="cap" aria-hidden="true">{{ t("parts.total") }}</span><strong>{{ m(priced.orderTotal) }}</strong></td>
             <td role="cell" class="oui-num num" data-cell="totalProfit" :class="{ bad: priced.orderProfit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.totalProfit") }}</span><strong>{{ signed(priced.orderProfit) }}</strong></td>
             <td role="cell" class="skip" />

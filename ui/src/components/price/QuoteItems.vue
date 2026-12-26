@@ -117,14 +117,14 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
           <tr role="row" :class="{ opened: open[p.id] }">
             <td role="cell" class="who">
               <div class="line">
-                <Button
-                  v-if="p.product" text severity="secondary" size="small" type="button" class="icon-btn-sm tw" data-testid="item-toggle" :aria-expanded="open[p.id] ? 'true' : 'false'" :aria-label="t('items.show', { name: p.shown })" :title="t('items.show', { name: p.shown })"
-                  @click="open = { ...open, [p.id]: !open[p.id] }"
-                ><OuiIcon :icon="open[p.id] ? I.chevronDown : I.chevronRight" :size="14" /></Button>
                 <InputText
                   type="text" autocomplete="off" spellcheck="false" class="nm" data-item-name :maxlength="ITEM_NAME_MAX" :aria-label="t('items.rename', { name: p.shown })" :placeholder="p.shown"
                   :model-value="typing?.id === p.id ? typing.text : p.name" @input="rename(p.id, $event)" @blur="typing = null"
                 />
+                <Button
+                  v-if="p.product" text severity="secondary" size="small" type="button" class="icon-btn-sm tw" data-testid="item-toggle" :aria-expanded="open[p.id] ? 'true' : 'false'" :aria-label="t('items.show', { name: p.shown })" :title="t('items.show', { name: p.shown })"
+                  @click="open = { ...open, [p.id]: !open[p.id] }"
+                ><OuiIcon :icon="open[p.id] ? I.chevronDown : I.chevronRight" :size="14" /></Button>
                 <Button v-if="p.product" text severity="secondary" size="small" type="button" class="icon-btn-sm" data-testid="item-edit" :aria-label="t('items.edit', { name: p.shown })" :title="t('items.edit', { name: p.shown })" @click="openProduct(p.id)"><OuiIcon :icon="I.edit" :size="14" /></Button>
                 <Button
                   text severity="secondary" size="small" type="button" class="icon-btn-sm" data-testid="item-drop" :aria-label="p.product ? t('items.split', { name: p.shown }) : t('common.removeNamed', { name: p.shown })"

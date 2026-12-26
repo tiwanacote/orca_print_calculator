@@ -189,7 +189,9 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 </template>
 
 <style scoped>
-.box { container: items / inline-size; }
+/* the panel draws its border inside its own edge: the darker rows stay 1px in, so that it runs all the way round them */
+.box { container: items / inline-size; margin-inline: 1px; }
+.box:not(:has(+ .out)) { margin-bottom: 1px; overflow: hidden; border-radius: 0 0 calc(var(--oui-radius-lg) - 1px) calc(var(--oui-radius-lg) - 1px); }
 .none { padding: var(--oui-s3) var(--oui-s4); }
 .pt { width: 100%; }
 .pt td, .pt th { vertical-align: middle; }
@@ -216,6 +218,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 .out li { display: flex; align-items: center; justify-content: space-between; gap: var(--oui-s2); }
 tfoot th, tfoot td { border-top: 1px solid var(--oui-border); background: var(--oui-inset); }
 tfoot th { text-align: start; }
+.pt tfoot :is(th, td) { border-bottom: 0; } /* the panel's border, or the next block's, is right under it */
 /* too narrow for seven columns: the name and the photo take a line, the figures sit under it with their own captions (the roles keep the table a table) */
 @container items (max-width: 839px) {
   .pt, .pt tbody, .pt tfoot { display: block; }

@@ -152,7 +152,8 @@ export function settleRows(draft: Pick<Draft, "rows" | "out" | "plates">, plates
  * them. A product keeps the parts that are gone, to be told; a loose part goes with its part. `deleted`: a plate the host removed,
  * so the later ones, and the parts named after their place, moved down by one.
  */
-export function carryRows(draft: Pick<Draft, "rows" | "out" | "extras">, was: readonly Plate[], now: readonly Plate[], deleted?: number): Pick<Draft, "rows" | "out" | "extras"> {
+type Carried = Pick<Draft, "rows" | "out" | "extras" | "details">;
+export function carryRows(draft: Carried, was: readonly Plate[], now: readonly Plate[], deleted?: number): Carried {
   const names = (list: readonly Plate[]): Map<string, string> => new Map(list.flatMap((p) => plateParts(p).map((x) => [x.key, x.name] as const)));
   const old = names(was), fresh = names(now);
   const find = (key: string): string | undefined => {
@@ -172,8 +173,15 @@ export function carryRows(draft: Pick<Draft, "rows" | "out" | "extras">, was: re
     rows.push({ ...r, id, of: of.filter((o, k) => of.findIndex((x) => x.key === o.key) === k).map(({ key, name, units }) => ({ key, name, units })) });
   }
   const out = (draft.out ?? []).flatMap((k) => find(k) ?? []);
+  // What the sheet says of a loose part (its photo, a name typed there) goes with it. A part that is gone keeps it, should it come
+  // back; one named after its place does not: another plate can take that place.
+  const sheet = Object.entries(draft.details?.rows ?? {}).flatMap(([id, r]) => {
+    const key = id.startsWith(looseId("")) ? id.slice(looseId("").length) : null, to = key === null ? key : find(key);
+    return key === null || (to === undefined && !isOwn(key)) ? [[id, r] as const] : to ? [[looseId(to), r] as const] : [];
+  });
   return {
     rows: rows.length ? rows : undefined, out: out.length ? out : undefined,
+    details: draft.details?.rows ? { ...draft.details, rows: Object.fromEntries(sheet) } : draft.details,
     extras: draft.extras.some((e) => e.item !== undefined && ids.get(e.item) !== undefined && ids.get(e.item) !== e.item) ? draft.extras.map((e) => (e.item === undefined ? e : { ...e, item: ids.get(e.item) ?? e.item })) : draft.extras,
   };
 }

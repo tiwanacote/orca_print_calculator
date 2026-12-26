@@ -604,12 +604,17 @@ manual entry says its pieces in its own window. A mixed plate carries `parts.mix
 by number of pieces, when a volume is not known). It does not when one product takes the plate whole: that costs the plate, however split.
 
 **QuoteItems** (`price/QuoteItems.vue`, its own panel under Plates; `state/items.ts`): one row per product or loose part, in the order
-Product or part (name field), Price each, Ordered (stepper), Profit each, Total, Total profit; a "Whole order" row closes it. Under the
+Product or part (name field), Price each, Ordered (stepper), Profit each, Total, Total profit, Photo; a "Whole order" row closes it. Under the
 name, small: what a product takes ("2 × Side + 1 × Base") or the pieces per plate of a loose part, sale and profit per hour of
 printing, and its volume discount. A product opens to its parts: units, plates, cost each and what they put into the price, for the shop
 only. Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
 that no row takes are listed under the table as "Not quoted", each with Add. A product with a part missing from the plates says which one,
-and there is no price until it is fixed. Under 720 px of panel each row becomes a block with a caption over each figure.
+and there is no price until it is fixed. Under 840 px of panel each row becomes a block with a caption over each figure.
+
+**ItemPhoto** (`price/ItemPhoto.vue`, last column; beside the name in the narrow layout): a 44 px square. With no photo it is dashed, with a camera
+and a "+", and opens the file picker; with one it shows the photo with a pencil on it, and opens a window with the photo in full, **Remove
+photo** (with Undo), **Replace photo** and **Done**. It is the row's photo of the customer's sheet (`Draft.details.rows[id].photo`, §9.1), so either
+place changes both. Setting one keeps the row in `Draft.rows`; a new slice carries it with its part. A changed photo is unsaved work.
 
 Rows nobody touched follow the plates and `Settings.quoteStart` (Settings › Pricing › **After slicing**): `product` (default: a plate with
 several parts is one product, quantity 1; other parts are loose, quantity = pieces on the plates), `parts` (all loose) or `empty`. A

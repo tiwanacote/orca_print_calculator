@@ -1,5 +1,6 @@
 // The rows of a quote (state/items.ts): what enters by itself after slicing, what the user builds, and what survives a new slice.
 import { describe, expect, test } from "vitest";
+import { keepPhotos, withPhoto } from "../src/state/sheet";
 import { addLoose, carryRows, dropLoose, editRow, keepRow, lostExtras, putProduct, quoteRows, settleRows, splitProduct, type RowPlate, type Rows } from "../src/state/items";
 import type { Draft, PlateSnapshot, QuoteExtra } from "../src/state/types";
 
@@ -7,6 +8,7 @@ const part = (key: string, pieces: number, name = key.toUpperCase()) => ({ key, 
 const plate = (index: number, ...parts: ReturnType<typeof part>[]): RowPlate => ({ index, include: true, manual: false, parts });
 /** One part alone, a plate that mixes two, one nobody could count and a manual entry. */
 const PLATES = [plate(0, part("a", 12)), plate(1, part("b", 4), part("c", 10)), plate(2, part("plate:2", 1, "")), { ...plate(3, part("own1", 6, "Vase")), manual: true }];
+const snap = (p: RowPlate): PlateSnapshot => ({ index: p.index, parts: p.parts.map((x) => ({ ...x })), name: null, seconds: 0, slots: [], manual: p.manual }) as unknown as PlateSnapshot;
 type D = Pick<Draft, "rows" | "out">;
 const none: D = {};
 const show = (r: Rows) => r.rows.map((x) => [x.id, x.quantity, x.parts.map((p) => `${p.units} ${p.key}`).join(" + ")]);
@@ -76,7 +78,6 @@ describe("what the user does", () => {
 });
 
 describe("a new slice", () => {
-  const snap = (p: RowPlate): PlateSnapshot => ({ index: p.index, parts: p.parts.map((x) => ({ ...x })), name: null, seconds: 0, slots: [], manual: p.manual }) as unknown as PlateSnapshot;
   const extra: QuoteExtra = { key: "x", label: "Screw", unitMinor: 10, qtyE3: 1000, per: "piece", item: "part:a" };
   const draft = (d: D) => ({ extras: [extra], ...d });
   test("rows find their parts by key; else, a resized model by its name, and extras follow", () => {
@@ -104,5 +105,29 @@ describe("a new slice", () => {
     for (const start of ["parts", "empty"] as const) expect(show(quoteRows(PLATES, d, start))).toEqual(show(quoteRows(PLATES, none, "product")));
     const nothing = settleRows({ plates: {} }, PLATES.map(snap), "empty");
     expect(left(quoteRows(PLATES, nothing, "product"))).toEqual(["a", "b", "c", "plate:2"]);
+  });
+});
+
+describe("the photo of a row", () => {
+  const P = "p-aaaaaaaa", Q = "p-bbbbbbbb";
+  test("goes on one row and off again, and leaves the rest of the sheet's edits alone", () => {
+    const one = withPhoto({ templateId: "modern", rows: { "part:a": { label: "Hook" } } }, "part:a", P);
+    expect(one).toEqual({ templateId: "modern", rows: { "part:a": { label: "Hook", photo: P } } });
+    expect(withPhoto(one, "part:a")).toEqual({ templateId: "modern", rows: { "part:a": { label: "Hook" } } });
+    expect(withPhoto(withPhoto(undefined, "prod:x", P), "prod:x")).toBeUndefined();
+  });
+  test("follows a loose part whose model changed, stays for one that is gone, and is not taken by another plate's own part", () => {
+    const d = { rows: undefined, out: undefined, extras: [], details: { rows: { "part:a": { photo: P }, "part:b": { photo: Q }, "prod:x": { photo: P } } } };
+    const next = carryRows(d, [snap(plate(0, part("a", 1))), snap(plate(1, part("b", 1)))], [snap(plate(0, { ...part("a", 1), key: "a2" }))]);
+    expect(next.details).toEqual({ rows: { "part:a2": { photo: P }, "part:b": { photo: Q }, "prod:x": { photo: P } } });
+    const own = { rows: undefined, out: undefined, extras: [], details: { rows: { "part:plate:0": { photo: P }, "part:plate:1": { photo: Q } } } };
+    const uncounted = (index: number) => ({ ...snap(plate(index, part("z", 1))), parts: undefined });
+    expect(carryRows(own, [uncounted(0), uncounted(1)], [uncounted(0)], 0).details).toEqual({ rows: { "part:plate:0": { photo: Q } } });
+  });
+  test("one changed in the calculator is not lost when the preview saves its own edits", () => {
+    const was = { rows: { "part:a": { photo: P } } }, saved = { rows: { "part:a": { photo: P, label: "Hook" } } };
+    expect(keepPhotos(was, was, saved)).toBe(saved);
+    expect(keepPhotos(was, withPhoto(was, "part:a", Q), saved)).toEqual({ rows: { "part:a": { photo: Q, label: "Hook" } } });
+    expect(keepPhotos(was, withPhoto(was, "part:a"), saved)).toEqual({ rows: { "part:a": { label: "Hook" } } });
   });
 });

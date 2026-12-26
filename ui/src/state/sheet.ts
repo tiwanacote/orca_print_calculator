@@ -50,3 +50,16 @@ export function cleanDetails(raw: unknown): QuoteDetails {
   if (Object.keys(fields).length) out.fields = fields;
   return out;
 }
+
+type Details = QuoteDetails | undefined;
+const orNone = (d: QuoteDetails): Details => (Object.keys(d).length ? d : undefined);
+/** The same sheet edits with another photo on one row; without `photo`, with none. */
+export const withPhoto = (d: Details, row: string, photo?: string): Details => orNone(cleanDetails({ ...d, rows: { ...d?.rows, [row]: { ...d?.rows?.[row], photo } } }));
+/** The same sheet edits without what they say of one row. */
+export const withoutRow = (d: Details, row: string): Details => orNone(cleanDetails({ ...d, rows: { ...d?.rows, [row]: undefined } }));
+/** Sheet edits just saved from the preview, for the working quote: a photo changed on it since `was` (the quote as it was saved) stays. */
+export function keepPhotos(was: Details, draft: Details, saved: Details): Details {
+  const photo = (d: Details, row: string): string | undefined => d?.rows?.[row]?.photo;
+  return [...new Set([...Object.keys(was?.rows ?? {}), ...Object.keys(draft?.rows ?? {})])]
+    .reduce((out, row) => (photo(was, row) === photo(draft, row) ? out : withPhoto(out, row, photo(draft, row))), saved);
+}

@@ -11,6 +11,7 @@ import { deriveQuote, failedDerive, pruneSlotSpools, safeDigits } from "./derive
 import { changeDraft } from "./draftUndo";
 import { keepManual } from "./manual";
 import { addLoose, carryRows, dropLoose, editRow, keepRow, putProduct, splitProduct, type ProductEdit, type Rows } from "./items";
+import { withoutRow, withPhoto } from "./sheet";
 import { revisionOf, settleReadReceipt, stable } from "./dirty";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import { parseQuotes } from "./validate";
@@ -204,7 +205,10 @@ const patchRows = ({ rows, out }: Pick<Draft, "rows" | "out">): void => patchDra
 export const setRow = (id: string, patch: { name?: string; quantity?: number }): void => patchRows(editRow(store.draft, quoteItems.value, id, patch));
 export const holdRow = (id: string): void => patchRows(keepRow(store.draft, quoteItems.value, id));
 export const saveProduct = (p: ProductEdit): void => patchRows(putProduct(store.draft, quoteItems.value, p));
-export const breakProduct = (id: string): void => patchRows(splitProduct(store.draft, quoteItems.value, id));
+/** What the sheet said of the product goes with it. */
+export const breakProduct = (id: string): void => { patchRows(splitProduct(store.draft, quoteItems.value, id)); patchDraft({ details: withoutRow(store.draft.details, id) }); };
+/** The photo of a row, by the id of its kept file: the one the customer's sheet prints. None: taken off. */
+export function setRowPhoto(id: string, photo?: string): void { holdRow(id); patchDraft({ details: withPhoto(store.draft.details, id, photo) }); }
 export const quotePart = (key: string): void => patchRows(addLoose(store.draft, quoteItems.value, key));
 export const unquotePart = (id: string): void => patchRows(dropLoose(store.draft, id));
 /** An edit in the calculator is a per-quote override; editing back to the default removes the key (§7.2). */

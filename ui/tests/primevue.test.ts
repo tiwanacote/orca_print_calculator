@@ -29,9 +29,9 @@ describe("no hand-made controls in the shipped components", () => {
     const hits = files.filter((f) => text(f).includes(needle)).map((f) => f.replace(SRC, ""));
     expect(hits).toEqual([]);
   });
-  test("the only native <input> are the hidden file pickers a foundation button opens (import, logo, sheet design, row photo)", () => {
+  test("the only native <input> are the hidden file pickers a foundation button opens (import, logo, sheet design, row photo in the table and in the preview)", () => {
     const hits = files.flatMap((f) => [...text(f).matchAll(/<input\b[^>]*>/g)].map((m) => `${f.replace(SRC, "")}: ${m[0]}`));
-    expect(hits).toHaveLength(4);
+    expect(hits).toHaveLength(5);
     for (const h of hits) expect(h).toMatch(/type="file"[^>]*class="hidden"[^>]*aria-hidden="true"/);
   });
   test("native tables remain only for data grids and the printable quote sheet", () => {

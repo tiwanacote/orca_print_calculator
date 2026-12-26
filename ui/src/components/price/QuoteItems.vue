@@ -21,6 +21,7 @@ import { breakProduct, derived, locale, patchDraft, quoteItems, quotePart, resul
 import Stepper from "../base/Stepper.vue";
 import { elOf } from "../base/el";
 import { m, missingCount, orderedCount, pct, priced, signed } from "./priceState";
+import ItemPhoto from "./ItemPhoto.vue";
 import ProductDialog from "./ProductDialog.vue";
 
 const labels = computed(() => itemLabels(quoteItems.value.rows, store.draft.title));
@@ -75,13 +76,14 @@ function rename(id: string, e: Event): void {
 const addBtn = ref<HTMLElement | null>(null);
 /** Take a row away. The rows only go back while nothing else changed them since. */
 function drop(r: { id: string; product: boolean; shown: string }): void {
-  const before = { rows: store.draft.rows, out: store.draft.out };
+  const kept = () => ({ rows: store.draft.rows, out: store.draft.out, details: store.draft.details });
+  const before = kept();
   if (r.product) breakProduct(r.id); else unquotePart(r.id);
-  const now = stable([store.draft.rows, store.draft.out]);
+  const now = stable(kept());
   showToast({
     title: t(r.product ? "items.splitDone" : "items.removed", { name: r.shown }),
     action: { label: t("common.undo"), run: inThisDraft(() => {
-      if (stable([store.draft.rows, store.draft.out]) === now) patchDraft(before); else showToast({ title: t("draft.undoStale") });
+      if (stable(kept()) === now) patchDraft(before); else showToast({ title: t("draft.undoStale") });
     }) },
   });
 }
@@ -115,6 +117,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
           <tr role="row">
             <th role="columnheader" scope="col">{{ t("items.name") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.priceEach") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.ordered") }}</th>
             <th role="columnheader" scope="col" class="oui-num">{{ t("parts.profitEach") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.total") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.totalProfit") }}</th>
+            <th role="columnheader" scope="col" class="ph">{{ t("details.photo") }}</th>
           </tr>
         </thead>
         <tbody v-for="p in rows" :key="p.id" role="rowgroup" :data-item="p.id">
@@ -143,9 +146,10 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
             <td role="cell" class="oui-num num" data-cell="profit" :class="{ bad: p.ok && p.ok.profit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.profitEach") }}</span><span>{{ p.ok ? signed(p.ok.profit) : "—" }}</span></td>
             <td role="cell" class="oui-num num" data-cell="total"><span class="cap" aria-hidden="true">{{ t("parts.total") }}</span><strong>{{ p.ok ? m(p.ok.orderTotal) : "—" }}</strong></td>
             <td role="cell" class="oui-num num" data-cell="totalProfit" :class="{ bad: p.ok && p.ok.orderProfit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.totalProfit") }}</span><span>{{ p.ok ? signed(p.ok.orderProfit) : "—" }}</span></td>
+            <td role="cell" class="ph"><ItemPhoto :id="p.id" :name="p.shown" /></td>
           </tr>
           <tr v-if="p.product && open[p.id]" role="row" class="more" data-testid="item-parts">
-            <td role="cell" colspan="6">
+            <td role="cell" colspan="7">
               <ul class="made" :aria-label="t('parts.title')">
                 <li v-for="x in detailOf(p).parts" :key="x.key" :data-part="x.key">
                   <span class="mp"><strong>{{ count(x.units, locale) }} × {{ x.shown }}</strong><span class="oui-meta">{{ x.plates.length ? `${t("plates.title")}: ${plateList(x.plates)}` : t("product.gone") }}</span></span>
@@ -169,6 +173,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
             <td role="cell" class="skip" /><td role="cell" class="oui-num num" data-cell="count"><span class="cap" aria-hidden="true">{{ t("parts.ordered") }}</span><span>{{ count(orderedCount, locale) }}</span></td><td role="cell" class="skip" />
             <td role="cell" class="oui-num num" data-cell="total"><span class="cap" aria-hidden="true">{{ t("parts.total") }}</span><strong>{{ m(priced.orderTotal) }}</strong></td>
             <td role="cell" class="oui-num num" data-cell="totalProfit" :class="{ bad: priced.orderProfit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.totalProfit") }}</span><strong>{{ signed(priced.orderProfit) }}</strong></td>
+            <td role="cell" class="skip" />
           </tr>
         </tfoot>
       </table>
@@ -199,6 +204,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 .who { width: 40%; min-width: 0; }
 .line { display: flex; align-items: center; gap: 2px; }
 .nm { flex: 1 1 auto; min-width: 0; width: 100%; font-weight: 600; }
+.ph { width: 60px; text-align: center; }
 .small { margin-top: 2px; font-size: var(--oui-text-xs); white-space: normal; overflow-wrap: anywhere; }
 .small.bad { font-weight: 600; }
 .cap { display: none; }
@@ -217,8 +223,8 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 .out li { display: flex; align-items: center; justify-content: space-between; gap: var(--oui-s2); }
 tfoot th, tfoot td { border-top: 1px solid var(--oui-border); background: var(--oui-inset); }
 tfoot th { text-align: start; }
-/* too narrow for six columns: the name takes a line, the figures sit under it with their own captions (the roles keep the table a table) */
-@container items (max-width: 719px) {
+/* too narrow for seven columns: the name and the photo take a line, the figures sit under it with their own captions (the roles keep the table a table) */
+@container items (max-width: 839px) {
   .pt, .pt tbody, .pt tfoot { display: block; }
   .pt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .pt tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--oui-s2) var(--oui-s3); padding: var(--oui-s3) var(--oui-s4); }
@@ -226,6 +232,8 @@ tfoot th { text-align: start; }
   .pt td, .pt th { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; text-align: start; }
   .pt tfoot, .pt tr.more { background: var(--oui-inset); }
   .who, .more > td { grid-column: 1 / -1; }
+  .pt tr:has(> .ph) > .who { grid-row: 1; padding-inline-end: 56px; }
+  .pt td.ph { grid-row: 1; grid-column: 1 / -1; justify-self: end; align-self: start; width: 44px; }
   .pt .skip { display: none; }
   .cap { display: block; font-size: var(--oui-text-xs); color: var(--oui-muted); }
 }

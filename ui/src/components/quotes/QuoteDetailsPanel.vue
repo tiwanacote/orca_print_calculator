@@ -3,18 +3,16 @@
 // photo, and the texts the design asks for. Edits show on the sheet as they are typed; QuotePreview saves them.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { computed, ref } from "vue";
-import { OuiIcon, showToast } from "@orca-plugins/ui-foundation/src/components";
+import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
-import { errorCode } from "../../bridge";
 import { colorName } from "../../colorName";
-import { failText } from "../../hostError";
 import { t } from "../../i18n";
-import { photoFromFile } from "../../logoFile";
+import { keepPhoto, PHOTO_TYPES } from "../../photoPick";
 import type { SheetModel } from "../../quoteExport";
 import { designName, fieldsOf } from "../../state/designs";
 import { ROW_TEXT_MAX } from "../../state/sheet";
 import { store } from "../../state/store";
-import { BUILTIN, designOf, keepFile, ownTemplates, photoData, photoLost } from "../../state/templates";
+import { BUILTIN, designOf, ownTemplates, photoData, photoLost } from "../../state/templates";
 import type { QuoteDetails, RowDetails, SavedQuote } from "../../state/types";
 import { FIELD_TEXT_MAX } from "../../template/engine";
 import { fieldText } from "../../template/view";
@@ -69,13 +67,9 @@ async function onPick(e: Event): Promise<void> {
   el.value = "";
   if (!f) return;
   busy.value = key;
-  try {
-    const r = await photoFromFile(f);
-    if (!r.ok) showToast({ title: t(`sheet.logoError.${r.error}`), tone: "error" });
-    else setRow(key, { photo: await keepFile("photo", r.logo) });
-  } catch (err) {
-    showToast({ title: failText(t("design.saveFailed"), errorCode(err), "export"), tone: "error" });
-  } finally { busy.value = null; }
+  const photo = await keepPhoto(f);
+  busy.value = null;
+  if (photo) setRow(key, { photo });
 }
 </script>
 
@@ -105,7 +99,7 @@ async function onPick(e: Event): Promise<void> {
       <legend class="sm">{{ t("design.fields") }}</legend>
       <TextField v-for="f in fields" :key="f.name" :model-value="fieldText(texts, f)" :label="f.name" :maxlength="FIELD_TEXT_MAX" multiline :rows="1" @update:model-value="(v) => patch({ fields: { ...modelValue.fields, [f.name]: v } })" />
     </fieldset>
-    <input ref="file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" tabindex="-1" aria-hidden="true" data-testid="photo-file" @change="onPick">
+    <input ref="file" type="file" :accept="PHOTO_TYPES" class="hidden" tabindex="-1" aria-hidden="true" data-testid="photo-file" @change="onPick">
   </section>
 </template>
 

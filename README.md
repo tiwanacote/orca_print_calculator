@@ -77,7 +77,7 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 | | Feature | What you get |
 |---|---|---|
 | | Plates | One row per sliced plate with its time, grams per filament slot, cost and an include checkbox. Each plate lists its parts and pieces, read from OrcaSlicer: to change them, edit the plate there and slice again. |
-| | Products and loose parts | The **Quote** table has one row per thing you sell, with its price, quantity ordered, profit and total. A **product** is a set of parts, from one plate or several, with how many of each it takes: the customer sees only its name. Any part can also be sold loose. A plate with several parts starts as one product; **Settings › Pricing › After slicing** changes that ([how it works](#-faq)). |
+| | Products and loose parts | The **Quote** table has one row per thing you sell, with its price, quantity ordered, profit and total. A **product** is a set of parts, from one plate or several, with how many of each it takes: the customer sees only its name. Any part can also be sold loose. Each row takes a photo, which the quote sheet prints. A plate with several parts starts as one product; **Settings › Pricing › After slicing** changes that ([how it works](#-faq)). |
 | | Slicing | The plugin reads the G-code OrcaSlicer writes when you slice. "Slice all" fills every plate, one after another. |
 | | Out-of-date warning | When something changes after a slice, the tab marks the project "may be out of date". |
 | | Sliced file import | **Import sliced file** reads plates from a `.gcode.3mf` exported with File, Export, Export all sliced file (up to 100 MB). Imported plates stay on screen when you slice; a "New slice" notice offers "Use it". |

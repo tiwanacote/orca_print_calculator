@@ -16,7 +16,7 @@ import { calculationOf, defaultsDiff, defaultsFromInput, safeDigits } from "./de
 import { RECOVER_CODES, acceptQuotes, canApplySettings, closePreview, currency, currencyConflict, seen, derived, flushSettings, patchSettings, quoteItems, recoverState, setPlates, setRow, setView, store } from "./store";
 import { dismissToast, showToast } from "@orca-plugins/ui-foundation/src/components";
 import { carryRows, isOwn, rowsFrom, settleRows } from "./items";
-import { cleanDetails } from "./sheet";
+import { cleanDetails, keepPhotos } from "./sheet";
 import type { Draft, QuoteDetails, SavedQuote, SheetDetails } from "./types";
 
 /** The price of one unit: the only row's; with several there is none, and the order's stands in. */
@@ -415,7 +415,7 @@ export async function saveDetails(q: SavedQuote, edits: QuoteDetails): Promise<S
     return cur.map((x) => (x.id === q.id ? row : x));
   }, (rows) => {
     saved = rows.find((x) => x.id === q.id) ?? null;
-    if (saved && store.draft.quoteId === q.id && store.draft.quoteRevision === stable(q)) store.draft = { ...store.draft, details: saved.details, quoteRevision: stable(saved) };
+    if (saved && store.draft.quoteId === q.id && store.draft.quoteRevision === stable(q)) store.draft = { ...store.draft, details: keepPhotos(q.details, store.draft.details, saved.details), quoteRevision: stable(saved) };
   });
   if (!saved && store.previewQuote && stable(store.previewQuote) === stable(row)) store.previewQuote = q;
   return saved;

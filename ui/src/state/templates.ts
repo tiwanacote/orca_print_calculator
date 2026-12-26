@@ -84,6 +84,8 @@ function missing(raw?: unknown): [KeptKind, string][] {
 /** Everything the sheet of a quote needs was read (or found unreadable). Reactive. */
 export const assetsReady = (details?: QuoteDetails): boolean => missing(details).length === 0;
 export const loadAssets = async (details?: QuoteDetails): Promise<void> => { await Promise.all(missing(details).map(([kind, id]) => load(kind, id))); };
+/** Read the photos of the rows only, for the calculator. */
+export const loadPhotos = async (details?: QuoteDetails): Promise<void> => { await Promise.all(missing(details).filter(([kind]) => kind === "photo").map(([kind, id]) => load(kind, id))); };
 /** Read the shop's own designs, for the gallery. */
 export const loadTemplates = async (): Promise<void> => { await Promise.all(ownTemplates().filter((x) => !files.template.has(x.id)).map((x) => load("template", x.id))); };
 /** Tests start from an empty page. */

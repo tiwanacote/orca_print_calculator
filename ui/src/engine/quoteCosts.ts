@@ -1,5 +1,5 @@
-// What the quote asks of the cost engine (costs.ts), shared by the two ways to price it: the whole project as one product
-// (quote.ts) and part by part (parts.ts). Pure, integer minor units.
+// What the quote asks of the cost engine (costs.ts), shared by the two ways to price it: row by row (items.ts) and, for
+// quotes from before items, the whole project as one product (quote.ts). Pure, integer minor units.
 import { computeCost, mulDivRound, type EngineInput } from "./costs";
 import { markupTarget } from "../state/markup";
 import type { PlateRow, Problem, QuoteCosts, QuoteExtra, QuoteInput, QuoteLine, QuotePlate } from "./quote";
@@ -64,7 +64,7 @@ export function plateFailBp(bp: number, n: number): number {
  */
 // Calc 6: a whole-plate failure loses one print of a plate. That print holds the pieces counted on it, or, when nobody counted
 // them, the pieces per run ÷ its copies (rounded, at least 1).
-const partsOn = (i: QuoteInput, pl: QuotePlate) => pl.parts?.length ? pl.parts.reduce((n, p) => n + p.pieces, 0)
+const partsOn = (i: QuoteInput, pl: QuotePlate) => i.mode === "items" && pl.parts?.length ? pl.parts.reduce((n, p) => n + p.pieces, 0)
   : Math.max(1, Math.round((i.unitsPerSet ?? 1) / pl.copies));
 /** Highest failure probability on an included plate. The old estimator stopped at 95%. */
 export function plateRisk(i: QuoteInput): number {
@@ -73,9 +73,7 @@ export function plateRisk(i: QuoteInput): number {
   const parts = i.plates.reduce((n, p) => p.include ? Math.max(n, calc < PLATE_PARTS_CALC ? i.unitsPerSet ?? 1 : partsOn(i, p)) : n, 0);
   return Number.isSafeInteger(parts) && parts > 0 ? plateFailBp(Math.min(f.bp, 10000), parts) : 0;
 }
-/** Plates printed in one run, copies included. */
-export const platesPerRun = (i: Pick<QuoteInput, "plates">): number => i.plates.reduce((n, p) => n + (p.include ? p.copies : 0), 0);
-/** `plate`: costs for one print of that plate; none: the whole run. The labor minutes are one plate's (laborPer) or the whole run's. */
+/** `plate`: costs for one print of that plate; none: the whole run. By items the labor minutes are for one plate, else for the run. */
 export const engineCosts = (i: QuoteInput, labor = true, plate?: QuotePlate): QuoteCosts => {
   const f = i.costs.failure, n = i.unitsPerSet ?? 1, calc = i.calc ?? LEGACY_CALC;
   const parts = f.mode === "expected_waste" && calc === PIECE_CALC ? n : 1;
@@ -90,7 +88,7 @@ export const engineCosts = (i: QuoteInput, labor = true, plate?: QuotePlate): Qu
     materials: p.slots.map((s) => ({ pricePerKgCents: s.pricePerKgMinor, rate: s.rate, gramsMg: s.gramsMg * p.copies })),
   })) : null;
   return {
-    ...i.costs, labor: { ...i.costs.labor, minutes: !labor ? 0 : i.laborPer === "plate" && !plate ? i.costs.labor.minutes * platesPerRun(i) : i.costs.labor.minutes },
+    ...i.costs, labor: { ...i.costs.labor, minutes: labor ? i.costs.labor.minutes : 0 },
     failure: { ...rate(plate), mode: f.mode, includesMachine: f.includesMachine, ...(parts > 1 ? { partsPerPrint: parts } : {}), ...(groups ? { groups } : {}) },
   };
 };
@@ -103,7 +101,7 @@ export const plateEngine = (i: QuoteInput, pl: QuotePlate, labor = true): Engine
   materials: pl.slots.map((s) => ({ key: s.key, label: s.label, pricePerKgCents: s.pricePerKgMinor, rate: s.rate, gramsMg: s.gramsMg })),
 });
 export const plateRow = (i: QuoteInput, pl: QuotePlate): PlateRow => {
-  const unitMinor = computeCost(plateEngine(i, pl, !isPiece(i) || i.laborPer === "plate")).unitCostCents;
+  const unitMinor = computeCost(plateEngine(i, pl, !isPiece(i) || i.mode === "items")).unitCostCents;
   const gramsMg = pl.slots.reduce((s, x) => s + x.gramsMg, 0);
   return { index: pl.index, ...(pl.name === undefined ? {} : { name: pl.name }), include: pl.include, copies: pl.copies, seconds: pl.seconds, gramsMg, unitMinor, totalMinor: unitMinor * pl.copies, pieceMinor: mulDivRound(unitMinor, pl.copies, i.unitsPerSet ?? 1) };
 };
@@ -122,7 +120,7 @@ export const overflow = new RangeError("quote overflow");
 export const ceilDiv = (a: number, b: number): number => Number((BigInt(a) + BigInt(b) - 1n) / BigInt(b));
 export const safe = (n: number): number => { if (!Number.isSafeInteger(n)) throw overflow; return n; };
 
-/** The pricing rules every quantity and every part of this quote share. */
+/** The pricing rules every quantity and every row of this quote share. */
 export const pricingRules = (i: QuoteInput): Pick<PricingContext, "targetMarginBp" | "targetMarkupBp" | "legacyMinimum" | "legacyRecovery" | "discountTiers" | "pretty"> => {
   const calc = i.calc ?? LEGACY_CALC;
   return {

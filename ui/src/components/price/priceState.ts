@@ -5,8 +5,9 @@ import { money, percent } from "../../format";
 import { t } from "../../i18n";
 import { feeFor } from "../../engine/costs";
 import type { ChannelOk, ChannelQuote } from "../../engine/quote";
-import { orderCharges } from "../../engine/parts";
+import { orderCharges } from "../../engine/items";
 import { currency, derived, locale, result, selected, setSectionOpen, setView, store } from "../../state/store";
+import { lostExtras } from "../../state/items";
 import { slotsWithoutPrice } from "./flagList";
 
 export const m = (minor: number): string => money(minor, currency.value, locale.value);
@@ -24,6 +25,8 @@ export const hasPlates = (): boolean => derived.value.quoteInput.plates.length >
 /** Quote-level failure to its hero sentence (docs/ux.md §6.9). */
 export function problemSentence(codes: readonly string[]): string {
   if (codes.includes("no_plates")) return t("price.includeOne");
+  if (codes.includes("no_items")) return t("price.noItems");
+  if (codes.includes("part_missing")) return t("price.partMissing");
   if (codes.includes("overflow")) return t("price.overflow");
   if (codes.includes("engine_range")) return t("price.engineRange");
   if (codes.includes("material_price_conflict")) return t("price.materialConflict");
@@ -49,19 +52,19 @@ export const hero = computed<Hero>(() => {
   return { kind: "sentence", text: channelProblemSentence(sel), fees: sel.problem !== "overflow" };
 });
 
-/** Things the price does not count yet (unknown time/weight/usage, unset energy/labor/wear, unpriced filament): the number is partial. */
-export const missingCount = computed(() => derived.value.notCounted.length + slotsWithoutPrice(derived.value).length);
+/** Things the price does not count yet (unknown time/weight/usage, unset energy/labor/wear, unpriced filament, an extra whose row is gone): the number is partial. */
+export const missingCount = computed(() => { const d = derived.value; return d.notCounted.length + slotsWithoutPrice(d).length + (d.items ? lostExtras(d.quoteInput.extras, d.items.rows).length : 0); });
 
 /** True while an offline Spoolman (one that is configured) leaves some included filament priced from profiles or manual prices. */
 export const priceFromFallback = computed(() => {
   if (store.draft.frozenPlates || !store.settings.spoolman.url.trim() || store.spoolman.state !== "offline") return false;
-  return derived.value.quoteInput.plates.some((p) => p.include && (derived.value.slotMatches[p.index] ?? []).some((v) => v.priceSource === "preset" || v.priceSource === "manual"));
+  return derived.value.quoteInput.plates.some((p) => derived.value.charged.has(p.index) && (derived.value.slotMatches[p.index] ?? []).some((v) => v.priceSource === "preset" || v.priceSource === "manual"));
 });
 
 /** Move focus to what explains what is missing: the gap list (unknown values and unpriced filament are all listed there), else the not-counted note. */
 export async function focusMissing(): Promise<void> {
   await nextTick();
-  const el = document.querySelector<HTMLElement>("[data-gaps]") ?? document.querySelector<HTMLElement>('[data-flag="notCounted"]');
+  const el = document.querySelector<HTMLElement>("[data-gaps]") ?? document.querySelector<HTMLElement>('[data-flag="notCounted"], [data-flag^="extraLost"]');
   el?.scrollIntoView?.({ block: "center" });
   el?.focus();
 }
@@ -69,20 +72,20 @@ export async function focusMissing(): Promise<void> {
 /** The selected channel when it has a price, else null. */
 export const priced = computed<ChannelOk | null>(() => (hero.value.kind === "price" ? hero.value.sel : null));
 
-/** Quoted by parts: the panel's amounts are the whole order's, and each part has its own in the Parts table. */
-export const byParts = computed(() => derived.value.mode === "parts");
-/** Pieces ordered: the quote's quantity, or every part's. */
-export const orderedCount = computed(() => (!byParts.value ? store.draft.quantity : result.value.ok ? (result.value.parts ?? []).reduce((n, p) => n + p.quantity, 0) : 0));
+/** Every quote but the ones from before items: the panel's amounts are the whole order's, and each product or part has its own in the Quote table. */
+export const byItems = computed(() => derived.value.items !== null);
+/** Units ordered: every row's, or the quantity of a quote from before items. */
+export const orderedCount = computed(() => (derived.value.items ? derived.value.items.rows.reduce((n, r) => n + r.quantity, 0) : store.draft.quantity));
 
 /** Whether the order total says more than the price beside it: several pieces at a price each, or a tax added on top. */
-export const hasOrderTotal = (sel: ChannelOk): boolean => (!byParts.value && store.draft.quantity > 1) || sel.grandTotal > sel.orderTotal + sel.shippingCharged;
+export const hasOrderTotal = (sel: ChannelOk): boolean => (!byItems.value && store.draft.quantity > 1) || sel.grandTotal > sel.orderTotal + sel.shippingCharged;
 
-/** What the selected channel takes from one piece at its price (its own fees, and the tax), or from the order by parts. Null while there is no price. */
+/** What the selected channel takes from one piece at its price (its own fees, and the tax), or from the whole order by items. Null while there is no price. */
 export const charges = computed<{ fees: number; tax: number } | null>(() => {
   const sel = priced.value;
   if (!sel) return null;
   const ch = derived.value.quoteInput.channels.find((c) => c.id === sel.id), r = result.value;
-  if (ch && r.ok && r.parts) return orderCharges(ch, r.parts);
+  if (ch && r.ok && r.items) return orderCharges(ch, r.items);
   const f = ch ? feeFor(ch, sel.price) : null;
   return { fees: f ? f.pctCents + f.fixedCents + f.shippingCents : sel.fees, tax: f ? f.taxCents : 0 };
 });

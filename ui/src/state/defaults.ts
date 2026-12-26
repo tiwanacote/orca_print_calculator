@@ -116,6 +116,7 @@ const SCALARS: Record<string, (v: unknown) => boolean> = {
   onboarded: bool, language: (v) => v === "auto" || isLocale(v), csvSeparator: (v) => v === "auto" || v === "comma" || v === "semicolon",
   currency: (v) => v === null || (typeof v === "string" && /^[A-Z]{3}$/.test(v)), defaultsCurrency: (v) => v === null || (typeof v === "string" && /^[A-Z]{3}$/.test(v)),
   comparedChannelIds: (v) => Array.isArray(v) && v.every((x) => typeof x === "string"), defaultChannelId: (v) => typeof v === "string",
+  quoteStart: (v) => v === "product" || v === "parts" || v === "empty",
 };
 /** Highest quote number a settings file keeps; the Quote sheet field uses the same limit. */
 export const NEXT_NO_MAX = 999_999_999;

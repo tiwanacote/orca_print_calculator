@@ -6,6 +6,6 @@ const LABEL: Record<string, string> = {
   depreciationEnabled: "field.depreciation", maintenancePerHourMinor: "field.maintenance", fixedPerPrintHourMinor: "field.fixedPerHour",
   laborPerHourMinor: "field.laborRate", laborMinutes: "field.laborMinutes", setupMinutes: "field.setupMinutes", targetMarginBp: "field.margin", targetMarkupBp: "field.margin",
   pretty: "field.pretty", minOrderMinor: "field.minOrder", shipping: "section.shipping", discountTiers: "batch.title", tax: "section.tax",
-  language: "header.language", currency: "currency.label",
+  quoteStart: "start.label", language: "header.language", currency: "currency.label",
 };
 export const settingLabel = (key: string): string => (LABEL[key] ? t(LABEL[key]!) : key);

@@ -8,7 +8,7 @@ import OrderControls from "../src/components/price/OrderControls.vue";
 import { derived, result, store } from "../src/state/store";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import type { DiscountTier } from "../src/state/types";
-import { en, load, mount, txt } from "./priceKit";
+import { byPlates, en, load, mount, txt } from "./priceKit";
 import { optionLabels } from "./pv";
 
 let app: App | null = null;
@@ -22,13 +22,13 @@ const oneChannel = (s: typeof store.settings) => ({ ...s, channels: [s.channels[
 
 describe("breakdown bars", () => {
   test.each([[2, 1, false], [10, 3, false], [10, 3, true]] as const)("detail remains per ordered piece (quantity %i, run %i, legacy %s)", async (quantity, unitsPerSet, legacy) => {
-    load("ok", { draft: (d) => ({ ...d, quantity, unitsPerSet, extras: [
+    load("ok", { draft: byPlates({ quantity, unitsPerSet, extras: [
       { key: "ring", label: "Ring", unitMinor: 50, qtyE3: 1000, per: "piece" },
       { key: "magnet", label: "Magnet", unitMinor: 40, qtyE3: 2000, per: "piece" },
     ] }) });
     if (legacy) {
       const input: typeof derived.value.quoteInput = JSON.parse(JSON.stringify(derived.value.quoteInput));
-      delete input.calc; delete input.spares; delete input.laborPer; // none of them existed
+      delete input.calc;
       store.draft.frozenInput = input;
       expect(derived.value.quoteInput.calc).toBeUndefined();
     }
@@ -70,7 +70,7 @@ describe("breakdown bars", () => {
     expect(el.querySelector("[data-seg=filament]")?.getAttribute("style")).toContain(`flex-grow: ${per.filament}`);
     expect(txt(el.querySelector("[data-row=filament] .shr"))).toMatch(/%$/);
   });
-  test("zero rows are omitted; the total row is the unit cost at the quantity", async () => {
+  test("zero rows are omitted; the total row is the cost of the order", async () => {
     load("ok", { settings: (s) => ({ ...s, ui: { ...s.ui, open: { breakdown: true } } }) });
     const el = await show(BreakdownBars);
     const ids = [...el.querySelectorAll("[data-row]")].map((x) => x.getAttribute("data-row"));
@@ -78,7 +78,7 @@ describe("breakdown bars", () => {
     expect(ids).not.toContain("setup");
     expect(ids).toContain("costTotal");
     expect(ids.indexOf("costTotal")).toBeLessThan(ids.indexOf("fees"));
-    expect(txt(el.querySelector("[data-row=costTotal]"))).toContain("Cost per piece");
+    expect(txt(el.querySelector("[data-row=costTotal]"))).toContain("Cost of this order");
     expect(el.querySelector("[data-seg=profit]")?.classList.contains("profit")).toBe(true);
   });
   test("filament expands to per-material detail", async () => {
@@ -113,7 +113,7 @@ describe("channel comparison", () => {
     expect(txt(el.querySelector("tr.sel .oui-sr"))).toBe("selected");
     expect(el.querySelector("tr[aria-selected]")).toBeNull();
     expect(el.querySelector(".price-figure")).toBeNull();
-    expect(el.querySelector("caption")?.textContent).toBe("Price and profit per piece on each channel");
+    expect(el.querySelector("caption")?.textContent).toBe("Price and profit of the whole order on each channel");
     rows.find((r) => r.dataset.channel === "direct")!.click(); await nextTick();
     expect(store.draft.channelId).toBe("direct");
     expect((el.querySelector("tr.sel") as HTMLElement).dataset.channel).toBe("direct");
@@ -134,10 +134,10 @@ describe("order controls", () => {
   });
 });
 
-describe("batch table", () => {
+describe("batch table of a quote from before products", () => {
   const withTier = (bp: number, pretty: "ending9" | "none" = "ending9") => load("ok", {
     settings: (s) => ({ ...s, ui: { ...s.ui, open: { batch: true } } }),
-    draft: (d) => ({ ...d, quantity: 10, discountTiers: [{ minQty: 10, discountBp: bp }], overrides: { pretty } }),
+    draft: byPlates({ quantity: 10, discountTiers: [{ minQty: 10, discountBp: bp }], overrides: { pretty } }),
   });
   test("discount cell shows the effective discount and the nominal tier when rounding moves it", async () => {
     withTier(1000);
@@ -146,7 +146,7 @@ describe("batch table", () => {
     if (!sel || !sel.ok) throw new Error("expected a price");
     expect(sel.effectiveDiscountBp).not.toBe(sel.discountBp);
     const cell = el.querySelector("tr[data-q='10'] [data-cell=discount]")!;
-    expect(txt(cell.querySelector(".eff"))).toBe("10.9%");
+    expect(txt(cell.querySelector(".eff"))).toBe("10.8%");
     expect(txt(cell.querySelector(".nominal"))).toBe("tier 10%");
   });
   test("no nominal line when they match", async () => {
@@ -174,7 +174,7 @@ describe("batch table", () => {
   test("loss rows use the bad tone with an sr 'loss'; target misses get the info icon", async () => {
     load("ok", {
       settings: (s) => ({ ...s, ui: { ...s.ui, open: { batch: true } } }),
-      draft: (d) => ({ ...d, quantity: 20, discountTiers: [{ minQty: 10, discountBp: 1000 }, { minQty: 20, discountBp: 6000 }] }),
+      draft: byPlates({ quantity: 20, discountTiers: [{ minQty: 10, discountBp: 1000 }, { minQty: 20, discountBp: 6000 }] }),
     });
     const el = await show(BatchTable);
     const ten = el.querySelector("tr[data-q='10']")!;

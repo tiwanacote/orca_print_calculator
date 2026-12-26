@@ -8,7 +8,8 @@ export const plate = (grams = 100, costPerKg = 20): HostPlate => ({
   index: 0, name: null, seconds: 3600, stale: false, thumb: null, slicedAt: null, source: "slice", fileName: null,
   consumption: "known", slots: [{ n: 1, preset: "PETG", grams, costPerKg, notes: "", color: null, material: "PETG" }],
 });
-export function sale(currency = "USD", grams = 100): void {
+/** `byPlates`: priced as a quote saved before products (one quantity, pieces per run, copies). */
+export function sale(currency = "USD", grams = 100, byPlates = false): void {
   load("noSpoolman");
   en();
   store.host = { ...store.host, projectName: null };
@@ -17,6 +18,6 @@ export function sale(currency = "USD", grams = 100): void {
   store.preview = false;
   store.settings = defaultSettings(currency, "Direct");
   Object.assign(store.settings.defaults, { failureBp: 0, energyPerKwh: "0", laborMinutes: 0, laborPerHourMinor: 0, pretty: "none", depreciationEnabled: false });
-  store.draft = newDraft(store.settings);
+  store.draft = { ...newDraft(store.settings), ...(byPlates ? { byPlates } : {}) };
   setPlates([plate(grams)]);
 }

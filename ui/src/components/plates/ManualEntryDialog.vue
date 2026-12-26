@@ -1,10 +1,14 @@
 <script setup lang="ts">
-// Add or edit a manual entry: name, filament weight, print time (hours and minutes), material and an optional price per kg.
-// Saving puts it in the plates; the quote prices it like a sliced plate. Focus goes back to the control that opened it.
+// Add or edit a manual entry: name, material and color, filament weight and print time (hours and minutes), the pieces both are for
+// and an optional price per kg. Saving puts it in the plates; the quote prices it like a sliced plate. Focus goes back to the
+// control that opened it.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
+import ColorPicker from "@orca-plugins/ui-foundation/src/ui/ColorPicker.vue";
 import Dialog from "@orca-plugins/ui-foundation/src/ui/Dialog.vue";
 import { computed, ref, watch } from "vue";
+import { colorName } from "../../colorName";
 import { t } from "../../i18n";
+import { MAX_PIECES } from "../../state/items";
 import { closeManualEntry, dropManual, entryOf, manualDialog, manualEntryError, MAX_GRAMS, MAX_HOURS, MAX_NAME, putManual } from "../../state/manual";
 import { invalidFields } from "../../state/invalid";
 import { currency, digits, store } from "../../state/store";
@@ -21,6 +25,8 @@ const tenths = ref<number | null>(null); // grams × 10
 const hours = ref<number | null>(null);
 const minutes = ref<number | null>(null);
 const price = ref<number | null>(null);
+const color = ref<string | null>(null); // "#rrggbb"
+const pieces = ref(1);
 const tried = ref(false);
 
 const focus = useDialogFocus();
@@ -34,12 +40,15 @@ watch(() => manualDialog.open, (open) => {
   hours.value = e && e.seconds > 0 ? Math.floor(e.seconds / 3600) : null;
   minutes.value = e && e.seconds > 0 ? Math.round((e.seconds % 3600) / 60) : null;
   price.value = e?.priceMinor ?? null;
+  color.value = e?.color ?? null;
+  pieces.value = e?.pieces ?? 1;
   tried.value = false;
 }, { flush: "sync" });
 
 const entry = computed(() => ({
   name: name.value, material: material.value, grams: (tenths.value ?? 0) / 10,
   seconds: (hours.value ?? 0) * 3600 + (minutes.value ?? 0) * 60, priceMinor: price.value && price.value > 0 ? price.value : null,
+  color: color.value, pieces: pieces.value,
 }));
 // A field still showing unreadable text keeps its last value: nothing is saved until it reads.
 const error = computed(() => (Object.keys(invalidFields).some((k) => k.startsWith("me-")) ? "manual.fixFields" : manualEntryError(entry.value)));
@@ -69,6 +78,15 @@ const onVisible = (v: boolean): void => { if (!v) closeManualEntry(); };
         <NumberField v-model="tenths" :label="t('manual.grams')" unit="g" :scale="10" :step="10" :max="MAX_GRAMS * 10" nullable width="md" id="me-grams" data-testid="manual-grams" />
         <TextField v-model="material" :label="t('manual.material')" :maxlength="40" width="md" :helper="t('manual.materialHelp')" />
       </div>
+      <div class="me-color">
+        <span class="sm oui-muted">{{ t("sheet.color") }}</span>
+        <template v-if="color">
+          <ColorPicker format="hex" :model-value="color.slice(1)" :pt="{ preview: { 'aria-label': t('sheet.color') } }" data-testid="manual-color" @update:model-value="(v) => (color = `#${String(v).replace('#', '')}`)" />
+          <span class="sm">{{ colorName(color) }}</span>
+          <Button text severity="secondary" size="small" type="button" @click="color = null">{{ t("common.remove") }}</Button>
+        </template>
+        <Button v-else text severity="secondary" size="small" type="button" data-testid="manual-color-add" @click="color = '#ffffff'">{{ t("manual.colorAdd") }}</Button>
+      </div>
       <fieldset class="me-time">
         <legend class="sm oui-muted">{{ t("manual.time") }}</legend>
         <div class="me-row">
@@ -76,6 +94,7 @@ const onVisible = (v: boolean): void => { if (!v) closeManualEntry(); };
           <NumberField v-model="minutes" :label="t('manual.minutes')" unit="min" :scale="1" :step="5" :max="59" nullable width="sm" id="me-minutes" data-testid="manual-minutes" />
         </div>
       </fieldset>
+      <NumberField :model-value="pieces" :label="t('parts.piecesShort')" :scale="1" :step="1" :min="1" :max="MAX_PIECES" width="sm" :helper="t('manual.piecesHelp')" required id="me-pieces" data-testid="manual-pieces" @update:model-value="(v) => (pieces = v ?? 1)" />
       <MoneyField v-model="price" :label="t('manual.price')" unit="/kg" :digits="digits" :currency="currency" :step="10 ** digits" nullable width="md" :helper="t('manual.priceHelp')" id="me-price" data-testid="manual-price" />
       <p v-if="tried && error" class="sm me-error" role="alert" data-testid="manual-error">{{ t(error) }}</p>
     </div>
@@ -93,6 +112,7 @@ const onVisible = (v: boolean): void => { if (!v) closeManualEntry(); };
 .manual-entry .me-intro { margin: 0; }
 .manual-entry .me-row { display: flex; flex-wrap: wrap; gap: var(--oui-s3); }
 .manual-entry .me-row > * { flex: 1 1 140px; }
+.manual-entry .me-color { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oui-s2); min-height: 32px; }
 .manual-entry .me-time { border: 0; margin: 0; padding: 0; min-width: 0; }
 .manual-entry .me-time legend { padding: 0; margin-bottom: 2px; }
 .manual-entry .me-error { margin: 0; color: var(--oui-danger); }

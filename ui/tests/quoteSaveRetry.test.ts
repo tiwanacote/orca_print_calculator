@@ -5,7 +5,7 @@ import { BridgeError, call } from "../src/bridge";
 import QuoteActions from "../src/components/quotes/QuoteActions.vue";
 import { draftConflict, hasUnsavedWork, isDirty, savedOf, stable } from "../src/state/dirty";
 import { openQuote, saveBusy, saveQuote } from "../src/state/quotes";
-import { acceptQuotes, patchDraft, recoverState, resetDraft, store } from "../src/state/store";
+import { acceptQuotes, patchDraft, quoteItems, recoverState, resetDraft, setRow, store } from "../src/state/store";
 import type { SavedQuote } from "../src/state/types";
 import { mount, txt } from "./priceKit";
 import { plate, sale } from "./saleKit";
@@ -18,6 +18,7 @@ let disk: SavedQuote[], first: SavedQuote, other: SavedQuote;
 let outcome: "io" | "timeout" | "conflict" | undefined;
 let hold: Promise<void> | undefined;
 let mounted: ReturnType<typeof mount> | undefined;
+const row = () => quoteItems.value.rows[0]!;
 const action = (label: string) => {
   const item = toastList.list.find((x) => x.action?.label === label);
   expect(item, label).toBeDefined();
@@ -139,7 +140,8 @@ test.each(["io", "timeout"] as const)("a revised copy after %s keeps the user's 
   const release = delayReply();
   const saving = saveQuote(true);
   await settle();
-  patchDraft({ note: "Changed in flight", quantity: 7 });
+  patchDraft({ note: "Changed in flight" });
+  setRow(row().id, { quantity: 7 });
   release();
   expect(await saving).toBeNull();
   const stale = action("Try again");
@@ -150,7 +152,7 @@ test.each(["io", "timeout"] as const)("a revised copy after %s keeps the user's 
   stale();
   await settle();
   expect(writes).toHaveLength(count);
-  expect(saved).toMatchObject({ id: sent.id, createdAt: sent.createdAt, note: "Changed in flight", input: { quantity: 7 } });
+  expect(saved).toMatchObject({ id: sent.id, createdAt: sent.createdAt, note: "Changed in flight", input: { items: [{ quantity: 7 }] } });
   expect(disk).toEqual([first, other, saved]);
   expect(store.draft.quoteId).toBe(sent.id);
   expect(isDirty()).toBe(false);
@@ -294,16 +296,18 @@ test("more typing while resolving an unknown outcome stays dirty against the act
   const release = delayReply();
   const save = saveQuote();
   await settle();
-  patchDraft({ title: "Later change", quantity: 9 });
+  patchDraft({ title: "Later change" });
+  setRow(row().id, { quantity: 9 });
   release();
   const record = await save;
   expect(record).toMatchObject({ id: issued.id, no: issued.no, title: "Requested revision" });
   expect(disk).toEqual([first, other, record]);
-  expect(store.draft).toMatchObject({ quoteId: issued.id, quoteRevision: stable(record), title: "Later change", quantity: 9 });
+  expect(store.draft).toMatchObject({ quoteId: issued.id, quoteRevision: stable(record), title: "Later change" });
+  expect(row().quantity).toBe(9);
   expect(isDirty()).toBe(true);
   expect((await saveQuote())!.id).toBe(issued.id);
   expect(disk).toHaveLength(3);
-  expect(disk[2]!.input.quantity).toBe(9);
+  expect(disk[2]!.input.items![0]!.quantity).toBe(9);
 });
 
 test.each(["edit", "new", "copy", "switched copy"] as const)("reopening a provisional %s keeps the working draft until the host replies", async (kind) => {

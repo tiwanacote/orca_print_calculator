@@ -10,7 +10,7 @@ import { derived, result } from "../../state/store";
 import { OuiIcon, type OuiTone } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import Section from "../base/Section.vue";
-import { byParts, charges, m, pct, priced, useOpen } from "./priceState";
+import { byItems, charges, m, pct, priced, useOpen } from "./priceState";
 import { LINE_ORDER, unknownLines, type Why } from "./unknownLines";
 
 /** `why`: the amount is not known (shown as a dash with the reason); `partial`: a known amount that leaves something out. */
@@ -38,16 +38,15 @@ const rows = computed<Row[]>(() => {
     seen.add(l.id);
     const calc = derived.value.quoteInput.calc ?? LEGACY_CALC;
     const orderDetail = l.id === "orderExtras" || calc >= EXACT_COST_CALC;
-    // calc 4: production detail is shared over every piece printed (spares are their own cost), order detail over the pieces
-    // ordered; with the spares charged, all of it is the ordered pieces'
-    const per = l.id !== "orderExtras" && calc >= PIECE_CALC && derived.value.quoteInput.spares !== "charge" ? r.piecesPrinted : q;
+    // calc 4: production detail is shared over every piece printed, order detail over the pieces ordered
+    const per = l.id !== "orderExtras" && calc >= PIECE_CALC ? r.piecesPrinted : q;
     const scale = (x: number) => mulDivRound(x, orderDetail ? 1 : r.piecesPrinted, per);
     out.push({ id: l.id, label: t(`line.${l.id}`), minor: l.perPiece, ...(why ? { partial: why } : {}), ...(l.detail?.length ? { detail: l.detail.map((d) => ({ key: d.key, label: labels.get(d.key) ?? d.key, minor: scale(d.minor) })) } : {}) });
   }
   for (const [id, why] of Object.entries(unk)) if (why && !seen.has(id)) out.push({ id, label: t(`line.${id}`), minor: 0, why }); // the engine left it out: it is still a line
   const order = (id: string): number => { const i = (LINE_ORDER as readonly string[]).indexOf(id); return i < 0 ? LINE_ORDER.length : i; };
   out.sort((a, b) => order(a.id) - order(b.id));
-  out.push({ id: "costTotal", label: t(byParts.value ? "costs.order" : "line.costTotal"), minor: r.unitCostAtQuantity, total: true, ...(Object.keys(unknown).length ? { partial: true as const } : {}) });
+  out.push({ id: "costTotal", label: t(byItems.value ? "costs.order" : "line.costTotal"), minor: r.unitCostAtQuantity, total: true, ...(Object.keys(unknown).length ? { partial: true as const } : {}) });
   const c = charges.value;
   if (c && c.fees > 0) out.push({ id: "fees", label: t("line.fees"), minor: c.fees });
   if (c && c.tax > 0) out.push({ id: "tax", label: t("line.tax"), minor: c.tax });

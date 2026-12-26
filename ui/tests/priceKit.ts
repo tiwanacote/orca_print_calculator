@@ -28,6 +28,9 @@ export function load(name: ScenarioName, edit: { settings?: (s: Settings) => Set
   store.view = "calc";
 }
 
+/** A draft priced as a quote saved before products: by whole plates, with copies, pieces per run and one quantity. */
+export const byPlates = (over: Partial<Draft> = {}) => (d: Draft): Draft => ({ ...d, byPlates: true, ...over });
+
 export function mount(c: Component, props: Record<string, unknown> = {}): { root: HTMLElement; app: App } {
   const root = document.createElement("div");
   document.body.appendChild(root);

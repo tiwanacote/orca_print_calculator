@@ -76,20 +76,20 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 
 | | Feature | What you get |
 |---|---|---|
-| | Plates | One row per sliced plate with time, grams per filament slot and cost, an include checkbox and a copies stepper. "One run of these plates makes N pieces" sets how many pieces a full set of plates produces. |
-| | Quote by plate or by part | **Quote by** chooses. By **Plate**, all the plates together make one product. By **Part**, each part has its own unit price, ordered quantity, total and profit, and its own row on the quote. Each plate lists its parts and pieces, read from OrcaSlicer: to change them, edit the plate there and slice again ([when to use each](#-faq)). |
+| | Plates | One row per sliced plate with its time, grams per filament slot, cost and an include checkbox. Each plate lists its parts and pieces, read from OrcaSlicer: to change them, edit the plate there and slice again. |
+| | Products and loose parts | The **Quote** table has one row per thing you sell, with its price, quantity ordered, profit and total. A **product** is a set of parts, from one plate or several, with how many of each it takes: the customer sees only its name. Any part can also be sold loose. A plate with several parts starts as one product; **Settings › Pricing › After slicing** changes that ([how it works](#-faq)). |
 | | Slicing | The plugin reads the G-code OrcaSlicer writes when you slice. "Slice all" fills every plate, one after another. |
 | | Out-of-date warning | When something changes after a slice, the tab marks the project "may be out of date". |
 | | Sliced file import | **Import sliced file** reads plates from a `.gcode.3mf` exported with File, Export, Export all sliced file (up to 100 MB). Imported plates stay on screen when you slice; a "New slice" notice offers "Use it". |
-| | Manual entry | **Add manual entry** (on the empty Plates panel and in its header) prices a part already printed, or a custom quote, with no sliced file: a name, the filament weight in grams, the print time in hours and minutes, and optionally the material and a price per kg. It is priced like a sliced plate (energy, wear, labour, failure, extras, fees and margin), stays when you slice, is saved with the quote, and **Edit** on its row changes or removes it, also on a reopened quote. With no price per kg, pick a Spoolman spool or type the price on the plate. |
+| | Manual entry | **Add manual entry** (on the empty Plates panel and in its header) prices a part already printed, or a custom quote, with no sliced file: a name, the filament weight in grams, the print time in hours and minutes, how many pieces both are for, and optionally the material, a color and a price per kg. It is priced like a sliced plate (energy, wear, labour, failure, extras, fees and margin), is sold loose or goes into a product, stays when you slice, is saved with the quote, and **Edit** on its row changes or removes it, also on a reopened quote. With no price per kg, pick a Spoolman spool or type the price on the plate. |
 | | Printer power | Average watts are suggested from the printer model and marked "Estimated". Models with no entry get a generic 120 W. Your own value wins. |
 | | Cost sections | **Printer and energy** (power, printer price and lifetime, price per kWh, maintenance, fixed cost per print hour, failure rate), **Labor**, **Extras and accessories**, **Shipping** and **Channel fees and tax**. |
 | | Customer tax | IVA, VAT, GST or any other name, with its rate, in **Settings › Pricing**. It is added after the subtotal, on a line of its own, or your prices already include it and the sheet says how much of the total is tax. It can apply to shipping or not, and each quote can change it or leave it out ([how taxes work](#-taxes)). |
-| | Extras and stock | A catalogue of extras with an optional count on hand, and a read-only summary of your Spoolman filament. The calculator warns when a quote needs more than you have. Nothing is deducted. |
+| | Extras and stock | A catalogue of extras with an optional count on hand, and a read-only summary of your Spoolman filament. An extra is charged per unit sold (of every row, or of the product or part you choose), per printed plate or once per order. The calculator warns when a quote needs more than you have. Nothing is deducted. |
 | | Sales channels | Your own channels, each with a percent fee, a fixed fee, tax and optional price tiers. **Compare channels** shows them side by side. |
 | | Rounding and minimum | A minimum order amount and four rounding modes: Exact, Round to 3 significant digits, Ends in 9, Ends in 0 or 5. Rounding always goes up. |
-| | Batch pricing | Quantity, discount tiers and a table with unit cost, unit price, order total, order profit and margin per tier. |
-| | Quote sheet | **Print quote** opens an itemised or summary sheet and the print dialog, where you can save a PDF. The sheet carries your logo, company details, payment terms and accent colour. Pick one of three designs in **Settings › Quote sheet** or upload your own HTML ([how to](#-quote-designs)). Beside the preview, each quote can have its own design, row names, material, colour and photos. |
+| | Volume discounts | Discount tiers, applied to each product or loose part by its own quantity. |
+| | Quote sheet | **Print quote** opens the sheet and the print dialog, where you can save a PDF. It has one row per product or loose part, never what a product is made of. The sheet carries your logo, company details, payment terms and accent colour. Pick one of three designs in **Settings › Quote sheet** or upload your own HTML ([how to](#-quote-designs)). Beside the preview, each quote can have its own design, row names, material, colour and photos. |
 | | Export | CSV and HTML files go to the `exports` folder in the plugin's data folder. The path of the last export stays under the export buttons with **Copy path**, and **Settings › General** shows the folder. **Export list** in the Quotes tab writes one CSV row per quote shown, named to the minute (`quotes-YYYY-MM-DD-HHMM.csv`). CSV files use ";" and a decimal comma in Portuguese, Spanish, German, Polish, Russian and Italian, where Excel expects them, and "," with "." otherwise; **Settings › General › CSV separator** changes it. Column names, row kinds and yes/no stay in English; item names follow the page language. |
 | | Starting values | In BRL, USD and EUR every cost starts with a typical value (price per kWh, labour rate, printer price and lifetime, 5% failure rate, 100% markup). Other currencies start empty. |
 | | Settings | One page with every group (connections, costs, pricing, sales channels, printers, quote sheet, general) and an index that jumps to each. Changes save on their own. |
@@ -104,8 +104,9 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 3. Slice a plate, or use "Slice all". Each plate appears under **Plates**. Press **Refresh** if one is missing, or use **Import sliced file** for a `.gcode.3mf`. Cancelling the import leaves the current plates in place. For a part with no sliced file, **Add manual entry** takes the filament weight and print time instead.
 4. Click the filament chips of a plate to see the price per kg of each slot and what priced it. **Change** picks the Spoolman spool loaded in that slot (best matches first), goes back to **Auto**, or lets you type a price per kg.
 5. Open the sections under **Costs** and fill in what applies: **Printer and energy**, **Labor**, **Extras and accessories**, **Shipping**, **Channel fees and tax**, **Customer tax**. [Taxes](#-taxes) says which costs to enter with tax and which without.
-6. In **Price**, choose the **Sales channel**, the **Pieces ordered** and the **Markup**. **Where the price goes** splits the price by cost line, fees, tax and profit.
-7. Press **Save quote**. Then **Print quote** for a sheet or a PDF, or **CSV** for a file. Saved quotes are in the **Quotes** tab.
+6. In **Quote**, type the name and the quantity ordered of each product or part. **New product** puts parts together: how many of each one product takes.
+7. In **Price**, choose the **Sales channel** and the **Markup**. **Where the price goes** splits the price by cost line, fees, tax and profit.
+8. Press **Save quote**. Then **Print quote** for a sheet or a PDF, or **CSV** for a file. Saved quotes are in the **Quotes** tab.
 
 If another window edits or deletes a quote you are working on, your draft stays open. Choose **Save as new** to keep your edits under a new quote number. To see the latest saved version, open **Quotes** and select **Reload quotes** if the list is out of date.
 
@@ -380,25 +381,27 @@ Enter markup with up to two decimal places. A minimum order can raise the price 
 <details>
 <summary>How are channel fees charged on an order of several pieces?</summary>
 
-Fees are worked out on the price of one piece and multiplied by the quantity. The fixed fee is charged per piece sold, not once per order, and price tiers pick their band from the per-piece price.
+Fees are worked out on the price of one product or part and multiplied by its quantity. The fixed fee is charged per unit sold, not once per order, and price tiers pick their band from the unit price.
 </details>
 
 <details>
-<summary>When should I quote by part, and when by plate?</summary>
+<summary>How do I quote something made of several parts?</summary>
 
-Quote by **Part** when a customer orders several units of each part. Fill a plate with as many as fit, slice it once and type the quantity ordered. With 12 on a plate that costs $12, each costs $1, labor included. At a 50% markup 50 pieces sell for $1.50 each, $75 in all, with $25 of profit. The quote reads name, quantity, unit price and amount.
+As a **product**. If one plate holds all of it, there is nothing to do: the plate starts as a product that costs what the plate costs. Type its name and how many were ordered.
 
-Quote by **Plate** when the plates together make one product, such as a toy printed in several parts.
+If its parts are on different plates, press **New product**, type its name and say how many of each part one product takes. Say 12 sides come out of a $12 plate and 6 bases out of a $9 plate, labor included: $1 a side and $1.50 a base. A desk organizer with 2 sides and 1 base costs $3.50. At a 50% markup it sells for $5.25, and 10 of them for $52.50, with $17.50 of profit. The quote reads "Desk organizer", 10, $5.25 and $52.50. Open the row to see what each part costs and puts into the price: only you see that.
 
-The calculator starts by part when every plate holds a single part, and by plate otherwise. If you quote a mixed plate by part, its cost is split by volume, because OrcaSlicer gives the weight and time of the whole plate: differences in infill or supports are not counted. Put each part on its own plate for an exact cost.
+A part that is sold on its own stays as a loose part. The same part can be in a product and be sold loose too.
+
+When a plate mixes parts and no product takes it whole, its cost is split by volume, because OrcaSlicer gives the weight and time of the whole plate: differences in infill or supports are not counted. Put each part on its own plate for an exact cost.
 </details>
 
 <details>
-<summary>What happens when a run makes more pieces than the order needs?</summary>
+<summary>What happens when a plate makes more pieces than the order needs?</summary>
 
-If a $2 run makes 10 pieces, each costs $0.20. At a 100% markup, 3 pieces sell for $0.40 each and the order earns $0.60. The seven spares are counted on screen, but they are in neither the price nor the profit. Tick **Charge for spare pieces** to make the order pay for the whole run: the same 3 pieces then cost $0.67 and sell for $1.34 each.
+Nothing is added. The calculator quotes, it does not plan the printing: every piece costs its share of the plate, and the order pays for the pieces it takes. If a $2 plate makes 10 pieces, 3 of them cost $0.60 whether or not you print the other 7.
 
-A quote saved before that box existed keeps the older rule: its price is the same $0.40, but the $1.40 the spares cost comes off the profit, so that order shows a loss of $0.80. "Charging the spare pieces" shows there what to charge if the customer pays for them too.
+A quote saved before products existed keeps the older rule and its numbers: one quantity for all its plates, with the pieces a run makes beyond the order taken off the profit. **Use current slice** moves it to products and loose parts.
 
 Calculation version 2 rounds each cost line once per order. Version 3 uses markup on cost after fees and tax. Version 4 separates the cost of spare pieces. Version 5 treats the failure rate as the chance of losing one part. Choose "Reprint only the failed part" if the other parts can be kept. Choose "Reprint the whole plate" if one failed part ruins the plate. Version 6 counts the parts printed together on each plate. Version 7 uses the full probability of losing a plate, keeps the exact markup and material rate for new prices, and preserves profit across fee increases when applying a minimum. Version 8 checks the net amount again after rounding fees and tax separately. Review the warning when the chance of losing the plate exceeds 95%. Older quotes retain their calculation until you choose **Reprice with current calculation**. An old rounded price per kg stays as saved.
 </details>
@@ -430,7 +433,7 @@ Measure a print with a smart plug: kWh divided by print hours, times 1000, is th
 <details>
 <summary>What does the stock warning count?</summary>
 
-The calculator adds up all uses of each extra across pieces (spares only when the quote charges for them), plate copies, runs and the order. For a chosen or linked reel, only that reel's remaining weight counts. Otherwise it pools the active reels for the filament, after allowing for pinned demand. A saved quote keeps its price source, reel choice and local Spoolman server address so reopening can check today's stock. These details stay out of customer documents. When the server changes or the original inventory cannot be verified, check the reels yourself. Nothing is deducted automatically.
+The calculator adds up all uses of each extra across the units sold, the printed plates and the order. For a chosen or linked reel, only that reel's remaining weight counts. Otherwise it pools the active reels for the filament, after allowing for pinned demand. A saved quote keeps its price source, reel choice and local Spoolman server address so reopening can check today's stock. These details stay out of customer documents. When the server changes or the original inventory cannot be verified, check the reels yourself. Nothing is deducted automatically.
 </details>
 
 <details>

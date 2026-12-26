@@ -106,7 +106,7 @@ describe("stock in the calculator extras", () => {
   const lines = (root: HTMLElement) => [...root.querySelectorAll(".xstock")].map((e) => [...e.children].map((c) => c.textContent?.trim()).join(" | "));
 
   test("per piece: warns when quantity × qty is above the stock", async () => {
-    patchDraft({ quantity: 12, extras: [row("Ring", "piece")] });
+    patchDraft({ byPlates: true, quantity: 12, extras: [row("Ring", "piece")] });
     const root = mount(ExtrasEditor);
     await flush();
     expect(lines(root)).toEqual(["In stock: 5 | Needs 12, 5 in stock"]);
@@ -114,17 +114,14 @@ describe("stock in the calculator extras", () => {
     await flush();
     expect(lines(root)).toEqual(["In stock: 5"]);
   });
-  test("per piece counts spare pieces printed (runs x units per set) only when the quote charges them", async () => {
-    patchDraft({ quantity: 5, unitsPerSet: 4, spares: "charge", extras: [row("Ring", "piece")] });
+  test("per piece counts every piece printed (runs x units per set) on a quote from before products", async () => {
+    patchDraft({ byPlates: true, quantity: 5, unitsPerSet: 4, extras: [row("Ring", "piece")] });
     const root = mount(ExtrasEditor);
     await flush();
     expect(lines(root)).toEqual(["In stock: 5 | Needs 8, 5 in stock"]);
-    patchDraft({ spares: "ignore" });
-    await flush();
-    expect(lines(root)).toEqual(["In stock: 5"]);
   });
   test("per order and per plate warn on qty; untracked shows nothing", async () => {
-    patchDraft({ quantity: 50, extras: [row("Box", "order"), row("Magnet", "plate", 9000), row("Screw", "piece"), row("Custom", "piece")] });
+    patchDraft({ byPlates: true, quantity: 50, extras: [row("Box", "order"), row("Magnet", "plate", 9000), row("Screw", "piece"), row("Custom", "piece")] });
     const root = mount(ExtrasEditor);
     await flush();
     // per plate: 9 per plate copy x 3 plates x 50 runs = 1,350

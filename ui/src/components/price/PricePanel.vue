@@ -20,10 +20,10 @@ import BreakdownBars from "./BreakdownBars.vue";
 import ChannelComparison from "./ChannelComparison.vue";
 import OrderControls from "./OrderControls.vue";
 import PriceFlags from "./PriceFlags.vue";
-import { byParts, editChannelFees, focusMissing, focusSelector, hasOrderTotal, hasPlates, hero, m, missingCount, orderedCount, pct, priceFromFallback, signed } from "./priceState";
+import { byItems, editChannelFees, focusMissing, focusSelector, hasOrderTotal, hasPlates, hero, m, missingCount, orderedCount, pct, priceFromFallback, signed } from "./priceState";
 
 const incomplete = computed(() => missingCount.value > 0);
-const label = computed(() => (byParts.value ? t(incomplete.value ? "price.labelOrderIncomplete" : "price.labelOrder") : t(incomplete.value ? "price.labelIncomplete" : "price.label")));
+const label = computed(() => (byItems.value ? t(incomplete.value ? "price.labelOrderIncomplete" : "price.labelOrder") : t(incomplete.value ? "price.labelIncomplete" : "price.label")));
 const sel = computed(() => (hero.value.kind === "price" ? hero.value.sel : null));
 // A whole, profitable price sits in the neutral block; a partial figure takes the warning tint and a loss the danger tint, so neither reads as done.
 const heroTone = computed(() => (incomplete.value ? "warn" : sel.value && sel.value.profit < 0 ? "danger" : undefined));
@@ -59,7 +59,7 @@ const orderLine = computed(() => !!sel.value && (hasOrderTotal(sel.value) || sel
 const orderQualifier = computed(() => {
   const s = sel.value;
   if (!s) return "";
-  if (!byParts.value && store.draft.quantity > 1) return t("tile.orderProfit", { amount: signed(s.orderProfit) });
+  if (!byItems.value && store.draft.quantity > 1) return t("tile.orderProfit", { amount: signed(s.orderProfit) });
   return s.profitPerPrintHour === null ? "" : t("tile.perHour", { amount: signed(s.profitPerPrintHour) });
 });
 const hasDetails = computed(() => hero.value.kind === "price" || (result.value.ok && result.value.channels.length >= 2));
@@ -83,7 +83,7 @@ const hasDetails = computed(() => hero.value.kind === "price" || (result.value.o
             </template>
           </OuiReadout>
           <div class="tiles">
-            <OuiReadout class="tile" :class="{ bad: sel.profit < 0 }" :label="t(byParts ? 'batch.orderProfit' : 'tile.profit')" :incomplete="incomplete" :sub="orderQualifier || undefined"><span :class="{ bad: sel.profit < 0 }" data-testid="profit">{{ signed(sel.profit) }}</span><span v-if="incomplete" class="oui-sr"> · {{ t("price.partial") }}</span></OuiReadout>
+            <OuiReadout class="tile" :class="{ bad: sel.profit < 0 }" :label="t(byItems ? 'batch.orderProfit' : 'tile.profit')" :incomplete="incomplete" :sub="orderQualifier || undefined"><span :class="{ bad: sel.profit < 0 }" data-testid="profit">{{ signed(sel.profit) }}</span><span v-if="incomplete" class="oui-sr"> · {{ t("price.partial") }}</span></OuiReadout>
             <OuiReadout class="tile" :class="{ bad: sel.marginBp < 0 }" :label="t('tile.margin')" :incomplete="incomplete"><span :class="{ bad: sel.marginBp < 0 }" data-testid="margin">{{ pct(sel.marginBp) }}</span><span v-if="incomplete" class="oui-sr"> · {{ t("price.partial") }}</span></OuiReadout>
             <OuiReadout class="tile" :label="t('tile.breakEvenLabel')" :incomplete="incomplete"><span data-testid="break-even">{{ m(sel.breakEven) }}</span></OuiReadout>
           </div>

@@ -1,0 +1,221 @@
+<script setup lang="ts">
+// What is being quoted, one row each: a product (parts from any plate, with how many of each it takes) or a loose part. The name and
+// the ordered quantity are typed here. A product opens to show what each of its parts costs: that is for the shop, the customer's
+// sheet only has the row. Below, the parts of the plates that no row takes, so that nothing is left out unseen.
+import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
+import InputText from "@orca-plugins/ui-foundation/src/ui/InputText.vue";
+import { computed, nextTick, ref } from "vue";
+import { OuiIcon, OuiPanel, showToast } from "@orca-plugins/ui-foundation/src/components";
+import * as I from "@orca-plugins/ui-foundation/src/icons";
+import { mulDivRound } from "../../engine/costs";
+import { splitLargestRemainder } from "../../engine/quoteCosts";
+import type { ChannelOk, ItemRow } from "../../engine/quote";
+import { count } from "../../format";
+import { t } from "../../i18n";
+import { itemLabels, partName } from "../../itemLabels";
+import { inThisDraft } from "../../state/draftUndo";
+import { stable } from "../../state/dirty";
+import { ITEM_NAME_MAX, looseId, type QuoteRow } from "../../state/items";
+import { openProduct } from "../../state/productDialog";
+import { breakProduct, derived, locale, patchDraft, quoteItems, quotePart, result, setRow, store, unquotePart } from "../../state/store";
+import Stepper from "../base/Stepper.vue";
+import { elOf } from "../base/el";
+import { m, missingCount, orderedCount, pct, priced, signed } from "./priceState";
+import ProductDialog from "./ProductDialog.vue";
+
+const labels = computed(() => itemLabels(quoteItems.value.rows, store.draft.title));
+const rows = computed(() => quoteItems.value.rows.map((r) => {
+  const row = result.value.ok ? result.value.items?.find((x) => x.id === r.id) : undefined;
+  const ch = row?.channels.find((c) => c.id === derived.value.selectedChannelId);
+  const ok = ch?.ok ? ch : null;
+  return { ...r, shown: labels.value.get(r.id)!, row, ok, notes: notesOf(r, row, ok), missing: r.parts.filter((p) => p.missing).map((p) => p.name || "—") };
+}));
+type Note = { text: string; title?: string };
+const plateList = (plates: readonly number[]): string => plates.map((i) => i + 1).join(", ");
+function notesOf(r: QuoteRow, row: ItemRow | undefined, ch: ChannelOk | null): Note[] {
+  const out: Note[] = [];
+  const p = row?.parts[0];
+  if (r.product) out.push({ text: r.parts.map((x) => `${count(x.units, locale.value)} × ${partName(x)}`).join(" + ") });
+  else {
+    const n = p ? count(p.perRun, locale.value) : "";
+    out.push({ text: t("items.loose") });
+    if (p) out.push({ text: p.plates.length > 1 ? t("parts.onPlates", { n, plates: plateList(p.plates) }) : t("parts.perPlate", { n }) });
+  }
+  if (row && ch && row.printSeconds > 0) {
+    const sale = m(mulDivRound(ch.orderTotal, 3600, row.printSeconds));
+    out.push({ text: t("parts.saleHour", { amount: sale }), title: t("tile.perHour", { amount: sale }) });
+    if (ch.profitPerPrintHour !== null) out.push({ text: t("parts.profitHour", { amount: signed(ch.profitPerPrintHour) }), title: t("tile.perHour", { amount: signed(ch.profitPerPrintHour) }) });
+  }
+  if (ch?.flags.discounted) out.push({ text: `${t("batch.discount")} ${pct(ch.effectiveDiscountBp)}` });
+  return out;
+}
+
+const open = ref<Record<string, boolean>>({});
+const looseKeys = computed(() => new Set(quoteItems.value.rows.filter((r) => !r.product).map((r) => r.parts[0]!.key)));
+/** What each part of a product costs and puts into its price; the last line is what is not a part's (extras, order costs). */
+function detailOf(r: (typeof rows.value)[number]) {
+  const shares = r.row && r.ok ? splitLargestRemainder(r.ok.price, [...r.row.parts.map((p) => p.share), Math.max(0, r.row.otherCost)]) : null;
+  return {
+    parts: r.parts.map((p, k) => {
+      const c = r.row?.parts.find((x) => x.key === p.key);
+      return { ...p, shown: partName(p), cost: c ? m(c.cost) : "—", share: shares ? m(shares[k]!) : "—", loose: looseKeys.value.has(p.key) };
+    }),
+    other: r.row && r.row.otherCost > 0 && shares ? { cost: m(r.row.otherCost), share: m(shares[r.row.parts.length]!) } : null,
+  };
+}
+
+// What is being typed stays as typed (an empty name is the row's own one again, a space at the end is not cut) until the field is left.
+const typing = ref<{ id: string; text: string } | null>(null);
+function rename(id: string, e: Event): void {
+  const text = (e.target as HTMLInputElement).value;
+  typing.value = { id, text };
+  setRow(id, { name: text });
+}
+
+const addBtn = ref<HTMLElement | null>(null);
+/** Take a row away. The rows only go back while nothing else changed them since. The focused button is gone: "New product" takes over. */
+async function drop(r: { id: string; product: boolean; shown: string }): Promise<void> {
+  const before = { rows: store.draft.rows, out: store.draft.out };
+  if (r.product) breakProduct(r.id); else unquotePart(r.id);
+  const now = stable([store.draft.rows, store.draft.out]);
+  showToast({
+    title: t(r.product ? "items.splitDone" : "items.removed", { name: r.shown }),
+    action: { label: t("common.undo"), run: inThisDraft(() => {
+      if (stable([store.draft.rows, store.draft.out]) === now) patchDraft(before); else showToast({ title: t("draft.undoStale") });
+    }) },
+  });
+  await nextTick();
+  addBtn.value?.focus();
+}
+const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePart(p.key); };
+</script>
+
+<template>
+  <OuiPanel class="items" :icon="I.receipt" tone="lime" flush :title="t('items.title')">
+    <template #actions>
+      <Button :ref="(c) => (addBtn = elOf(c))" severity="secondary" size="small" type="button" data-testid="product-add" :disabled="!quoteItems.parts.length" @click="openProduct()"><OuiIcon :icon="I.plus" :size="14" /><span>{{ t("items.new") }}</span></Button>
+    </template>
+    <p v-if="!rows.length" class="none oui-muted" data-testid="items-empty">{{ t("items.empty") }}</p>
+    <div v-else class="box">
+      <table class="oui-table pt" role="table" :aria-label="t('items.title')">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">{{ t("items.name") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.priceEach") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.ordered") }}</th>
+            <th role="columnheader" scope="col" class="oui-num">{{ t("parts.profitEach") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.total") }}</th><th role="columnheader" scope="col" class="oui-num">{{ t("parts.totalProfit") }}</th>
+          </tr>
+        </thead>
+        <tbody v-for="p in rows" :key="p.id" role="rowgroup" :data-item="p.id">
+          <tr role="row" :class="{ opened: open[p.id] }">
+            <td role="cell" class="who">
+              <div class="line">
+                <Button
+                  v-if="p.product" text severity="secondary" size="small" type="button" class="icon-btn-sm tw" data-testid="item-toggle" :aria-expanded="open[p.id] ? 'true' : 'false'" :aria-label="t('items.show', { name: p.shown })" :title="t('items.show', { name: p.shown })"
+                  @click="open = { ...open, [p.id]: !open[p.id] }"
+                ><OuiIcon :icon="open[p.id] ? I.chevronDown : I.chevronRight" :size="14" /></Button>
+                <InputText
+                  type="text" autocomplete="off" spellcheck="false" class="nm" data-item-name :maxlength="ITEM_NAME_MAX" :aria-label="t('items.rename', { name: p.shown })" :placeholder="p.shown"
+                  :model-value="typing?.id === p.id ? typing.text : p.name" @input="rename(p.id, $event)" @blur="typing = null"
+                />
+                <Button v-if="p.product" text severity="secondary" size="small" type="button" class="icon-btn-sm" data-testid="item-edit" :aria-label="t('items.edit', { name: p.shown })" :title="t('items.edit', { name: p.shown })" @click="openProduct(p.id)"><OuiIcon :icon="I.edit" :size="14" /></Button>
+                <Button
+                  text severity="secondary" size="small" type="button" class="icon-btn-sm" data-testid="item-drop" :aria-label="p.product ? t('items.split', { name: p.shown }) : t('common.removeNamed', { name: p.shown })"
+                  :title="p.product ? t('items.split', { name: p.shown }) : t('common.removeNamed', { name: p.shown })" @click="drop(p)"
+                ><OuiIcon :icon="p.product ? I.unlink : I.x" :size="14" /></Button>
+              </div>
+              <p class="oui-meta num small"><template v-for="(n, i) in p.notes" :key="n.text"><span v-if="i" aria-hidden="true"> · </span><span :title="n.title">{{ n.text }}</span></template></p>
+              <p v-if="p.missing.length" class="small bad" role="alert" data-testid="item-missing"><OuiIcon :icon="I.error" :size="14" /> {{ t("items.missing", { parts: p.missing.join(", ") }) }}</p>
+            </td>
+            <td role="cell" class="oui-num num" data-cell="price"><span class="cap" aria-hidden="true">{{ t("parts.priceEach") }}</span><span>{{ p.ok ? m(p.ok.price) : "—" }}</span></td>
+            <td role="cell" class="oui-num qty"><span class="cap" aria-hidden="true">{{ t("parts.ordered") }}</span><Stepper :model-value="p.quantity" :min="1" :max="100000" :label="t('parts.quantity', { name: p.shown })" @update:model-value="(v) => setRow(p.id, { quantity: v })" /></td>
+            <td role="cell" class="oui-num num" data-cell="profit" :class="{ bad: p.ok && p.ok.profit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.profitEach") }}</span><span>{{ p.ok ? signed(p.ok.profit) : "—" }}</span></td>
+            <td role="cell" class="oui-num num" data-cell="total"><span class="cap" aria-hidden="true">{{ t("parts.total") }}</span><strong>{{ p.ok ? m(p.ok.orderTotal) : "—" }}</strong></td>
+            <td role="cell" class="oui-num num" data-cell="totalProfit" :class="{ bad: p.ok && p.ok.orderProfit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.totalProfit") }}</span><span>{{ p.ok ? signed(p.ok.orderProfit) : "—" }}</span></td>
+          </tr>
+          <tr v-if="p.product && open[p.id]" role="row" class="more" data-testid="item-parts">
+            <td role="cell" colspan="6">
+              <ul class="made" :aria-label="t('parts.title')">
+                <li v-for="x in detailOf(p).parts" :key="x.key" :data-part="x.key">
+                  <span class="mp"><strong>{{ count(x.units, locale) }} × {{ x.shown }}</strong><span class="oui-meta">{{ x.plates.length ? `${t("plates.title")}: ${plateList(x.plates)}` : t("product.gone") }}</span></span>
+                  <span class="fig num"><span class="oui-meta">{{ t("items.costEach") }}</span>{{ x.cost }}</span>
+                  <span class="fig num"><span class="oui-meta">{{ t("items.inPrice") }}</span>{{ x.share }}</span>
+                  <span class="act"><Button v-if="!x.loose && !x.missing" text severity="secondary" size="small" type="button" data-testid="item-also-loose" @click="quotePart(x.key)">{{ t("items.alsoLoose") }}</Button></span>
+                </li>
+                <li v-if="detailOf(p).other" data-part-other>
+                  <span class="mp">{{ t("items.other") }}</span>
+                  <span class="fig num"><span class="oui-meta">{{ t("items.costEach") }}</span>{{ detailOf(p).other!.cost }}</span>
+                  <span class="fig num"><span class="oui-meta">{{ t("items.inPrice") }}</span>{{ detailOf(p).other!.share }}</span><span class="act" />
+                </li>
+              </ul>
+              <p class="oui-meta small">{{ t("items.internal") }}</p>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot v-if="priced" role="rowgroup">
+          <tr role="row" data-item-total>
+            <th role="rowheader" scope="row" class="who">{{ t("parts.order") }} <span v-if="missingCount" class="oui-chip" data-tone="warn">{{ t("price.partial") }}</span></th>
+            <td role="cell" class="skip" /><td role="cell" class="oui-num num" data-cell="count"><span class="cap" aria-hidden="true">{{ t("parts.ordered") }}</span><span>{{ count(orderedCount, locale) }}</span></td><td role="cell" class="skip" />
+            <td role="cell" class="oui-num num" data-cell="total"><span class="cap" aria-hidden="true">{{ t("parts.total") }}</span><strong>{{ m(priced.orderTotal) }}</strong></td>
+            <td role="cell" class="oui-num num" data-cell="totalProfit" :class="{ bad: priced.orderProfit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.totalProfit") }}</span><strong>{{ signed(priced.orderProfit) }}</strong></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <div v-if="quoteItems.unquoted.length" class="out" role="group" aria-labelledby="items-out" data-testid="items-unquoted">
+      <p class="out-head"><span id="items-out" class="oui-label">{{ t("items.unquoted") }}</span><Button v-if="quoteItems.unquoted.length > 1" text severity="secondary" size="small" type="button" data-testid="items-add-all" @click="addAll">{{ t("items.addAll") }}</Button></p>
+      <ul>
+        <li v-for="p in quoteItems.unquoted" :key="p.key" :data-unquoted="p.key">
+          <span class="mp">{{ partName(p) }} <span class="oui-meta num">{{ t("qty.pieces", { n: p.pieces }) }}</span></span>
+          <Button text severity="secondary" size="small" type="button" :aria-label="t('items.addNamed', { name: partName(p) })" @click="quotePart(p.key)"><OuiIcon :icon="I.plus" :size="14" /><span>{{ t("items.add") }}</span></Button>
+        </li>
+      </ul>
+    </div>
+    <ProductDialog />
+  </OuiPanel>
+</template>
+
+<style scoped>
+.box { container: items / inline-size; }
+.none { padding: var(--oui-s3) var(--oui-s4); }
+.pt { width: 100%; }
+.pt td, .pt th { vertical-align: middle; }
+.pt tbody + tbody { border-top: 1px solid var(--oui-border); }
+.who { width: 40%; min-width: 0; }
+.line { display: flex; align-items: center; gap: 2px; }
+.nm { flex: 1 1 auto; min-width: 0; width: 100%; font-weight: 600; }
+.small { margin-top: 2px; font-size: var(--oui-text-xs); white-space: normal; overflow-wrap: anywhere; }
+.small.bad { font-weight: 600; }
+.cap { display: none; }
+.bad { color: var(--oui-danger); }
+.pt tr.opened > td { border-bottom: 0; }
+.more > td { background: var(--oui-inset); }
+.made { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--oui-s2) var(--oui-s5); margin: 0; padding: 0; list-style: none; }
+.made li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.mp { min-width: 0; overflow-wrap: anywhere; }
+.made .mp > .oui-meta { display: block; }
+.fig { text-align: end; }
+.fig > .oui-meta { display: block; font-size: var(--oui-text-xs); }
+.out { padding: var(--oui-s2) var(--oui-s4) var(--oui-s3); border-top: 1px solid var(--oui-border); }
+.out-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.out ul { margin: 0; padding: 0; list-style: none; }
+.out li { display: flex; align-items: center; justify-content: space-between; gap: var(--oui-s2); }
+tfoot th, tfoot td { border-top: 1px solid var(--oui-border); background: var(--oui-inset); }
+tfoot th { text-align: start; }
+/* too narrow for six columns: the name takes a line, the figures sit under it with their own captions (the roles keep the table a table) */
+@container items (max-width: 719px) {
+  .pt, .pt tbody, .pt tfoot { display: block; }
+  .pt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pt tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--oui-s2) var(--oui-s3); padding: var(--oui-s3) var(--oui-s4); }
+  .pt tfoot { border-top: 1px solid var(--oui-border); }
+  .pt td, .pt th { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; text-align: start; }
+  .pt tfoot, .pt tr.more { background: var(--oui-inset); }
+  .who, .more > td { grid-column: 1 / -1; }
+  .pt .skip { display: none; }
+  .cap { display: block; font-size: var(--oui-text-xs); color: var(--oui-muted); }
+}
+@container items (max-width: 439px) {
+  .pt tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .made { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .made .mp, .made .act { grid-column: 1 / -1; }
+  .fig { text-align: start; }
+}
+</style>

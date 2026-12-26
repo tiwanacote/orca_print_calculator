@@ -4,7 +4,8 @@
 import { count, date, money, percent, quoteNo, quoteTitle } from "./format";
 import { currentLocale, intlLocale, t } from "./i18n";
 import type { ChannelOk, QuoteOk, QuotePlate, QuoteTax } from "./engine/quote";
-import type { PartRow } from "./engine/parts";
+import type { ItemRow } from "./engine/items";
+import { itemLabels } from "./itemLabels";
 import { splitLargestRemainder } from "./engine/quoteCosts";
 import { taxOn } from "./engine/quotePricing";
 import { DEFAULT_ACCENT, cleanDetails, validAccent, validLogo } from "./state/sheet";
@@ -38,9 +39,6 @@ const plateLabel = (p: QuotePlate): string => {
   const base = p.name ? t("plate.titleNamed", { n: p.index + 1, name: p.name }) : t("plate.title", { n: p.index + 1 });
   return p.copies > 1 ? `${base} × ${p.copies}` : base;
 };
-
-/** What a part is called on paper: its name; without one, the quote's title when it is the only part, else its plate. */
-export const partLabel = (p: PartRow, alone: boolean, title: string): string => p.name || (alone ? title : t("plate.title", { n: (p.plates[0] ?? 0) + 1 }));
 
 /** A hand-edited quotes.json can hold any JSON type: every text field goes through this before use. */
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -95,9 +93,9 @@ export function buildSheetModel(s: SheetSource): SheetModel {
   const loc = intlLocale();
   const m = (minor: number) => money(minor, s.currency, loc);
   const sel = s.selected;
-  const parts = s.result.parts; // a quote by parts: a row each, whatever the detail level says
-  const itemized = s.itemized && !parts;
-  const quantity = parts ? parts.reduce((n, p) => n + p.quantity, 0) : s.quantity;
+  const items = s.result.items; // a row for each product or loose part, whatever the detail level says; never what a product is made of
+  const itemized = s.itemized && !items;
+  const quantity = items ? items.reduce((n, x) => n + x.quantity, 0) : s.quantity;
   const title = quoteTitle(s, loc);
   const included = s.plates.filter((p) => p.include);
   const own = cleanDetails(s.details);
@@ -106,11 +104,12 @@ export function buildSheetModel(s: SheetSource): SheetModel {
     const photo = d.photo ? s.photo?.(d.photo) ?? "" : "";
     return { key, ...r, label: d.label ?? r.label, material: d.material ?? "", color: d.color ?? "", photo: validLogo(photo) ? photo : "" };
   };
-  const partRow = (p: PartRow): SheetRow[] => {
-    const c = p.channels.find((x) => x.id === sel.id);
-    return c?.ok ? [row(`part:${p.key}`, { label: partLabel(p, parts!.length === 1, title), qty: count(p.quantity, loc), unit: m(c.price), amount: m(c.orderTotal) })] : [];
+  const labels = itemLabels(items ?? [], title);
+  const itemRow = (x: ItemRow): SheetRow[] => {
+    const c = x.channels.find((k) => k.id === sel.id);
+    return c?.ok ? [row(x.id, { label: labels.get(x.id)!, qty: count(x.quantity, loc), unit: m(c.price), amount: m(c.orderTotal) })] : [];
   };
-  const rows: SheetRow[] = parts ? parts.flatMap(partRow) : itemized
+  const rows: SheetRow[] = items ? items.flatMap(itemRow) : itemized
     ? splitLargestRemainder(sel.orderTotal, included.map((p) => s.result.plates.find((r) => r.index === p.index)?.totalMinor ?? 0))
       .map((amount, i) => row(String(included[i]!.index), { label: plateLabel(included[i]!), qty: "", unit: "", amount: m(amount) }))
     : [row("all", { label: title, qty: count(quantity, loc), unit: m(sel.price), amount: m(sel.orderTotal) })];

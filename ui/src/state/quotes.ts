@@ -13,16 +13,14 @@ import { filesText } from "../files";
 import { newKey } from "../ids";
 import { CALC_VERSION, LEGACY_CALC, PIECE_CALC, type ChannelOk, type QuoteOk, type QuotePlate } from "../engine/quote";
 import { calculationOf, defaultsDiff, defaultsFromInput, safeDigits } from "./derive";
-import { RECOVER_CODES, acceptQuotes, canApplySettings, closePreview, currency, currencyConflict, seen, derived, flushSettings, patchSettings, recoverState, setPlates, setView, store } from "./store";
+import { RECOVER_CODES, acceptQuotes, canApplySettings, closePreview, currency, currencyConflict, seen, derived, flushSettings, patchSettings, quoteItems, recoverState, setPlates, setRow, setView, store } from "./store";
 import { dismissToast, showToast } from "@orca-plugins/ui-foundation/src/components";
-import { carryParts, editsFrom, isOwn } from "./parts";
+import { carryRows, isOwn, rowsFrom, settleRows } from "./items";
 import { cleanDetails } from "./sheet";
 import type { Draft, QuoteDetails, SavedQuote, SheetDetails } from "./types";
 
-/** Pieces ordered over every part of the quote. */
-const orderedPieces = (r: QuoteOk): number => (r.parts ?? []).reduce((n, p) => n + p.quantity, 0);
-/** The price of a piece: by parts, the only part's; with several there is none, and the order's stands in. */
-const unitPrice = (r: QuoteOk, sel: ChannelOk): number => { const c = r.parts?.length === 1 ? r.parts[0]!.channels.find((x) => x.id === sel.id) : undefined; return c?.ok ? c.price : sel.price; };
+/** The price of one unit: the only row's; with several there is none, and the order's stands in. */
+const unitPrice = (r: QuoteOk, sel: ChannelOk): number => { const c = r.items?.length === 1 ? r.items[0]!.channels.find((x) => x.id === sel.id) : undefined; return c?.ok ? c.price : sel.price; };
 const sheetNow = (): SheetDetails => {
   const { shopName, footer, validityDays, taxId, phone, email, website, address, payment, accent, fields } = store.settings.sheet;
   return { shopName, footer, validityDays, taxId, phone, email, website, address, payment, accent, ...(fields && Object.keys(fields).length ? { fields } : {}) };
@@ -166,12 +164,11 @@ const bumpNextNo = (no: number): Promise<void> => { patchSettings((s) => ({ shee
 
 function draftFromQuote(q: SavedQuote): Draft | undefined {
   try {
-    const { own, ...edits } = editsFrom(q.input.parts);
     const typed = (p: QuotePlate): number | undefined => p.parts?.find((x) => isOwn(x.key))?.pieces;
-    const plates = Object.fromEntries(q.input.plates.map((p) => [p.index, { include: p.include, copies: p.copies, ...(typed(p) ? { pieces: typed(p) } : {}), ...(own[p.index] ? { own: own[p.index] } : {}) }]));
+    const plates = Object.fromEntries(q.input.plates.map((p) => [p.index, { include: p.include, copies: p.copies, ...(typed(p) ? { pieces: typed(p) } : {}) }]));
     return {
       ...newDraft(store.settings), quoteId: q.id, quoteRevision: stable(q), title: q.title, customer: q.customer, note: q.note, details: q.details, channelId: q.channelId,
-      quantity: q.input.quantity, unitsPerSet: q.input.unitsPerSet ?? 1, mode: q.input.mode ?? "plate", ...edits, plates, extras: q.input.extras, discountTiers: q.input.discountTiers,
+      quantity: q.input.quantity, unitsPerSet: q.input.unitsPerSet ?? 1, ...(q.input.mode === "items" ? rowsFrom(q.input, q.plates) : { byPlates: true }), plates, extras: q.input.extras, discountTiers: q.input.discountTiers,
       needsReview: q.needsReview, overrides: {}, frozenPlates: q.plates, currency: q.currency, frozenInput: q.input, frozenDefaults: defaultsFromInput(q.input, safeDigits(q.currency)),
     };
   } catch (e) {
@@ -200,11 +197,12 @@ function acceptReceipt(save: DraftSave, submitted: Draft, q: SavedQuote): void {
     save.resume = undefined;
   }
   save.suspended = undefined;
-  const { gen, title, customer, note, quantity, unitsPerSet, mode, parts, spares, extras, discountTiers, plates } = local;
-  const form = { gen, title, customer, note, quantity, unitsPerSet, mode, parts, spares, extras, discountTiers };
+  const { gen, title, customer, note, quantity, unitsPerSet, rows, out, extras, discountTiers, plates } = local;
+  const form = { gen, title, customer, note, quantity, unitsPerSet, rows, out, extras, discountTiers };
   // A live slice may have disappeared while waiting. Keep its issued controls and any later edits to them.
-  const next = stable(local) === stable({ ...submitted, ...form, plates }) && Object.keys(plates).every((i) => i in frozen.plates)
-    ? { ...frozen, ...form, mode: mode ?? frozen.mode, parts: parts || frozen.parts ? { ...frozen.parts, ...parts } : undefined, plates: { ...frozen.plates, ...plates } }
+  const controls = { ...frozen.plates, ...plates };
+  const next: Draft = stable(local) === stable({ ...submitted, ...form, plates }) && Object.keys(plates).every((i) => i in frozen.plates)
+    ? { ...frozen, ...form, ...(frozen.byPlates ? {} : settleRows({ rows, out, plates: controls }, q.plates, store.settings.quoteStart ?? "product")), plates: controls }
     : { ...local, quoteId: q.id, quoteRevision: frozen.quoteRevision };
   if (local === store.draft) store.draft = next;
   else save.recovered = next;
@@ -287,12 +285,15 @@ export function useCurrentSlice(): void {
   // A quote in another currency keeps its amounts in that currency: mixing them with today's would misread every one.
   if (!canApplySettings.value || currencyConflict.value) return;
   changeDraft(() => {
-    const saved = store.draft.frozenPlates ?? [];
+    const { byPlates, quantity, unitsPerSet, frozenPlates } = store.draft;
     if (store.pendingPlates) setPlates(store.pendingPlates);
-    else store.draft = { ...store.draft, ...carryParts(store.draft, saved, store.plates) };
+    else store.draft = { ...store.draft, ...carryRows(store.draft, frozenPlates ?? [], store.plates) };
     // the quote's own cost defaults stay (as overrides of today's); its channels and printer profile give way to today's
     const kept = store.draft.frozenDefaults ? { ...defaultsDiff(store.draft.frozenDefaults, store.settings.defaults), ...store.draft.overrides } : store.draft.overrides;
-    store.draft = { ...store.draft, calculation: calculationOf(store.draft), frozenPlates: null, frozenInput: null, frozenDefaults: null, applied: undefined, sliceCurrency: currency.value, currency: null, overrides: kept };
+    store.draft = { ...store.draft, calculation: calculationOf(store.draft), frozenPlates: null, frozenInput: null, frozenDefaults: null, applied: undefined, sliceCurrency: currency.value, currency: null, overrides: kept, byPlates: undefined, quantity: 1, unitsPerSet: 1 };
+    // A quote from before items said how many were ordered of the whole: that still holds when the slice is one product or one part.
+    const [only, more] = quoteItems.value.rows;
+    if (byPlates && only && !more && (!only.product || unitsPerSet === 1)) setRow(only.id, { quantity });
   }, "draft.undoSlice", { withPlates: true });
 }
 
@@ -349,7 +350,7 @@ async function doSave(asNew: boolean): Promise<SavedQuote | null> {
     ...(hasInvalidFields.value || store.draft.needsReview ? { needsReview: true } : {}),
     title: store.draft.title, customer: store.draft.customer, note: store.draft.note,
     currency: currency.value, channelId: d.selectedChannelId, plates: d.snapshots, input: d.quoteInput,
-    summary: { channelName: sel.name, price: unitPrice(d.result, sel), grandTotal: sel.grandTotal, marginBp: sel.marginBp, quantity: d.quoteInput.parts ? orderedPieces(d.result) : store.draft.quantity },
+    summary: { channelName: sel.name, price: unitPrice(d.result, sel), grandTotal: sel.grandTotal, marginBp: sel.marginBp, quantity: d.quoteInput.items ? d.quoteInput.items.reduce((n, x) => n + x.quantity, 0) : store.draft.quantity },
     sheet: sheetNow(), details: store.draft.details, id, createdAt: origin?.createdAt ?? now, updatedAt: now,
   })) as Omit<SavedQuote, "no">;
   // Retire the button synchronously, but keep the operation if storage is temporarily unreadable.

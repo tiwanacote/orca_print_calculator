@@ -38,7 +38,6 @@ describe("the screenshot job before calc 4 (saved quotes keep these numbers)", (
     expect(line(r, "failure").perOrder).toBe(314); // the whole run's plates reprinted at 5%
     expect(price(r)).toBe(18_600);
     expect(r.spareCost).toBe(0); // folded into the piece, as before
-    expect(r.channelsWithSpares).toEqual([]);
   });
 });
 
@@ -55,11 +54,9 @@ describe("calc 4: cost per piece = run cost / pieces per run", () => {
   test("a failed part reprints only that part: run failure 3,14 / 11", () => {
     expect(line(r, "failure").perOrder).toBe(29);
   });
-  test("price per piece is priced on the piece; the price that also charges the spares sits beside it", () => {
+  test("price per piece is priced on the piece; the spares still cost the order", () => {
     expect(price(r)).toBe(1_640); // 2 x 8,19 rounded up
-    const ws = r.channelsWithSpares[0]!;
-    expect(ws.ok && ws.price).toBe(18_100); // 2 x 90,09 rounded up
-    expect(r.channels[0]!.ok && r.channels[0]!.orderProfit).toBe(1_640 - 9_009); // the spares still cost the order
+    expect(r.channels[0]!.ok && r.channels[0]!.orderProfit).toBe(1_640 - 9_009);
   });
   test("each plate shows its cost per part (plate cost / pieces), labor counted once per run, not per plate", () => {
     expect(r.plates.map((p) => p.unitMinor)).toEqual([338, 4_898, 786, 2_489]);
@@ -68,9 +65,9 @@ describe("calc 4: cost per piece = run cost / pieces per run", () => {
     expect(r.plates.reduce((s, p) => s + p.totalMinor, 0) + labor).toBeGreaterThanOrEqual(r.runCost - 4);
     expect(r.plates.reduce((s, p) => s + p.totalMinor, 0) + labor).toBeLessThanOrEqual(r.runCost + 4);
   });
-  test("an order of exactly one run has no spares and one price", () => {
+  test("an order of exactly one run has no spares", () => {
     const full = ok(job({ calc: PIECE_CALC, quantity: 11 }));
-    expect([full.sparePieces, full.spareCost, full.channelsWithSpares.length]).toEqual([0, 0, 0]);
+    expect([full.sparePieces, full.spareCost]).toEqual([0, 0]);
     expect(full.unitCostAtQuantity).toBe(819);
   });
   test("the batch table prices every quantity on the piece cost", () => {
@@ -108,15 +105,6 @@ describe("calc 4: rounding never eats the spare pieces (review round 3)", () => 
     const r = run100(1_000);
     expect([r.orderCost, r.unitCostAtQuantity, r.sparePieces]).toEqual([1_100, 12, 1]); // 10 + ceil(100 / 99)
     expect(r.spareCost).toBe(10);
-  });
-  test("charging the spares never prices below the ordinary price, and covers the order", () => {
-    for (const p of [1_000, 1_001, 1_009, 999]) {
-      const r = run100(p);
-      const plain = r.channels[0]!, spares = r.channelsWithSpares[0]!;
-      if (!plain.ok || !spares.ok) throw new Error("expected prices");
-      expect(spares.price).toBeGreaterThanOrEqual(plain.price);
-      expect(spares.orderProfit).toBeGreaterThanOrEqual(0);
-    }
   });
 });
 

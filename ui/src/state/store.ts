@@ -10,12 +10,12 @@ import { defaultSettings, keepPlateControls, mergeSettings, newDraft, resetNames
 import { deriveQuote, failedDerive, pruneSlotSpools, safeDigits } from "./derive";
 import { changeDraft } from "./draftUndo";
 import { keepManual } from "./manual";
-import { carryParts, editPart } from "./parts";
+import { addLoose, carryRows, dropLoose, editRow, keepRow, putProduct, splitProduct, type ProductEdit, type Rows } from "./items";
 import { revisionOf, settleReadReceipt, stable } from "./dirty";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import { parseQuotes } from "./validate";
 import { spoolmanFetch } from "../spoolmanFetch";
-import type { Draft, HostInfo, HostPlate, HostState, OverridableKey, Defaults, PartEdit, PlateControl, SavedQuote, Settings, SpoolerInfo, SpoolmanData, SpoolmanState, View } from "./types";
+import type { Draft, HostInfo, HostPlate, HostState, OverridableKey, Defaults, PlateControl, SavedQuote, Settings, SpoolerInfo, SpoolmanData, SpoolmanState, View } from "./types";
 
 export type Status = "loading" | "ready" | "error";
 const EMPTY_HOST: HostInfo = { projectName: null, printerModel: null, printerVendor: null, pluginVersion: "" };
@@ -86,9 +86,10 @@ export const digits = computed(() => safeDigits(currency.value));
 /** Settings and the catalog edit the shop's own amounts: always in today's currency, never an open saved quote's. */
 export const liveDigits = computed(() => safeDigits(liveCurrency.value));
 export const locale = computed(() => intlLocale()); // intlLocale() reads the reactive i18n state, so this follows language changes
+const deriveDraft = (draft: Draft) => deriveQuote({ settings: pricingSettings.value, draft, plates: store.plates, host: pricingHost.value, spoolman: store.spoolman.data, inventoryReady: store.spoolman.state === "ok", spooler: store.spooler, currency: currency.value });
 export const derived = computed(() => {
   try {
-    return deriveQuote({ settings: pricingSettings.value, draft: store.draft, plates: store.plates, host: pricingHost.value, spoolman: store.spoolman.data, inventoryReady: store.spoolman.state === "ok", spooler: store.spooler, currency: currency.value });
+    return deriveDraft(store.draft);
   } catch (e) {
     console.error("derive", e);
     return failedDerive(currency.value, store.draft, defaultSettings(null, "Direct").defaults);
@@ -189,8 +190,23 @@ export const setPlateControl = (index: number, patch: Partial<PlateControl>): vo
   const cur = store.draft.plates[index] ?? { include: true, copies: 1 };
   patchDraft({ plates: { ...store.draft.plates, [index]: { ...cur, ...patch } } });
 };
-/** A part's name or ordered quantity in this quote. */
-export const setPart = (key: string, patch: PartEdit): void => { store.draft = editPart(store.draft, key, patch); };
+/** What a product would cost and sell for in this quote if it were saved as typed; null while the quote has no price. */
+export function tryProduct(p: ProductEdit): { cost: number; price: number } | null {
+  try {
+    const d = deriveDraft({ ...store.draft, ...putProduct(store.draft, quoteItems.value, p) });
+    const row = d.result.ok ? d.result.items?.find((x) => x.id === p.id) : undefined, ch = row?.channels.find((c) => c.id === d.selectedChannelId);
+    return row && ch?.ok ? { cost: row.unitCost, price: ch.price } : null;
+  } catch { return null; }
+}
+/** The quote's rows as shown: products and loose parts (state/items.ts). */
+export const quoteItems = computed<Rows>(() => derived.value.items ?? { rows: [], parts: [], unquoted: [] });
+const patchRows = ({ rows, out }: Pick<Draft, "rows" | "out">): void => patchDraft({ rows: rows?.length ? rows : undefined, out: out?.length ? out : undefined });
+export const setRow = (id: string, patch: { name?: string; quantity?: number }): void => patchRows(editRow(store.draft, quoteItems.value, id, patch));
+export const holdRow = (id: string): void => patchRows(keepRow(store.draft, quoteItems.value, id));
+export const saveProduct = (p: ProductEdit): void => patchRows(putProduct(store.draft, quoteItems.value, p));
+export const breakProduct = (id: string): void => patchRows(splitProduct(store.draft, quoteItems.value, id));
+export const quotePart = (key: string): void => patchRows(addLoose(store.draft, quoteItems.value, key));
+export const unquotePart = (id: string): void => patchRows(dropLoose(store.draft, id));
 /** An edit in the calculator is a per-quote override; editing back to the default removes the key (§7.2). */
 export function setOverride<K extends OverridableKey>(key: K, value: Defaults[K]): void {
   const rest = { ...store.draft.overrides };
@@ -223,8 +239,7 @@ export function setPlates(plates: HostPlate[], deleted?: number): void {
   store.plates = kept.plates;
   store.pendingPlates = null;
   const draft = { ...store.draft, plates: keepPlateControls({ ...store.draft, plates: kept.controls }, kept.plates) };
-  // Entries were renumbered with their controls and have no counted parts; the sliced plates move only when one was deleted.
-  store.draft = { ...draft, ...carryParts(draft, was, kept.plates) };
+  store.draft = { ...draft, ...carryRows(draft, was, kept.plates, deleted) };
 }
 /** Plates read on request (import, Refresh): an open saved quote keeps its own; they wait behind "Use it" like a live slice. */
 export function offerPlates(plates: HostPlate[]): void {

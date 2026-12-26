@@ -2,6 +2,7 @@
 import { call, errorCode } from "./bridge";
 import { copyText } from "./clipboard";
 import { failText } from "./hostError";
+import { pricedPlates } from "./engine/items";
 import { computeQuote } from "./engine/quote";
 import { duplicateThresholds } from "./engine/quotePricing";
 import { hasInvalidFields } from "./state/invalid";
@@ -9,6 +10,7 @@ import { currentLocale, t } from "./i18n";
 import { buildCsv, buildQuoteListCsv, csvFormat } from "./quoteCsv";
 import { buildSheetModel, sheetHtml, type SheetModel } from "./quoteExport";
 import { exportBlockOf, type ExportBlock } from "./state/completeness";
+import { lostExtras } from "./state/items";
 import { draftConflict, isDirty, savedOf } from "./state/dirty";
 import { currentQuote, openQuote, saveQuote } from "./state/quotes";
 import { safeDigits } from "./state/derive";
@@ -45,11 +47,13 @@ function editBlock(q: SavedQuote): EditBlock | "" {
   if (duplicateThresholds(q.input.discountTiers).size) return "quote.blockedTiers";
   return q.needsReview ? "quote.blockedEdits" : "";
 }
-export function savedExportBlock(q: SavedQuote): "quote.blockedNoPrice" | EditBlock | ExportBlock {
+export function savedExportBlock(q: SavedQuote): "quote.blockedNoPrice" | "quote.blockedExtra" | EditBlock | ExportBlock {
   const edit = editBlock(q);
   if (edit) return edit;
   if (!priced(q)) return "quote.blockedNoPrice";
-  return exportBlockOf(q.plates, (index) => q.input.plates.find((p) => p.index === index)?.include !== false);
+  if (q.input.items && lostExtras(q.input.extras, q.input.items).length) return "quote.blockedExtra";
+  const charged = pricedPlates(q.input);
+  return exportBlockOf(q.plates, (index) => charged.has(index));
 }
 
 /** The CSV separator and decimal mark for an export now: the setting, else the page language (CALC-009). */
@@ -61,7 +65,7 @@ export function exportText(q: SavedQuote, kind: ExportKind): { name: string; tex
   if (!p || savedExportBlock(q)) return null;
   const stem = `quote-${String(q.no).padStart(4, "0")}`;
   if (kind === "csv") {
-    const text = buildCsv({ no: q.no, dateIso: q.updatedAt, customer: q.customer, title: q.title, currency: q.currency, digits: safeDigits(q.currency), input: q.input, result: p.result, selected: p.selected }, csvNow());
+    const text = buildCsv({ no: q.no, dateIso: q.updatedAt, customer: q.customer, title: q.title, currency: q.currency, digits: safeDigits(q.currency), input: q.input, result: p.result, selected: p.selected, plates: q.plates }, csvNow());
     return { name: `${stem}.csv`, text };
   }
   const model = sheetFor(q);
@@ -74,17 +78,18 @@ export { isDirty, savedOf };
 
 /**
  * Why export is blocked, as an i18n key ("" = allowed). Only what the user cannot see or fix at a glance blocks:
- * no price at all, an unknown plate time or weight, or an unpriced filament. Missing energy, labor or printer wear are
+ * no price at all, an extra for a row that is gone, an unknown plate time or weight, or an unpriced filament. Missing energy, labor or printer wear are
  * named next to the price as "not counted" and never block.
  */
-export function exportBlock(): "quote.blockedNoPrice" | "quote.currencyConflict" | "quote.conflictDraft" | EditBlock | ExportBlock {
+export function exportBlock(): "quote.blockedNoPrice" | "quote.blockedExtra" | "quote.currencyConflict" | "quote.conflictDraft" | EditBlock | ExportBlock {
   if (draftConflict.value) return "quote.conflictDraft";
   if (currencyConflict.value) return "quote.currencyConflict";
   if (duplicateThresholds(store.draft.discountTiers).size) return "quote.blockedTiers";
   if (store.draft.needsReview || hasInvalidFields.value) return "quote.blockedEdits";
   const d = derived.value;
   if (!d.result.ok || !d.selected?.ok) return "quote.blockedNoPrice";
-  return exportBlockOf(d.snapshots, (index) => store.draft.plates[index]?.include !== false);
+  if (d.items && lostExtras(d.quoteInput.extras, d.items.rows).length) return "quote.blockedExtra";
+  return exportBlockOf(d.snapshots, (index) => d.charged.has(index));
 }
 
 /** True (after telling the user why, with a way to fix it) when `q` is incomplete: a draft may be saved, never sent. */

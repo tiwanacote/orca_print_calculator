@@ -29,7 +29,7 @@ describe("incomplete price (C03, B-26)", () => {
     expect(price.classList.contains("partial")).toBe(true);
     const line = txt(el.querySelector("[data-testid=incomplete-line]"));
     expect(line).toMatch(/^Incomplete: 2 items missing/);
-    expect(txt(el.querySelector(".tiles"))).toMatch(/Profit per piece.* · partial.*Margin.* · partial/);
+    expect(txt(el.querySelector(".tiles"))).toMatch(/Order profit.* · partial.*Margin.* · partial/);
     // the line sits right under the price block, before the order controls and before the actions
     expect(el.querySelector("[data-price-hero]")!.nextElementSibling?.getAttribute("data-testid")).toBe("incomplete-line");
     expect(el.querySelector(".hero-box")!.getAttribute("data-tone")).toBe("warn"); // the block is tinted as a warning, not as done
@@ -127,50 +127,43 @@ describe("price origin (C06)", () => {
   });
 });
 
-describe("quantities (C04)", () => {
+describe("quantities of a quote from before products (C04)", () => {
+  beforeEach(() => { load("ok"); patchDraft({ byPlates: true }); });
   test("the summary distinguishes the order from the pieces printed by full runs", async () => {
-    load("ok");
     patchDraft({ quantity: 10, unitsPerSet: 3 });
     const el = await show(OrderControls);
     const r = derived.value.result;
     expect(r.ok && r.runs).toBe(4);
-    expect(r.ok && r.sparePieces).toBe(0); // 4 x 3 = 12 printed for 10 ordered; the 2 left over are not in the quote
     expect(txt(el.querySelector("[data-testid=qty-summary]"))).toContain("10 pieces ordered. 12 pieces printed (4 runs × 3 pieces per run).");
-    expect(txt(el.querySelector("[data-testid=spare-note]"))).toBe("2 spare pieces. Not counted in the price or the profit.");
   });
   test("copies are counted per run, not folded into pieces", async () => {
-    load("ok");
     patchDraft({ quantity: 6, unitsPerSet: 2, plates: { 0: { include: true, copies: 2 }, 1: { include: true, copies: 3 }, 2: { include: false, copies: 9 } } });
     const el = await show(OrderControls);
     const r = derived.value.result;
     expect(r.ok && r.runs).toBe(3);
     const text = txt(el.querySelector("[data-testid=qty-summary]"));
-    expect(text).toContain("6 pieces ordered. 6 pieces printed (3 runs × 2 pieces per run). 0 spare pieces");
+    expect(text).toContain("6 pieces ordered. 6 pieces printed (3 runs × 2 pieces per run).");
     expect(text).toContain("Each run prints 5 plates (copies counted)"); // 2 + 3; the excluded plate adds nothing
   });
   test("one piece, one run, every plate once: nothing to explain", async () => {
-    load("ok");
     expect(await show(OrderControls)).not.toBeNull();
     expect(root!.querySelector("[data-testid=qty-summary]")).toBeNull();
   });
   test("several runs without extra copies: the runs line only, no plate count", async () => {
-    load("ok");
     patchDraft({ quantity: 4 });
     const text = txt((await show(OrderControls)).querySelector("[data-testid=qty-summary]"));
-    expect(text).toContain("4 pieces ordered. 4 pieces printed (4 runs × 1 piece per run). 0 spare pieces");
+    expect(text).toContain("4 pieces ordered. 4 pieces printed (4 runs × 1 piece per run).");
     expect(text).not.toContain("Each run prints");
   });
   test("pt-BR", async () => {
     setLocale("pt-BR");
-    load("ok");
     patchDraft({ quantity: 1, unitsPerSet: 1, plates: { 0: { include: true, copies: 1 }, 1: { include: true, copies: 1 } } });
     patchDraft({ quantity: 10, unitsPerSet: 3 });
     expect(txt((await show(OrderControls)).querySelector("[data-testid=qty-summary]"))).toContain("Pedido de 10 peças. Produção de 12 peças (4 rodadas × 3 peças por rodada).");
   });
-  test("the copies stepper of a plate has a visible label and the same words in its accessible name", async () => {
-    load("ok");
+  test("a plate printed more than once per run says so, as text: the copies of a saved quote are not edited", async () => {
     const el = await show(PlateCard, { plate: store.plates[0], row: null, matches: [], include: true, copies: 2, stale: false, frozen: false });
-    expect(txt(el.querySelector(".cp-lbl"))).toBe("Copies per run");
-    expect(el.querySelector("[aria-label='Copies per run, plate 1']")).not.toBeNull();
+    expect(txt(el.querySelector("[data-testid=plate-copies]"))).toBe("Copies per run: 2");
+    expect(el.querySelector(".stepper")).toBeNull();
   });
 });

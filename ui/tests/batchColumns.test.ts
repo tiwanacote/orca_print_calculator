@@ -5,8 +5,7 @@ import { createOrcaApp as createApp } from "../src/orcaUi";
 import BatchTable from "../src/components/price/BatchTable.vue";
 import { LOCALES, setLocale, t } from "../src/i18n";
 import { setSectionOpen, store } from "../src/state/store";
-import { CALC_VERSION } from "../src/engine/quote";
-import { load, txt } from "./priceKit";
+import { byPlates, load, txt } from "./priceKit";
 import { sale } from "./saleKit";
 import OrderControls from "../src/components/price/OrderControls.vue";
 
@@ -22,7 +21,7 @@ function fakeMedia(width: number): void {
 async function headers(width: number, lang: "en" | "pt-BR" = "en"): Promise<string[]> {
   setLocale(lang);
   fakeMedia(width);
-  load("ok", { settings: (st) => ({ ...st, language: lang }), draft: (d) => ({ ...d, quantity: 10, discountTiers: [{ minQty: 5, discountBp: 1000 }, { minQty: 10, discountBp: 2000 }, { minQty: 20, discountBp: 6000 }] }) });
+  load("ok", { settings: (st) => ({ ...st, language: lang }), draft: byPlates({ quantity: 10, discountTiers: [{ minQty: 5, discountBp: 1000 }, { minQty: 10, discountBp: 2000 }, { minQty: 20, discountBp: 6000 }] }) });
   setSectionOpen("batch", true);
   root = document.createElement("div");
   document.body.appendChild(root);
@@ -62,10 +61,9 @@ describe("batch table columns by width", () => {
       expect(details!.closest("[hidden], [aria-hidden=true], .oui-sr")).toBeNull();
     }
   });
-  // only under the older rule: a new quote leaves the spare pieces out, so they cannot turn a good price into a loss
+  // only on a quote from before products: a new one charges what is ordered, so what is left on a plate cannot turn a good price into a loss
   test.each([340, 599, 600, 899, 900, 1440])("unit margin stays positive when only the order loses at %ipx", async (width) => {
-    sale();
-    store.draft.calculation = { calc: CALC_VERSION };
+    sale("USD", 100, true);
     fakeMedia(width);
     store.draft.unitsPerSet = 10;
     store.draft.quantity = 3;
@@ -93,8 +91,8 @@ describe("batch table columns by width", () => {
     expect(txt(root.querySelector("tbody"))).toContain("$4.00");
   });
 
-  test.each(LOCALES)("order, total production and spare quantities in %s", async (locale) => {
-    sale();
+  test.each(LOCALES)("order and total production quantities in %s, on a quote from before products", async (locale) => {
+    sale("USD", 100, true);
     setLocale(locale);
     store.draft.unitsPerSet = 10;
     store.draft.quantity = 3;
@@ -108,11 +106,9 @@ describe("batch table columns by width", () => {
     expect(summary().split(t("qty.pieces", { n: 10 }))).toHaveLength(3);
     expect(summary()).toContain(t("qty.runs", { n: 1 }));
     expect(summary()).not.toContain("=");
-    expect(txt(root)).toContain(t("price.spare", { n: 7 }));
     store.draft.quantity = 20;
     await nextTick();
     expect(summary().split(t("qty.pieces", { n: 20 }))).toHaveLength(3);
-    expect(summary()).toContain(t("price.spare", { n: 0 }));
     expect(summary()).not.toContain("=");
   });
 });

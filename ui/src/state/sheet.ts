@@ -39,7 +39,7 @@ export function cleanDetails(raw: unknown): QuoteDetails {
   if (typeof raw.templateId === "string" && raw.templateId) out.templateId = raw.templateId;
   const rows: Record<string, RowDetails> = {};
   for (const [key, r] of Object.entries(isRec(raw.rows) ? raw.rows : {})) {
-    if (!/^(\d{1,6}|all|part:[a-z0-9:]{1,64})$/.test(key) || !isRec(r)) continue;
+    if (!/^(\d{1,6}|all|(part|prod):[a-z0-9:]{1,80})$/.test(key) || !isRec(r)) continue;
     const row: RowDetails = {};
     for (const k of ["label", "material", "color"] as const) if (typeof r[k] === "string" && r[k].trim()) row[k] = r[k].slice(0, ROW_TEXT_MAX);
     if (typeof r.photo === "string" && KEPT_ID.test(r.photo)) row.photo = r.photo;

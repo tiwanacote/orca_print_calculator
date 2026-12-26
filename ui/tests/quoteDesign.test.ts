@@ -119,6 +119,8 @@ describe("saving a quote's sheet edits", () => {
   });
 });
 
+/** The sheet row of the one plate, a loose part nobody counted. */
+const ROW = "part:plate:0";
 describe("the panel beside the preview", () => {
   test("edits show at once, print saves them first, and reopening brings them back", async () => {
     const q = await quote();
@@ -131,7 +133,7 @@ describe("the panel beside the preview", () => {
     expect(paper(root)).toContain("Red");
     expect(store.quotes[0]!.details).toBeUndefined();
     const printed: (string | undefined)[] = [];
-    vi.spyOn(window, "print").mockImplementation(() => { printed.push(store.quotes[0]!.details?.rows?.all?.label); });
+    vi.spyOn(window, "print").mockImplementation(() => { printed.push(store.quotes[0]!.details?.rows?.[ROW]?.label); });
     button(root, t("sheet.printPdf")).click();
     await vi.waitFor(() => expect(printed).toEqual(["Shelf bracket"]));
     expect(store.quotes[0]!.updatedAt).toBe(q.updatedAt);
@@ -183,7 +185,7 @@ describe("the panel beside the preview", () => {
     button(root, t("sheet.saveHtml")).click();
     await vi.waitFor(() => expect(files).toHaveLength(1));
     expect(files[0]).toContain("data:image/png;base64,iVBORw0KGgo=");
-    const id = store.quotes[0]!.details!.rows!.all!.photo!;
+    const id = store.quotes[0]!.details!.rows![ROW]!.photo!;
     expect(disk.has(`photo/${id}`)).toBe(true);
     expect(JSON.stringify(store.quotes)).not.toContain("base64");
     button(root, t("details.photoRemove")).click();
@@ -226,7 +228,7 @@ describe("the panel beside the preview", () => {
     failSave = null;
     button(root, t("sheet.printPdf")).click();
     await vi.waitFor(() => expect(print).toHaveBeenCalledOnce());
-    expect(store.quotes[0]!.details).toEqual({ rows: { all: { color: "Red" } } });
+    expect(store.quotes[0]!.details).toEqual({ rows: { [ROW]: { color: "Red" } } });
   });
 });
 

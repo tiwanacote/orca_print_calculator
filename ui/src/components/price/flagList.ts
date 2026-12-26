@@ -3,7 +3,9 @@ import { LEGACY_CALC, MARKUP_CALC, PRECISE_CALC, plateRisk, type ChannelOk, type
 import { grams } from "../../format";
 import { intlLocale, t } from "../../i18n";
 import type { FilamentShort } from "../../state/extrasDemand";
+import { itemLabels } from "../../itemLabels";
 import { isFallback, type Derived } from "../../state/derive";
+import { lostExtras } from "../../state/items";
 import { markupTarget } from "../../state/markup";
 import { taxName, taxRate } from "../../state/tax";
 import { presetName } from "../plates/slots";
@@ -13,11 +15,11 @@ export type FlagAction = { label: string; kind: "spool" | "set" | "fees"; plate?
 export type Flag = { id: string; tone: FlagTone; text: string; action?: FlagAction };
 export type FlagFmt = { m: (minor: number) => string; pct: (bp: number) => string };
 
-/** Included slots with no price per kg (they count as 0). */
+/** Slots of the plates the quote pays for with no price per kg (they count as 0). */
 export function slotsWithoutPrice(d: Derived): { plate: number; n: number; preset: string }[] {
   const out: { plate: number; n: number; preset: string }[] = [];
   for (const p of d.quoteInput.plates) {
-    if (!p.include) continue;
+    if (!d.charged.has(p.index)) continue;
     for (const v of d.slotMatches[p.index] ?? []) if (v.pricePerKg === null) out.push({ plate: p.index, n: v.slot.n, preset: v.slot.preset });
   }
   return out;
@@ -35,11 +37,11 @@ const itemText = (c: Derived["notCounted"][number]): string =>
       : c.kind === "grams" ? t("notCounted.grams", { slot: c.slot, n: c.plate })
         : t(`notCounted.${c.kind}`);
 
-export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; currencyFrom?: string | null; short?: readonly FilamentShort[]; spoolman?: boolean; frozen?: boolean }): Flag[] {
+export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; currencyFrom?: string | null; short?: readonly FilamentShort[]; spoolman?: boolean; frozen?: boolean; title?: string }): Flag[] {
   const bad: Flag[] = [];
   const info: Flag[] = [];
   const sel = d.selected && d.selected.ok ? d.selected : null;
-  const includedIdx = new Set(d.quoteInput.plates.filter((p) => p.include).map((p) => p.index));
+  const includedIdx = d.charged;
   const risk = plateRisk(d.quoteInput);
   if (risk > 9500) {
     const rate = new Intl.NumberFormat(intlLocale(), { style: "percent", maximumFractionDigits: 2 }).format(risk / 10000);
@@ -50,8 +52,10 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
   for (const s of slotsWithoutPrice(d)) {
     bad.push({ id: `slotNoPrice-${s.plate}-${s.n}`, tone: "bad", text: presetName(s.preset) ? t("flag.slotNoPrice", { n: s.n, preset: presetName(s.preset) }) : t("flag.slotNoPriceBare", { n: s.n }), ...(opts.frozen ? {} : { action: { label: t("flag.pickSpool"), kind: "spool" as const, plate: s.plate, slot: s.n } }) });
   }
-  // by parts the channel's row is the whole order: a loss or a missed target is named by the part it happens in
-  const parts = (d.result.ok && d.result.parts ? d.result.parts : []).flatMap((p) => { const c = p.channels.find((x) => x.id === sel?.id); return c?.ok ? [{ name: p.name || t("plate.title", { n: (p.plates[0] ?? 0) + 1 }), c }] : []; });
+  for (const e of d.items ? lostExtras(d.quoteInput.extras, d.items.rows) : []) bad.push({ id: `extraLost-${e.key}`, tone: "bad", text: t("flag.extraLost", { extra: e.label || t("field.extraName") }) });
+  // by items the channel's row is the whole order: a loss or a missed target is named by the row it happens in
+  const items = d.result.ok && d.result.items ? d.result.items : [], labels = itemLabels(items, opts.title ?? "");
+  const parts = items.flatMap((p) => { const c = p.channels.find((x) => x.id === sel?.id); return c?.ok ? [{ name: labels.get(p.id)!, c }] : []; });
   const losing = parts.filter((p) => p.c.flags.belowBreakEven);
   if (sel && losing.length) bad.push({ id: "belowBreakEven", tone: "bad", text: t("flag.partsLoss", { channel: sel.name, parts: losing.map((p) => `${p.name} −${f.m(-p.c.profit)}`).join(", ") }) });
   else if (sel?.flags.belowBreakEven) bad.push({ id: "belowBreakEven", tone: "bad", text: t("flag.belowBreakEven", { channel: sel.name, amount: f.m(-sel.profit) }) });
@@ -69,7 +73,7 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
   }
   for (const c of d.skippedChannels) info.push({ id: `channelSkipped-${c.id}`, tone: "info", text: t("flag.channelSkipped", { channel: c.name }), action: { label: t("field.editChannelFees"), kind: "fees" } });
 
-  if (opts.invalid || Object.values(d.fieldErrors).some((code) => code !== "no_plates")) // no plates is its own hero sentence, not a field error
+  if (opts.invalid || Object.values(d.fieldErrors).some((code) => !["no_plates", "no_items", "part_missing"].includes(code))) // these have their own hero sentence: no field is wrong
     info.push({ id: "fieldInvalid", tone: "info", text: t("flag.fieldInvalid") });
 
   if (sel) {
@@ -80,7 +84,7 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
       const zone = [...sel.deadZones].reverse().find((z) => z.untilCents < sel.price) ?? sel.deadZones[sel.deadZones.length - 1];
       if (zone) info.push({ id: "deadZone", tone: "info", text: t("flag.deadZone", { price: f.m(sel.price), from: f.m(zone.fromCents), until: f.m(zone.untilCents), channel: sel.name }) });
     }
-    if (fl.discounted && !parts.length) { // by parts, each row of the table says its own
+    if (fl.discounted && !parts.length) { // by items, each row of the table says its own
       const tier = d.quoteInput.discountTiers.filter((x) => x.minQty <= d.quoteInput.quantity).reduce((best, x) => (x.minQty > best ? x.minQty : best), 0);
       info.push({ id: "discount", tone: "info", text: t("flag.discount", { pct: f.pct(sel.effectiveDiscountBp), q: tier }) });
     }

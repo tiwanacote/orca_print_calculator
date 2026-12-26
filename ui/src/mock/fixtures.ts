@@ -1,5 +1,5 @@
 // Dev-harness fixtures. Never imported by production code (main.ts loads mock/ only under import.meta.env.DEV).
-import type { HostInfo, HostPlate, HostSlot, SavedQuote, Settings, SpoolerInfo, SpoolmanData } from "../state/types";
+import type { HostInfo, HostPart, HostPlate, HostSlot, SavedQuote, Settings, SpoolerInfo, SpoolmanData } from "../state/types";
 import { defaultSettings } from "../state/defaults";
 import { deriveQuote } from "../state/derive";
 import type { Draft } from "../state/types";
@@ -22,11 +22,14 @@ export const plates = (): HostPlate[] => [
   { index: 2, name: null, seconds: 8700, stale: false, thumb: null, slicedAt: AT(14, 35), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 80, "#E8E8E8", 24), slot(2, PETG, 42, "#2E6FBF", 30, "PETG")] },
 ];
 
-/** Plates whose pieces were counted, for a quote by parts: 12 of one part, a second part on its own plate, and one that mixes it with a third. */
-export const countedPlates = (which: readonly ("sku" | "clip" | "mixed")[]): HostPlate[] => {
+/** Plates whose pieces were counted: 12 of one part, a second part on its own plate, and one that mixes it with a third; then the
+ *  sides and the bases of a desk organizer, each on its own plate, and a plate with every piece of a lamp. */
+export const countedPlates = (which: readonly ("sku" | "clip" | "mixed" | "sides" | "bases" | "lamp")[]): HostPlate[] => {
   const sku = { key: "5b1f0c2a9d3e", name: "SKU 3-452", pieces: 12, volumeMm3: 9200 }, clip = { key: "a07c44e1b6f2", name: "Clip", pieces: 30, volumeMm3: 1150 };
-  const of = { sku: [sku], clip: [clip], mixed: [{ key: "c93e5d7f1a48", name: "SKU 5-210", pieces: 4, volumeMm3: 8400 }, { ...clip, pieces: 10 }] };
-  const grams = { sku: 142, clip: 45, mixed: 62 }, seconds = { sku: 21600, clip: 7200, mixed: 9600 };
+  const of = { sku: [sku], clip: [clip], mixed: [{ key: "c93e5d7f1a48", name: "SKU 5-210", pieces: 4, volumeMm3: 8400 }, { ...clip, pieces: 10 }],
+    sides: [{ key: "51de00000001", name: "Side", pieces: 12, volumeMm3: 24000 }], bases: [{ key: "ba5e00000001", name: "Base", pieces: 6, volumeMm3: 41000 }],
+    lamp: [["1a0000000001", "Lamp foot", 1, 60000], ["1a0000000002", "Lamp arm", 2, 22000], ["1a0000000003", "Shade", 1, 75000], ["1a0000000004", "Hinge", 4, 1800]].map(([key, name, pieces, volumeMm3]) => ({ key, name, pieces, volumeMm3 }) as HostPart) };
+  const grams = { sku: 142, clip: 45, mixed: 62, sides: 357, bases: 305, lamp: 232 }, seconds = { sku: 21600, clip: 7200, mixed: 9600, sides: 28800, bases: 25200, lamp: 31500 };
   return which.map((k, index) => ({ ...plates()[0]!, index, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
 };
 
@@ -66,9 +69,10 @@ export function settings(over: Partial<Settings> = {}): Settings {
 }
 
 /** Saved quotes are built with the real engine so they never drift from it. */
+/** Two quotes from before products and loose parts: priced by whole plates, one quantity. */
 export function savedQuotes(): SavedQuote[] {
   const s = settings();
-  const draft: Draft = { ...newDraft(s), quantity: 10, title: "Desk organizer", customer: "Ana Souza" };
+  const draft: Draft = { ...newDraft(s), byPlates: true, quantity: 10, title: "Desk organizer", customer: "Ana Souza" };
   const d = deriveQuote({ settings: s, draft, plates: plates(), host: HOST, spoolman: spoolman(), spooler: spooler(), currency: "BRL" });
   const sel = d.selected;
   if (!d.result.ok || !sel || !sel.ok) return [];

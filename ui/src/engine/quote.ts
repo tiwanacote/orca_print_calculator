@@ -21,33 +21,28 @@
 // channel fee, outside the margin base (grandTotal = orderTotal + shipping + the customer's tax, when it is not
 // already in the prices). A minimum order raises the per-piece price to ceil(minOrder / quantity) and re-prices it
 // through the channel's fees.
-// Two more choices of a new quote, absent from older ones, which keep the rules above:
-//   spares "ignore": the order is `quantity` pieces and no more. Its cost is that share of a run, so what a whole run leaves over
-//     is neither charged nor taken out of the profit, and a piece costs run cost / pieces per run at every quantity.
-//   spares "charge": whole runs are paid by the pieces ordered, unitCostAtQuantity = ceil(orderCost / quantity).
-//   laborPer "plate": the labor minutes are for each plate printed, not for a whole run.
-// mode "parts" prices each part on its own instead (parts.ts).
-import { computeCost, computeRunsCost, mulDivRound, type CostBreakdown, type EngineInput, type MaterialRate } from "./costs";
+// All of the above is how quotes were made up to 0.18, and it only prices those now. mode "items", what every new quote uses,
+// prices products and loose parts instead (items.ts): no runs, no copies and no leftovers, and labor is paid per printed plate.
+import { computeCost, computeRunsCost, type CostBreakdown, type EngineInput, type MaterialRate } from "./costs";
 import { MAX_MARKUP_BP } from "../state/markup";
-import { computeParts, type PartRow } from "./parts";
+import { computeItems, pricedPlates, type ItemRow } from "./items";
 import { ceilDiv, engineCosts, engineExtras, EXACT_COST_CALC, isPiece, LEGACY_CALC, MARKUP_CALC, mergeMaterials, orderLines, overflow, PART_RATE_CALC, perPieceShares, PIECE_CALC, PLATE_PARTS_CALC,
-  plateRow, platesPerRun, PRECISE_CALC, pricingRules, safe, TIER_RECOVERY_CALC } from "./quoteCosts";
+  plateRow, PRECISE_CALC, pricingRules, safe, TIER_RECOVERY_CALC } from "./quoteCosts";
 import { duplicateThresholds, MAX_TAX_BP, PRETTY_MODES, priceChannel, type ChannelOk, type ChannelQuote, type DiscountTier, type PrettyMode, type QuoteChannel, type QuoteTax } from "./quotePricing";
 
 export { CALC_VERSION, EXACT_COST_CALC, LEGACY_CALC, MARKUP_CALC, PART_RATE_CALC, perPieceShares, PIECE_CALC, plateFailBp, PLATE_PARTS_CALC, plateRisk, PRECISE_CALC, TIER_RECOVERY_CALC } from "./quoteCosts";
-export type { PartRow } from "./parts";
+export type { ItemPartRow, ItemRow, PieceCost } from "./items";
 export type { ChannelOk, ChannelQuote, DiscountTier, PrettyMode, QuoteChannel, QuoteTax } from "./quotePricing";
 export type QuoteSlot = { n: number; gramsMg: number; pricePerKgMinor: number; rate?: MaterialRate; label: string; key: string };
 /** Pieces of one part on one print of a plate. `volume`: one piece's, in any one unit (only the shares count); 0 = not known. */
 export type QuotePlatePart = { key: string; pieces: number; volume: number };
 /** `parts`: the pieces counted on this plate. Absent = nobody counted them. */
 export type QuotePlate = { index: number; name?: string; seconds: number; include: boolean; copies: number; slots: QuoteSlot[]; parts?: QuotePlatePart[] };
-/** A part the customer orders, whichever plates print it. */
-export type QuotePart = { key: string; name: string; quantity: number };
-/** Pieces a whole plate prints beyond the order: left out of the quote, or paid by the pieces ordered. */
-export type Spares = "ignore" | "charge";
-/** `catalogKey`: the catalog item this row came from (optional: rows saved without it are matched by name). */
-export type QuoteExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order"; catalogKey?: string };
+/** A row of the quote. A product takes `units` pieces of each of its parts; a loose part is a row of one part and one unit. */
+export type QuoteItem = { id: string; name: string; quantity: number; of: { key: string; units: number }[] };
+/** `catalogKey`: the catalog item this row came from (optional: rows saved without it are matched by name).
+ *  `item`: by items, a "piece" extra is paid per unit of this row only. Absent: per unit of every row. */
+export type QuoteExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order"; catalogKey?: string; item?: string };
 export type FailureMode = EngineInput["failure"]["mode"];
 export type QuoteCosts = Pick<EngineInput, "machine" | "kwhE4" | "failure" | "depreciationEnabled" | "maintenancePerHourCents" | "labor" | "fixedCostPerPrintHourCents">;
 export type QuoteInput = {
@@ -69,17 +64,14 @@ export type QuoteInput = {
   minOrderMinor: number;
   /** The customer's tax. Absent = none, so a quote saved before it existed keeps its total and stays unedited. */
   tax?: QuoteTax;
-  /** "parts": each part has its own price and quantity (`parts`); `quantity` and `unitsPerSet` are 1, the order being the unit. */
-  mode?: "parts";
-  parts?: QuotePart[];
-  /** Absent: the older rule, which leaves spares out of the price and takes their cost from the profit. */
-  spares?: Spares;
-  /** "plate": costs.labor.minutes are for each plate printed. Absent: for a whole run. */
-  laborPer?: "plate";
+  /** "items": each row of `items` has its own price and quantity; `quantity` and `unitsPerSet` are 1, the order being the unit, and
+   *  costs.labor.minutes are for each printed plate. Absent: a quote from before items, priced by runs of its plates. */
+  mode?: "items";
+  items?: QuoteItem[];
 };
 export type ProblemCode =
   | "not_integer" | "negative" | "quantity_min" | "units_per_set_min" | "copies_min" | "no_plates"
-  | "pieces_min" | "discount_range" | "duplicate_tier" | "invalid_option" | "material_price_conflict" | "engine_range" | "overflow";
+  | "no_items" | "part_missing" | "pieces_min" | "discount_range" | "duplicate_tier" | "invalid_option" | "material_price_conflict" | "engine_range" | "overflow";
 export type Problem = { code: ProblemCode; path: string };
 export type QuoteLine = { id: string; perPiece: number; perOrder: number; detail?: { key: string; minor: number }[] };
 /** One plate copy, i.e. one set's worth of that plate (not per piece when unitsPerSet > 1). pieceMinor: this plate's share of one piece (totalMinor / unitsPerSet). */
@@ -95,11 +87,9 @@ export type QuoteOk = {
   runCost: number;
   /** Calc 4: what the spare pieces cost (orderCost − unitCostAtQuantity × quantity); 0 before calc 4 or with no spares. */
   spareCost: number;
-  /** Calc 4 with spare pieces: each channel priced with the spares charged to the pieces sold; empty otherwise. */
-  channelsWithSpares: ChannelQuote[];
   channels: ChannelQuote[]; comparison: ChannelOk[]; batchTable: BatchRow[];
-  /** Mode "parts" only: one row per part. Everything above is then the whole order, as one unit. */
-  parts?: PartRow[];
+  /** Mode "items" only. Everything above is then the whole order, as one unit. */
+  items?: ItemRow[];
 };
 export type QuoteResult = QuoteOk | { ok: false; problems: Problem[] };
 
@@ -122,7 +112,7 @@ function shapeProblems(input: unknown): Problem[] {
   need(i.setup, "setup");
   need(i.shipping, "shipping");
   each(i.plates, "plates", (pl, at) => { each(pl.slots, `${at}.slots`); if (pl.parts !== undefined) each(pl.parts, `${at}.parts`); });
-  if (i.parts !== undefined) each(i.parts, "parts");
+  if (i.items !== undefined) each(i.items, "items", (x, at) => each(x.of, `${at}.of`));
   each(i.extras, "extras");
   each(i.channels, "channels", (c, at) => each(c.tiers, `${at}.tiers`));
   each(i.discountTiers, "discountTiers");
@@ -160,30 +150,33 @@ function ruleProblems(i: QuoteInput): Problem[] {
     || typeof i.tax.included !== "boolean" || typeof i.tax.shipping !== "boolean"), "invalid_option", "tax");
   i.extras.forEach((e, k) => at(!["piece", "plate", "order"].includes(e.per), "invalid_option", `extras.${k}.per`));
   at(!["markup", "expected_waste", "plate_waste"].includes(i.costs.failure.mode), "invalid_option", "costs.failure.mode");
-  at(i.spares !== undefined && i.spares !== "ignore" && i.spares !== "charge", "invalid_option", "spares");
-  at(i.laborPer !== undefined && i.laborPer !== "plate", "invalid_option", "laborPer");
-  at(i.mode !== undefined && i.mode !== "parts", "invalid_option", "mode");
+  at(i.mode !== undefined && i.mode !== "items", "invalid_option", "mode");
   i.plates.forEach((x, k) => x.parts?.forEach((y, j) => at(x.include && y.pieces < 1, "pieces_min", `plates.${k}.parts.${j}.pieces`)));
-  if (i.mode === "parts") {
-    const known = new Set((i.parts ?? []).map((x) => x.key));
-    at(known.size < (i.parts ?? []).length, "invalid_option", "parts");
-    (i.parts ?? []).forEach((x, k) => at(x.quantity < 1, "quantity_min", `parts.${k}.quantity`));
-    i.plates.forEach((x, k) => at(x.include && (!x.parts?.length || x.parts.some((y) => !known.has(y.key))), "pieces_min", `plates.${k}.parts`));
+  if (i.mode === "items") {
+    const items = i.items ?? [], on = new Set(i.plates.flatMap((x) => (x.include ? (x.parts ?? []).map((y) => y.key) : [])));
+    at(!items.length && i.plates.some((x) => x.include), "no_items", "items");
+    at(new Set(items.map((x) => x.id)).size < items.length, "invalid_option", "items");
+    items.forEach((x, k) => {
+      at(x.quantity < 1, "quantity_min", `items.${k}.quantity`);
+      at(!x.of.length, "part_missing", `items.${k}.of`);
+      at(new Set(x.of.map((o) => o.key)).size < x.of.length, "invalid_option", `items.${k}.of`);
+      x.of.forEach((o, j) => { at(o.units < 1, "pieces_min", `items.${k}.of.${j}.units`); at(!on.has(o.key), "part_missing", `items.${k}.of.${j}`); });
+    });
   }
   return p;
 }
 
-type Project = Omit<QuoteOk, "ok" | "lines" | "orderFixed" | "orderCost" | "unitCostAtQuantity" | "spareCost" | "channelsWithSpares" | "channels" | "comparison" | "batchTable" | "parts">;
+type Project = Omit<QuoteOk, "ok" | "lines" | "orderFixed" | "orderCost" | "unitCostAtQuantity" | "spareCost" | "channels" | "comparison" | "batchTable" | "items">;
 /** The project's engine input (one run's worth), kept so every quantity row can price whole runs exactly. */
 type Built = { project: Project; engine: EngineInput };
 
 function buildProject(i: QuoteInput, materials: EngineInput["materials"]): Built {
   const included = i.plates.filter((p) => p.include);
-  const printSeconds = included.reduce((s, p) => s + p.seconds * p.copies, 0);
+  const printSeconds = included.reduce((s, p) => s + p.seconds * p.copies, 0), copies = included.reduce((n, p) => n + p.copies, 0);
   const unitsPerSet = i.unitsPerSet ?? 1;
-  const runs = Math.ceil(i.quantity / unitsPerSet), piecesPrinted = i.spares === "ignore" ? i.quantity : runs * unitsPerSet;
+  const runs = Math.ceil(i.quantity / unitsPerSet), piecesPrinted = runs * unitsPerSet;
   // quantity 1 then batchCostCents set here, so a huge quantity is an overflow problem, not an engine error.
-  const engine: EngineInput = { ...engineCosts(i), materials, printSeconds, unitsPerPrint: unitsPerSet, extras: engineExtras(i.extras, platesPerRun(i)), quantity: 1 };
+  const engine: EngineInput = { ...engineCosts(i), materials, printSeconds, unitsPerPrint: unitsPerSet, extras: engineExtras(i.extras, copies), quantity: 1 };
   const one = computeCost(engine);
   const project = { ...one, batchCostCents: safe(one.unitCostCents * i.quantity) };
   return { engine, project: { materials, printSeconds, runs, piecesPrinted, sparePieces: piecesPrinted - i.quantity, project, plates: i.plates.map((p) => plateRow(i, p)), unitCost: project.unitCostCents, runCost: computeRunsCost(engine, 1).totalCents } };
@@ -194,44 +187,38 @@ const lineOf = ({ id, cents, detail }: RunsCost["lines"][number]): QuoteLine => 
 
 /** Cost and every channel's pricing at quantity q (q > 0). */
 function atQuantity(i: QuoteInput, { project: p, engine }: Built, q: number) {
-  const qi = { ...i, quantity: q }, units = i.unitsPerSet ?? 1;
-  const runs = Math.ceil(q / units), exactOrder = i.spares === "ignore", pieces = exactOrder ? q : runs * units;
+  const qi = { ...i, quantity: q };
+  const runs = Math.ceil(q / (i.unitsPerSet ?? 1)), pieces = runs * (i.unitsPerSet ?? 1);
   const order = orderLines(qi);
   const orderFixed = order.reduce((s, l) => s + l.perOrder, 0);
-  const exact = (i.calc ?? LEGACY_CALC) >= EXACT_COST_CALC ? exactOrder ? computeRunsCost(engine, q, units) : computeRunsCost(engine, runs) : null;
+  const exact = (i.calc ?? LEGACY_CALC) >= EXACT_COST_CALC ? computeRunsCost(engine, runs) : null;
   const orderCost = safe((exact ? exact.totalCents : safe(p.unitCost * pieces)) + orderFixed);
   // calc 4: one piece's share of the runs plus its share of the order-level costs; the spares are their own cost, their exact
-  // share of the runs (rounded up), never what is left after the per-piece ceilings (those can round it away). Without spares
-  // that share is of one run, the same at every quantity. "charge" spreads the whole order over the pieces ordered instead.
-  const base = exact && isPiece(i) && i.spares !== "charge" ? exactOrder ? { cost: computeRunsCost(engine, 1), pieces: units } : { cost: exact, pieces } : null;
-  const piece = base ? { prod: ceilDiv(base.cost.totalCents, base.pieces), fixed: ceilDiv(orderFixed, q) } : null;
+  // share of the runs (rounded up), never what is left after the per-piece ceilings (those can round it away)
+  const piece = exact && isPiece(i) ? { prod: ceilDiv(exact.totalCents, pieces), fixed: ceilDiv(orderFixed, q) } : null;
   const unitCostAtQuantity = piece ? piece.prod + piece.fixed : ceilDiv(orderCost, q);
-  const spareCost = exact && isPiece(i) ? ceilDiv(safe(exact.totalCents * (pieces - q)), pieces) : 0;
-  // with the spares charged to the pieces sold: never below the plain cost, and pieces × it covers the whole order
-  const withSparesCost = unitCostAtQuantity + ceilDiv(spareCost, q);
+  const spareCost = piece ? ceilDiv(safe(exact!.totalCents * (pieces - q)), pieces) : 0;
   const ctx = {
     quantity: q, unitCostAtQuantity, orderCost, ...pricingRules(i), minOrderMinor: i.minOrderMinor,
-    orderPrintSeconds: exactOrder ? Math.max(p.printSeconds > 0 ? 1 : 0, mulDivRound(p.printSeconds, q, units)) : p.printSeconds * runs,
-    customerShippingMinor: i.shipping.mode === "customer" ? i.shipping.minor : 0, tax: i.tax,
+    orderPrintSeconds: p.printSeconds * runs, customerShippingMinor: i.shipping.mode === "customer" ? i.shipping.minor : 0, tax: i.tax,
   };
   // v1: engine lines rounded per piece, then × pieces (each perOrder within 0.5 × pieces of exact).
   // v2: lines rounded once on the whole order, so they add up to the production cost in orderCost.
   const engineLines: QuoteLine[] = exact ? exact.lines.map(lineOf) : p.project.lines.map((l) => ({ ...lineOf(l), perOrder: safe(l.cents * pieces) }));
-  const shared = base && piece ? perPieceShares(base.cost.lines.map(lineOf), base.pieces, piece.prod) : [];
-  const lines = piece ? [...engineLines.map((l, k) => ({ ...l, perPiece: shared[k]!.perPiece })), ...perPieceShares(order, q, piece.fixed)] : perPieceShares([...engineLines, ...order], q, unitCostAtQuantity);
-  const channelsWithSpares = piece && pieces > q ? i.channels.map((c) => priceChannel(c, { ...ctx, unitCostAtQuantity: withSparesCost })) : [];
-  return { lines, orderFixed, orderCost, unitCostAtQuantity, spareCost, channelsWithSpares, channels: i.channels.map((c) => priceChannel(c, ctx)) };
+  const lines = piece ? [...perPieceShares(engineLines, pieces, piece.prod), ...perPieceShares(order, q, piece.fixed)] : perPieceShares([...engineLines, ...order], q, unitCostAtQuantity);
+  return { lines, orderFixed, orderCost, unitCostAtQuantity, spareCost, channels: i.channels.map((c) => priceChannel(c, ctx)) };
 }
 
 export function computeQuote(i: QuoteInput): QuoteResult {
   const shapeErrors = shapeProblems(i);
   if (shapeErrors.length) return { ok: false, problems: shapeErrors };
   const shape = [...numberProblems(i, ""), ...ruleProblems(i)];
-  const merged = mergeMaterials(i.plates);
+  const priced = i.mode === "items" && !shape.length ? pricedPlates(i) : null; // a plate no row takes a part from is not paid for
+  const merged = mergeMaterials(priced ? i.plates.map((p) => ({ ...p, include: priced.has(p.index) })) : i.plates);
   const problems = [...shape, ...merged.problems];
   if (problems.length) return { ok: false, problems };
   try {
-    if (i.mode === "parts") return computeParts(i, merged.materials);
+    if (i.mode === "items") return computeItems(i, merged.materials);
     const built = buildProject(i, merged.materials);
     const p = built.project;
     const now = atQuantity(i, built, i.quantity);

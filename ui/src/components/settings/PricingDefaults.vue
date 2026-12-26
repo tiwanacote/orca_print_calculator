@@ -4,9 +4,9 @@ import { computed } from "vue";
 import { PRETTY_MODES } from "../../engine/quotePricing";
 import { t } from "../../i18n";
 import { markupTarget, marginOf } from "../../state/markup";
-import { liveCurrency as currency, liveDigits as digits, patchDefaults, store } from "../../state/store";
+import { liveCurrency as currency, liveDigits as digits, patchDefaults, patchSettings, store } from "../../state/store";
 import { taxCosts } from "../../state/tax";
-import type { DiscountTier, PrettyMode, ShippingMode } from "../../state/types";
+import type { DiscountTier, PrettyMode, QuoteStart, ShippingMode } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import MarkupField from "../base/MarkupField.vue";
 import Segmented from "../base/Segmented.vue";
@@ -18,11 +18,13 @@ const d = computed(() => store.settings.defaults);
 const major = computed(() => 10 ** digits.value);
 const prettyOptions = (): { value: string; label: string }[] => PRETTY_MODES.map((m) => ({ value: m, label: t(`pretty.${m}`) }));
 const shippingOptions = (): { value: ShippingMode; label: string }[] => (["none", "customer", "absorbed"] as const).map((m) => ({ value: m, label: t(`shipping.${m}`) }));
+const startOptions = (): { value: string; label: string }[] => (["product", "parts", "empty"] as const).map((v) => ({ value: v, label: t(`start.${v}`) }));
 const setShipping = (mode: ShippingMode): void => patchDefaults({ shipping: { mode, minor: mode === "none" ? 0 : d.value.shipping.minor } });
 </script>
 
 <template>
   <div class="stack">
+    <SelectField :model-value="store.settings.quoteStart ?? 'product'" :label="t('start.label')" :options="startOptions()" :helper="t('start.help')" data-testid="quote-start" @update:model-value="(v) => patchSettings({ quoteStart: v as QuoteStart })" />
     <div class="form-grid">
       <MarkupField slider :model-value="markupTarget(d)" :label="t('field.margin')" :helper="t('field.marginHelp')" @update:model-value="(v) => patchDefaults({ targetMarkupBp: v, targetMarginBp: marginOf(v) })" />
       <SelectField :model-value="d.pretty" :label="t('field.pretty')" :options="prettyOptions()" :helper="t('pretty.help')" @update:model-value="(v) => patchDefaults({ pretty: v as PrettyMode })" />

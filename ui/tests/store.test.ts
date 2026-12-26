@@ -109,9 +109,11 @@ describe("recalculation", () => {
   test("changing an input recomputes the quote synchronously", async () => {
     await boot("ok");
     const before = S.selected.value;
-    S.patchDraft({ quantity: 10 });
+    S.setRow(S.quoteItems.value.rows[1]!.id, { quantity: 10 });
     const after = S.selected.value;
     expect(after).not.toBe(before);
+    expect(S.quoteInput.value.items!.map((i) => i.quantity)).toEqual([1, 10, 1]);
+    S.patchDraft({ byPlates: true, quantity: 10 }); // a quote from before products
     expect(S.quoteInput.value.quantity).toBe(10);
     expect(S.result.value.ok && S.result.value.batchTable.length).toBeGreaterThan(0);
   });
@@ -132,6 +134,8 @@ describe("recalculation", () => {
     await boot("ok");
     S.setPlateControl(1, { include: false });
     S.setPlateControl(0, { copies: 2 });
+    expect(S.quoteInput.value.plates.map((p) => [p.include, p.copies])).toEqual([[true, 1], [false, 1], [true, 1]]);
+    S.patchDraft({ byPlates: true });
     expect(S.quoteInput.value.plates.map((p) => [p.include, p.copies])).toEqual([[true, 2], [false, 1], [true, 1]]);
   });
   test("changing the Spoolman currency changes digits and money conversion", async () => {
@@ -269,7 +273,9 @@ describe("events", () => {
 describe("saved quotes", () => {
   test("save, reopen identically, duplicate, delete with undo", async () => {
     await boot("ok");
-    S.patchDraft({ quantity: 5, title: "Mine" });
+    S.patchDraft({ title: "Mine" });
+    S.setRow(S.quoteItems.value.rows[1]!.id, { quantity: 5, name: "Lid" });
+    const rows = S.quoteItems.value.rows.map((r) => [r.id, r.name, r.quantity]);
     const q = await settle(saveQuote());
     expect(q?.no).toBe(43);
     expect(S.store.quotes.map((x) => x.no)).toEqual([41, 42, 43]);
@@ -277,9 +283,9 @@ describe("saved quotes", () => {
     expect(sent.some((s) => s.cmd === "save_quotes")).toBe(true);
     const price = S.selected.value;
     closeQuote();
-    S.patchDraft({ quantity: 99 });
+    S.setRow(S.quoteItems.value.rows[0]!.id, { quantity: 99 });
     openQuote(q!.id);
-    expect(S.store.draft.quantity).toBe(5);
+    expect(S.quoteItems.value.rows.map((r) => [r.id, r.name, r.quantity])).toEqual(rows);
     expect(S.store.draft.frozenPlates).not.toBeNull();
     expect(S.selected.value).toEqual(price);
     await settle(saveQuote()); // unchanged id: update in place, number stays

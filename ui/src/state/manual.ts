@@ -2,11 +2,14 @@
 // sliced file. An entry is a plate like any other, with one unnamed filament slot (none at 0 g), so the same engine prices it:
 // energy, wear, labor, failure, extras, fees and margin all apply. Live entries sit in store.plates beside the sliced ones and
 // stay when a new slice replaces those; on an open saved quote they are edited in its snapshot (the quote becomes edited).
+// The weight and the time are for `pieces` pieces of one part, whose key stays the same however the plates are numbered.
 import { reactive } from "vue";
+import { newKey } from "../ids";
 import { shiftPlateControls } from "./defaults";
+import { carryRows, MAX_PIECES } from "./items";
 import type { Draft, HostPlate, PlateSnapshot } from "./types";
 
-export type ManualEntry = { name: string; grams: number; seconds: number; material: string; priceMinor: number | null };
+export type ManualEntry = { name: string; grams: number; seconds: number; material: string; priceMinor: number | null; /** "#rrggbb", or null. */ color: string | null; pieces: number };
 
 export const MAX_GRAMS = 1_000_000; // 1 t: far above any print, below the engine's integer range
 export const MAX_HOURS = 9999;
@@ -23,6 +26,8 @@ export const isManual = (p: HostPlate | PlateSnapshot): boolean => ("slicedAt" i
 export function manualEntryError(e: ManualEntry): string | null {
   const ok = (v: number, max: number) => Number.isFinite(v) && v >= 0 && v <= max;
   if (!ok(e.grams, MAX_GRAMS) || !ok(e.seconds, MAX_HOURS * 3600 + 59 * 60) || !Number.isInteger(e.seconds)) return "manual.invalid";
+  if (!Number.isInteger(e.pieces) || e.pieces < 1 || e.pieces > MAX_PIECES) return "manual.invalid";
+  if (e.color !== null && !/^#[0-9a-fA-F]{6}$/.test(e.color)) return "manual.invalid";
   if (e.priceMinor !== null && !(Number.isSafeInteger(e.priceMinor) && e.priceMinor > 0)) return "manual.invalid";
   if (e.grams === 0 && e.seconds === 0) return "manual.needSome";
   return null;
@@ -31,14 +36,16 @@ export function manualEntryError(e: ManualEntry): string | null {
 const nextIndex = (plates: readonly { index: number }[]): number => plates.reduce((m, p) => Math.max(m, p.index + 1), 0);
 const clean = (s: string): string => s.trim().slice(0, MAX_NAME);
 
-/** A live plate from an entry. A spool picked or a colour already on the slot stays when the entry is edited. */
+const partKey = (prev?: HostPlate | PlateSnapshot): string => prev?.parts?.[0]?.key ?? newKey("own");
+
+/** A live plate from an entry. A spool picked on the slot stays when the entry is edited. */
 export function manualPlate(index: number, e: ManualEntry, currency: string, prev?: HostPlate): HostPlate {
   const was = prev?.slots[0];
   return {
     index, name: clean(e.name) || null, seconds: e.seconds, stale: false, thumb: null, consumption: e.grams > 0 ? "known" : "zero",
-    slicedAt: null, source: "manual", fileName: null,
+    slicedAt: null, source: "manual", fileName: null, parts: [{ key: partKey(prev), name: clean(e.name), pieces: e.pieces, volumeMm3: null }],
     slots: e.grams > 0 ? [{
-      n: 1, preset: "", grams: e.grams, color: was?.color ?? null, costPerKg: null, notes: "", material: clean(e.material) || null,
+      n: 1, preset: "", grams: e.grams, color: e.color, costPerKg: null, notes: "", material: clean(e.material) || null,
       ...(e.priceMinor ? { manual: { minor: e.priceMinor, currency } } : {}), ...(was?.pick ? { pick: was.pick } : {}),
     }] : [],
   };
@@ -55,9 +62,10 @@ export function manualSnapshot(index: number, e: ManualEntry, prev?: PlateSnapsh
     filamentId: was.filamentId, spoolId: was.spoolId, spoolPinned: was.spoolPinned }
     : { key: `local:${index}:0`, pricePerKgMinor: e.priceMinor ?? 0, source: e.priceMinor ? "manual" as const : "none" as const, priceSource: e.priceMinor ? "manual" as const : undefined };
   return {
-    index, name: clean(e.name) || null, seconds: e.seconds, secondsKnown: true, consumption: e.grams > 0 ? "known" : "zero", manual: true, ...(prev?.parts ? { parts: prev.parts } : {}),
+    index, name: clean(e.name) || null, seconds: e.seconds, secondsKnown: true, consumption: e.grams > 0 ? "known" : "zero", manual: true,
+    parts: [{ key: partKey(prev), name: clean(e.name), pieces: e.pieces, volume: 0 }],
     slots: e.grams > 0 ? [{
-      n: 1, label: "", gramsMg: Math.round(e.grams * 1000), color: was?.color ?? null, material: clean(e.material) || null,
+      n: 1, label: "", gramsMg: Math.round(e.grams * 1000), color: e.color, material: clean(e.material) || null,
       gramsKnown: true, priceKnown: e.priceMinor !== null, ...JSON.parse(JSON.stringify(price)) as typeof price,
     }] : [],
   };
@@ -65,12 +73,13 @@ export function manualSnapshot(index: number, e: ManualEntry, prev?: PlateSnapsh
 
 /** What the dialog shows for an existing entry. `currency`: a live typed price counts only in the currency it was typed in. */
 export function entryOf(p: HostPlate | PlateSnapshot, currency: string): ManualEntry {
+  const color = p.slots[0]?.color ?? null, pieces = p.parts?.[0]?.pieces ?? 1;
   if ("slicedAt" in p) {
     const s = p.slots[0];
-    return { name: p.name ?? "", grams: s?.grams ?? 0, seconds: p.seconds ?? 0, material: s?.material ?? "", priceMinor: s?.manual?.currency === currency ? s.manual.minor : null };
+    return { name: p.name ?? "", grams: s?.grams ?? 0, seconds: p.seconds ?? 0, material: s?.material ?? "", priceMinor: s?.manual?.currency === currency ? s.manual.minor : null, color, pieces };
   }
   const s = p.slots[0];
-  return { name: p.name ?? "", grams: s ? s.gramsMg / 1000 : 0, seconds: p.seconds, material: s?.material ?? "", priceMinor: snapshotPrice(s) };
+  return { name: p.name ?? "", grams: s ? s.gramsMg / 1000 : 0, seconds: p.seconds, material: s?.material ?? "", priceMinor: snapshotPrice(s), color, pieces };
 }
 
 /** A local slot key names its plate: an entry that moves to another index takes a key of its own. */
@@ -105,11 +114,12 @@ export function dropManual(store: { plates: HostPlate[]; draft: Draft }, index: 
   const at = (p: { index: number }) => (shift && p.index > index ? p.index - 1 : p.index);
   const controls = shift ? shiftPlateControls(store.draft.plates, index) : Object.fromEntries(Object.entries(store.draft.plates).filter(([k]) => Number(k) !== index));
   if (frozen) {
-    store.draft = { ...store.draft, plates: controls, frozenPlates: frozen.filter((p) => p.index !== index).map((p) => (at(p) === p.index ? p : moved(p, at(p)))) };
+    const left = frozen.filter((p) => p.index !== index).map((p) => (at(p) === p.index ? p : moved(p, at(p))));
+    store.draft = { ...store.draft, plates: controls, frozenPlates: left, ...carryRows(store.draft, frozen, left) };
     return;
   }
   store.plates = store.plates.filter((p) => p.index !== index).map((p) => (at(p) === p.index ? p : { ...p, index: at(p) }));
-  store.draft = { ...store.draft, plates: controls };
+  store.draft = { ...store.draft, plates: controls, ...carryRows(store.draft, list, store.plates) };
 }
 
 /**

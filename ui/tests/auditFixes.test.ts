@@ -21,7 +21,7 @@ import { derived, flushSettings, patchSettings, setView, store } from "../src/st
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import type { HostPlate } from "../src/state/types";
 import { plates as fixturePlates } from "../src/mock/fixtures";
-import { load, mount, txt } from "./priceKit";
+import { byPlates, load, mount, txt } from "./priceKit";
 
 const mounted: { app: App; root: HTMLElement }[] = [];
 const flush = async () => { for (let i = 0; i < 5; i++) { await nextTick(); await Promise.resolve(); } };
@@ -322,7 +322,7 @@ describe("F18/F19 copy", () => {
     expect(txt(el)).not.toContain("Rounded up");
   });
   test("one piece with shipping is singular", async () => {
-    load("ok", { settings: (s) => ({ ...s, defaults: { ...s.defaults, shipping: { mode: "customer", minor: 2500 } } }) });
+    load("ok", { settings: (s) => ({ ...s, defaults: { ...s.defaults, shipping: { mode: "customer", minor: 2500 } } }), draft: byPlates() });
     const el = await show(PricePanel);
     expect(txt(el)).toMatch(/order total for 1 piece incl\./);
     expect(txt(el)).not.toContain("1 pieces");

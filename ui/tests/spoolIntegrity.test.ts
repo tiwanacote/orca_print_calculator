@@ -193,6 +193,7 @@ describe("exact material rates through line rounding", () => {
 
   test.each(["runs", "copies", "slots", "plates"])("two halves across %s round together", (split) => {
     pinned("USD", 1000, 16.99);
+    store.draft.byPlates = true; // one quantity for all the plates, as before products
     const plate = store.plates[0]!;
     if (split === "runs") store.draft.quantity = 2;
     if (split === "copies") store.draft.plates[0] = { include: true, copies: 2 };

@@ -28,7 +28,7 @@ function calculator() {
 }
 
 beforeEach(() => {
-  sale();
+  sale("USD", 100, true);
   store.host.printerModel = null;
   store.settings.ui.open = { sales: true, machine: true };
   Object.assign(store.settings.sheet, { shopName: "New shop", payment: "New terms", validityDays: 60, footer: "New footer" });
@@ -150,10 +150,13 @@ test.each([
   buttons(root, action)[0]!.click();
   await nextTick();
   expect(store.draft.frozenInput).toBeNull();
-  expect.soft(derived.value.quoteInput).toEqual(q.input);
+  // with the current slice the quote moves to products and loose parts; with the current settings it stays priced by whole plates
+  const slice = action === "quote.useCurrent";
+  const input = (calc: number) => (slice ? expect.objectContaining({ calc, mode: "items", items: [expect.objectContaining({ quantity: 1 })], minOrderMinor: 2100 }) : { ...q.input, calc });
+  expect.soft(derived.value.quoteInput).toEqual(input(7));
   expect.soft(derived.value.selected).toMatchObject({ price: 2100, net: 1779 });
   expect.soft(hasOlderCalc()).toBe(true);
-  expect.soft(isDirty()).toBe(false);
+  expect.soft(isDirty()).toBe(slice);
   const sales = root.querySelector("#sales-body")!;
   const machine = root.querySelector("#machine-body")!;
   expect.soft(buttons(machine, "quote.repriceCalc")).toHaveLength(printer ? 1 : 0);
@@ -171,7 +174,7 @@ test.each([
   await nextTick();
   expect(buttons(root, "quote.repriceCalc")).toHaveLength(0);
   expect(store.draft.frozenInput).toBeNull();
-  expect(derived.value.quoteInput).toEqual({ ...q.input, calc: 8 });
+  expect(derived.value.quoteInput).toEqual(input(8));
   expect(derived.value.selected).toMatchObject({ price: 2101, net: 1780 });
   expect(isDirty()).toBe(true);
   expect(commands()).toEqual([]);

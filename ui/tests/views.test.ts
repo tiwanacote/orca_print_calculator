@@ -9,6 +9,7 @@ import { setLocale } from "../src/i18n";
 import { createMockHost } from "../src/mock/host";
 import type { ScenarioName } from "../src/mock/scenarios";
 import { priceAnnouncement } from "../src/state/announce";
+import { openQuote } from "../src/state/quotes";
 import { derived, store } from "../src/state/store";
 import { clearToasts, showToast, toastList } from "@orca-plugins/ui-foundation/src/components/toast";
 import { load } from "./priceKit";
@@ -102,7 +103,7 @@ describe("App shell", () => {
 });
 
 describe("Quote preview and sheet", () => {
-  test("Print opens the sheet with the total; Escape returns; itemized and summary both render", async () => {
+  test("Print opens the sheet with the total; Escape returns; a quote from before products renders itemized and summary", async () => {
     const el = await boot("ok");
     btn(el, "Save quote").click();
     await tick(300);
@@ -110,6 +111,12 @@ describe("Quote preview and sheet", () => {
     await tick();
     expect(store.preview).toBe(true);
     expect(el.querySelector(".quote-sheet .total")!.textContent).toMatch(/\d/);
+    expect(el.textContent).not.toContain("Itemized"); // one row for each product or loose part: nothing to itemize
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    openQuote(store.quotes[0]!.id);
+    await tick();
+    btn(el, "Print quote").click();
+    await tick();
     btn(el, "Itemized").click();
     await tick();
     expect(el.querySelectorAll(".quote-sheet tbody tr").length).toBeGreaterThan(0);

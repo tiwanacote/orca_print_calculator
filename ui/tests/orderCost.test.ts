@@ -12,7 +12,7 @@ import { isDirty } from "../src/quoteFlow";
 import { hasOlderCalc, openQuote, repriceWithCurrentCalc, saveQuote } from "../src/state/quotes";
 import { derived, setOverride, store } from "../src/state/store";
 import { isSavedQuote } from "../src/state/validate";
-import { load, mount, txt } from "./priceKit";
+import { byPlates, load, mount, txt } from "./priceKit";
 
 const mounted: { app: App; root: HTMLElement }[] = [];
 beforeEach(() => setLocale("en"));
@@ -140,7 +140,7 @@ describe("H03: older quotes keep their numbers", () => {
     expect(again.no).toBe(77);
   });
   test("reprice is explicit: the button moves only the version, and the quote becomes edited", async () => {
-    load("ok", { draft: (d) => ({ ...d, quantity: 100, unitsPerSet: 100 }) });
+    load("ok", { draft: byPlates({ quantity: 100, unitsPerSet: 100 }) });
     store.quotes = [];
     const fresh = (await saveQuote())!;
     const legacyInput = { ...fresh.input, calc: undefined } as QuoteInput;

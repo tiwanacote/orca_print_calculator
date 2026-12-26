@@ -8,9 +8,9 @@ import { t } from "../../i18n";
 import { plateGrams, plateSeconds } from "../../state/completeness";
 import { savedOf } from "../../state/dirty";
 import { isManual, openManualEntry } from "../../state/manual";
-import { MAX_PIECES, isOwn, ownKey } from "../../state/parts";
-import { plateShares } from "../../engine/parts";
-import { currency, derived, locale, setPlateControl, store } from "../../state/store";
+import { MAX_PIECES, isOwn, ownKey } from "../../state/items";
+import { plateShares } from "../../engine/items";
+import { currency, derived, locale, quoteItems, setPlateControl, store } from "../../state/store";
 import type { HostPlate, PlateSnapshot, SlotMatchView } from "../../state/types";
 import { OuiIcon, OuiThumb } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
@@ -21,7 +21,7 @@ import { pickRequest } from "./pickRequest";
 import { UNKNOWN } from "./slots";
 
 const props = defineProps<{ plate: HostPlate | PlateSnapshot; row: PlateRow | null; matches: SlotMatchView[]; include: boolean; copies: number; stale: boolean; frozen: boolean }>();
-const emit = defineEmits<{ "update:include": [value: boolean]; "update:copies": [value: number] }>();
+const emit = defineEmits<{ "update:include": [value: boolean] }>();
 
 const id = `plate-${props.plate.index}-${useId()}`;
 const open = ref(false);
@@ -48,16 +48,18 @@ watch(() => pickRequest.seq, () => { if (pickRequest.plate === props.plate.index
 const partial = computed(() => !!props.row && (seconds.value === null || totalGrams.value === null));
 // calc 4, several pieces per run: this plate's share of one piece, so the plate that drives the cost stands out
 const perPiece = computed(() => (props.include && props.row && store.draft.unitsPerSet > 1 && (derived.value.quoteInput.calc ?? LEGACY_CALC) >= PIECE_CALC ? props.row.pieceMinor : null));
-const byParts = computed(() => derived.value.mode === "parts");
-/** The parts on the plate, under the names this quote gives them. Their count is OrcaSlicer's: it changes there, not here. */
-const parts = computed(() => {
-  const names = new Map((derived.value.quoteInput.parts ?? []).map((p) => [p.key, p.name]));
-  return (derived.value.snapshots.find((p) => p.index === props.plate.index)?.parts ?? []).map((p) => ({ ...p, name: names.get(p.key) ?? p.name }));
+const byItems = computed(() => derived.value.items !== null);
+/** The parts on the plate. Their count is OrcaSlicer's: it changes there, not here. A manual entry says it in its own window. */
+const parts = computed(() => derived.value.snapshots.find((p) => p.index === props.plate.index)?.parts ?? []);
+const counted = computed(() => parts.value.filter((p) => !isOwn(p.key) && !(manual.value && p.pieces === 1)));
+/** A plate nobody could count is one part whose pieces are typed here. */
+const own = computed(() => (byItems.value ? parts.value.find((p) => p.key === ownKey(props.plate.index)) : undefined));
+/** One product takes the plate whole: it costs the plate, however that is split. */
+const whole = computed(() => {
+  const rows = quoteItems.value.rows.filter((r) => r.parts.some((x) => parts.value.some((p) => p.key === x.key))), [only] = rows;
+  return rows.length === 1 && parts.value.every((p) => only!.parts.some((x) => x.key === p.key && x.units === p.pieces && x.plates.length === 1));
 });
-const counted = computed(() => parts.value.filter((p) => !isOwn(p.key)));
-/** By parts, a plate nobody counted (a manual entry, or one Orca could not tell) is one part whose pieces are typed here. */
-const own = computed(() => (byParts.value ? parts.value.find((p) => p.key === ownKey(props.plate.index)) : undefined));
-const mixed = computed(() => (byParts.value && props.include && parts.value.length > 1 ? t(plateShares({ parts: parts.value }).byCount ? "parts.mixedCount" : "parts.mixed") : ""));
+const mixed = computed(() => (byItems.value && props.include && parts.value.length > 1 && !whole.value ? t(plateShares({ parts: parts.value }).byCount ? "parts.mixedCount" : "parts.mixed") : ""));
 const unpriced = computed(() => props.include && props.matches.some((m) => m.pricePerKg === null));
 
 async function toggle(slotN: number): Promise<void> {
@@ -89,17 +91,14 @@ async function toggle(slotN: number): Promise<void> {
       </p>
       <p v-if="own && !manual" class="oui-meta what" data-testid="plate-uncounted">{{ t("parts.uncounted") }}</p>
     </div>
-    <div class="chips"><!-- DOM order = visual order: checkbox, chips, copies -->
+    <div class="chips"><!-- DOM order = visual order: checkbox, chips, pieces -->
       <FilamentChip v-for="m in matches" :key="m.slot.n" :slot="m.slot" :match="m" :aria-expanded="open ? 'true' : 'false'" :aria-controls="open ? id : undefined" @toggle="toggle(m.slot.n)" />
     </div>
     <div v-if="own" class="copies">
       <span class="oui-meta" aria-hidden="true">{{ t("parts.piecesShort") }}</span>
       <Stepper :model-value="own.pieces" :min="1" :max="MAX_PIECES" :label="t('parts.pieces', { name: own.name || title, n })" @update:model-value="(v) => setPlateControl(plate.index, { pieces: v })" />
     </div>
-    <div v-else-if="!byParts" class="copies">
-      <span class="oui-meta cp-lbl" aria-hidden="true">{{ t("plate.copiesLabel") }}</span><span class="oui-meta cp-x" aria-hidden="true" :title="t('plate.copiesLabel')">{{ t("plate.copiesShort") }}</span>
-      <Stepper :model-value="copies" :min="1" :max="999" :label="t('plate.copies', { n })" @update:model-value="(v) => emit('update:copies', v)" />
-    </div>
+    <p v-else-if="copies > 1" class="copies oui-meta num" data-testid="plate-copies">{{ t("common.labelValue", { label: t("plate.copiesLabel"), value: copies }) }}</p>
     <div class="side">
       <p class="cost num"><span v-if="unpriced" class="warn-icon"><OuiIcon :icon="I.error" :size="14" /><span class="oui-sr">{{ t("plate.missingPrice") }} </span></span>
         <span v-if="!include" class="oui-meta">{{ t("plate.excluded") }}</span>
@@ -121,7 +120,7 @@ async function toggle(slotN: number): Promise<void> {
 </template>
 
 <style scoped>
-/* One plate is one row of the Plates panel: what it is, its filaments, how many copies, what it costs. */
+/* One plate is one row of the Plates panel: what it is, its filaments, the pieces to type if any, what it costs. */
 .card { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto minmax(84px, auto); grid-template-areas: "inc thumb main chips copies side";
   align-items: center; gap: var(--oui-s2) var(--oui-s3); padding: var(--oui-s3) var(--oui-s4); }
 /* narrower Plates panel: the filaments take a line of their own under the name, so the stepper and the cost keep their column */
@@ -153,9 +152,6 @@ async function toggle(slotN: number): Promise<void> {
 .meta { min-width: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 0 var(--oui-s2); min-width: 0; }
 .copies { display: flex; align-items: center; gap: var(--oui-s1); }
-/* the full words fit beside the stepper only on a wide Plates panel; narrower, the one word "Copies" (the stepper's name keeps the full words) */
-.cp-x { display: none; }
-@container plates (max-width: 899px) { .cp-lbl { display: none; } .cp-x { display: inline; } }
 .cost-cap { display: block; font-size: var(--oui-text-xs); }
 .side { display: grid; justify-items: end; gap: 2px; text-align: end; }
 .warn-icon { display: inline-flex; vertical-align: -2px; margin-inline-end: 4px; color: var(--oui-danger); }

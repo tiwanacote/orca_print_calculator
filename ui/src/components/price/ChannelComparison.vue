@@ -9,7 +9,7 @@ import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import Section from "../base/Section.vue";
 import type { ChannelQuote } from "../../engine/quote";
-import { byParts, channelProblemSentence, hero, m, pct, signed, useCompact, useOpen } from "./priceState";
+import { byItems, channelProblemSentence, hero, m, pct, signed, useCompact, useOpen } from "./priceState";
 
 const stored = useOpen("compare", () => false);
 const open = computed(() => stored.value || hero.value.kind === "impossible");
@@ -32,7 +32,7 @@ const select = (id: string): void => patchDraft({ channelId: id });
   <Section v-if="show" id="compare" :title="t('compare.title')" variant="flush" :open="open" @update:open="(v) => (stored = v)">
     <div class="oui-table-wrap">
       <table data-dense class="oui-table cmp">
-        <caption class="oui-sr">{{ t(byParts ? "compare.captionOrder" : "compare.caption") }}</caption>
+        <caption class="oui-sr">{{ t(byItems ? "compare.captionOrder" : "compare.caption") }}</caption>
         <thead>
           <tr>
             <th scope="col">{{ t("compare.channel") }}</th>

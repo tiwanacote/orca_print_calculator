@@ -16,7 +16,7 @@ import { openHelp, closeHelp } from "../src/state/help";
 import { derived, patchDraft, result, slotMatches, store } from "../src/state/store";
 import SectionsArea from "../src/views/SectionsArea.vue";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
-import { load, mount, txt } from "./priceKit";
+import { byPlates, load, mount, txt } from "./priceKit";
 
 let apps: { app: App; root: HTMLElement }[] = [];
 const show = async (c: Parameters<typeof mount>[0], props?: Record<string, unknown>): Promise<HTMLElement> => {
@@ -77,7 +77,7 @@ describe("Costs panel: the rows add up to Cost per piece", () => {
   });
 
   test("the filament row opens nothing: it says how much and how many, and goes to the plates, where its values are", async () => {
-    load("ok");
+    load("ok", { draft: byPlates() }); // one run is one piece: its weight is the piece's
     const plates = await show(PlateList);
     const el = await show(SectionsArea);
     const btn = el.querySelector<HTMLButtonElement>("[data-section=filament] .sec-btn")!;
@@ -100,7 +100,7 @@ describe("Costs panel: the rows add up to Cost per piece", () => {
 
   test("pt-BR", async () => {
     setLocale("pt-BR");
-    load("ok");
+    load("ok", { draft: byPlates() });
     const el = await show(SectionsArea);
     expect(txt(el.querySelector("[data-section=filament] .sec-sum"))).toBe("401 g · 2 filamentos");
     expect(txt(el.querySelector("[data-selling]"))).toContain("Sai do preço; não entra no custo.");

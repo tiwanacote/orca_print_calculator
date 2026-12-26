@@ -26,7 +26,7 @@ describe("unknown cost lines", () => {
     expect(txt(energy)).toContain("Energy · time unknown");
     expect(txt(energy)).toContain("unknown"); // the screen-reader text next to the dash
     expect(txt(el.querySelector("[data-row=depreciation]"))).toContain("time unknown");
-    expect(txt(el.querySelector("[data-row=costTotal]"))).toContain("Cost per piece · partial");
+    expect(txt(el.querySelector("[data-row=costTotal]"))).toContain("Cost of this order · partial");
     expect(el.querySelector("[data-seg=energy]")).toBeNull(); // no segment for an amount nobody knows
   });
   test("a known line that leaves something out says partial, with the amount kept", async () => {

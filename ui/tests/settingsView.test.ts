@@ -85,7 +85,7 @@ describe("Pricing defaults", () => {
   test("markup, rounding and minimum order write the defaults", async () => {
     await open("pricing");
     await type("Markup", "40");
-    await choose(root!.querySelector("#settings-pricing")!, "Ends in 0 or 5");
+    await choose(root!.querySelector("#settings-pricing")!, "Ends in 0 or 5", 1);
     await type("Minimum order", "50");
     await flush();
     const d = store.settings.defaults;

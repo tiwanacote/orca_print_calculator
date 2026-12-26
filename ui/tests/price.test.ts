@@ -6,13 +6,12 @@ import PriceFlags from "../src/components/price/PriceFlags.vue";
 import PricePanel from "../src/components/price/PricePanel.vue";
 import { buildFlags } from "../src/components/price/flagList";
 import { channelProblemSentence, m, problemSentence } from "../src/components/price/priceState";
-import { CALC_VERSION, type ChannelOk } from "../src/engine/quote";
-import { setLocale } from "../src/i18n";
+import type { ChannelOk } from "../src/engine/quote";
 import { SCENARIO_NAMES } from "../src/mock/scenarios";
 import type { Derived } from "../src/state/derive";
 import { derived } from "../src/state/store";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
-import { en, load, mount, txt } from "./priceKit";
+import { byPlates, en, load, mount, txt } from "./priceKit";
 
 let app: App | null = null;
 let root: HTMLElement | null = null;
@@ -82,7 +81,7 @@ describe("hero states", () => {
     expect(txt(el.querySelector("[data-testid=hero-sentence]"))).toBe("Include at least one plate.");
   });
   test("overflow quantity -> order too large", async () => {
-    load("ok", { draft: (d) => ({ ...d, quantity: 10 ** 15 }) });
+    load("ok", { draft: byPlates({ quantity: 10 ** 15 }) });
     const el = await show(PricePanel);
     expect(txt(el.querySelector("[data-testid=hero-sentence]"))).toBe("The order is too large to calculate. Lower the quantity.");
   });
@@ -106,13 +105,16 @@ describe("hero states", () => {
     expect(bad("overflow")).toBe("The order is too large to calculate. Lower the quantity.");
   });
   test("incomplete label while something is not counted", async () => {
-    load("unknown");
+    load("unknown", { draft: byPlates() });
     const el = await show(PricePanel);
     const label = () => txt(el.querySelector("[data-price-hero] .oui-label"));
     expect(label()).toBe("Suggested price (incomplete) · per piece");
-    load("ok");
+    load("ok", { draft: byPlates() });
     await nextTick();
     expect(label()).toBe("Suggested price · per piece");
+    load("ok"); // several products or loose parts: the price is the order's
+    await nextTick();
+    expect(label()).toBe("Suggested price · whole order");
   });
 });
 
@@ -126,13 +128,13 @@ describe("tiles and sub-line", () => {
     expect(txt(el)).toContain("Break-even");
   });
   test("q>1: order total sub-line and profit on the order", async () => {
-    load("ok", { draft: (d) => ({ ...d, quantity: 5 }) });
+    load("ok", { draft: byPlates({ quantity: 5 }) });
     const el = await show(PricePanel);
     expect(txt(el)).toMatch(/order total for 5 pieces/);
     expect(txt(el)).toMatch(/on the order/);
   });
   test("q>1 with plate copies and an extra: unit price and order total are both stated and agree with the engine", async () => {
-    load("ok", { draft: (d) => ({ ...d, quantity: 4, plates: { 0: { include: true, copies: 2 }, 1: { include: true, copies: 1 } }, extras: [{ key: "x1", label: "Box", unitMinor: 150, qtyE3: 1000, per: "piece" }] }) });
+    load("ok", { draft: byPlates({ quantity: 4, plates: { 0: { include: true, copies: 2 }, 1: { include: true, copies: 1 } }, extras: [{ key: "x1", label: "Box", unitMinor: 150, qtyE3: 1000, per: "piece" }] }) });
     const el = await show(PricePanel);
     const sel = (derived.value.selected as ChannelOk);
     const line = el.querySelector("[data-testid=order-line]")!;
@@ -148,7 +150,7 @@ describe("tiles and sub-line", () => {
     expect(el.querySelector("[data-testid=order-line]")!.classList.contains("order-line")).toBe(false);
   });
   test("a loss shows the profit in the bad tone with a typographic minus", async () => {
-    load("ok", { draft: (d) => ({ ...d, quantity: 2, discountTiers: [{ minQty: 2, discountBp: 9000 }] }) });
+    load("ok", { draft: byPlates({ quantity: 2, discountTiers: [{ minQty: 2, discountBp: 9000 }] }) });
     const el = await show(PricePanel);
     const p = el.querySelector("[data-testid=profit]")!;
     expect(p.classList.contains("bad")).toBe(true);
@@ -156,44 +158,21 @@ describe("tiles and sub-line", () => {
   });
 });
 
-describe("spare pieces under the older rule", () => {
-  // the rule quotes were saved with before "Charge for spare pieces": the spares' cost comes off the profit
-  const spare = async (units: number, q: number) => {
-    load("ok", { draft: (d) => ({ ...d, unitsPerSet: units, quantity: q, calculation: { calc: CALC_VERSION } }) });
-    const el = await show(PricePanel);
-    return el.querySelector(".oc-spare");
-  };
-  test("none when the run divides the quantity", async () => { expect(await spare(2, 4)).toBeNull(); });
-  test("en singular and plural", async () => {
-    expect(txt(await spare(2, 3))).toMatch(/^1 spare piece\. One run makes 2 pieces, so this order prints 1 extra\. They cost R\$\d+\.\d\d, including extras set to Each piece, kept out of the cost per piece; the order profit already counts them\.$/);
-    app?.unmount(); root?.remove();
-    expect(txt(await spare(3, 4))).toMatch(/^2 spare pieces\. One run makes 3 pieces, so this order prints 2 extra\. They cost R\$\d+\.\d\d, including extras set to Each piece, kept out of the cost per piece; the order profit already counts them\.$/);
-  });
-  test("pt-BR singular and plural, with visible cost explanation", async () => {
-    setLocale("pt-BR");
-    const one = await spare(2, 3);
-    expect(txt(one)).toMatch(/^1 peça a mais\. Uma rodada rende 2 peças, então este pedido imprime 1 a mais\. Elas custam R\$\s\d+,\d\d, inclusive os extras marcados como Cada peça, fora do custo por peça; o lucro do pedido já desconta esse valor\.$/);
-    expect(one?.hasAttribute("title")).toBe(false);
-    app?.unmount(); root?.remove();
-    expect(txt(await spare(3, 4))).toMatch(/^2 peças a mais\. Uma rodada rende 3 peças, então este pedido imprime 2 a mais\. Elas custam R\$\s\d+,\d\d, inclusive os extras marcados como Cada peça, fora do custo por peça; o lucro do pedido já desconta esse valor\.$/);
-  });
-});
-
 describe("flags", () => {
   const flagsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[data-flag]")].map((f) => ({ id: f.dataset.flag!, tone: f.dataset.tone!, text: txt(f.querySelector(".flag-text")) }));
 
   test("below break-even is bad, comes before info flags, and carries the sr prefix and amount", async () => {
-    load("ok", { draft: (d) => ({ ...d, quantity: 2, discountTiers: [{ minQty: 2, discountBp: 9000 }] }) });
+    load("ok", { draft: byPlates({ quantity: 2, discountTiers: [{ minQty: 2, discountBp: 9000 }] }) });
     const el = await show(PriceFlags);
     const f = flagsOf(el);
     expect(f[0]).toMatchObject({ id: "belowBreakEven", tone: "bad" });
-    expect(f[0]!.text).toBe("Warning: Below break-even on Online store: each piece loses R$57.95.");
+    expect(f[0]!.text).toBe("Warning: Below break-even on Online store: each piece loses R$49.45.");
     expect(f.map((x) => x.id)).toEqual(["belowBreakEven", "discount", "stockUnverified"]);
     expect(f[1]).toMatchObject({ tone: "info" });
     expect(f[1]!.text).toBe("Note: 90% volume discount from 2 pieces.");
   });
   test("a discount that only misses the target is info (belowTarget)", async () => {
-    load("ok", { draft: (d) => ({ ...d, quantity: 10, discountTiers: [{ minQty: 10, discountBp: 1000 }] }) });
+    load("ok", { draft: byPlates({ quantity: 10, discountTiers: [{ minQty: 10, discountBp: 1000 }] }) });
     const el = await show(PriceFlags);
     const f = flagsOf(el).filter((x) => !x.id.startsWith("filamentShort-")); // 10 sets also outrun the fixture's spools: its own note
     expect(f.map((x) => x.id)).toEqual(["belowTarget", "discount", "stockUnverified"]);
@@ -255,7 +234,7 @@ describe("flags", () => {
       flags: { discounted: false, belowTarget: false, belowBreakEven: false, orderBelowBreakEven: false, deadZoneJumped: false, minimumApplied: false, ...flags }, ...over,
     });
     const build = (s: ReturnType<typeof sel>) => buildFlags({
-      result: { ok: true }, selected: s, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {},
+      result: { ok: true }, selected: s, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {}, items: null, charged: new Set(),
       quoteInput: { plates: [], quantity: 12, targetMarginBp: 3000, minOrderMinor: 9900, discountTiers: [{ minQty: 5, discountBp: 500 }, { minQty: 10, discountBp: 1200 }] },
     } as unknown as Derived, fmt, {});
 

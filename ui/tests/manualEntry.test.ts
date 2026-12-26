@@ -20,7 +20,7 @@ import type { HostPlate } from "../src/state/types";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import { load, mount, txt } from "./priceKit";
 
-const entry = (o: Partial<ManualEntry> = {}): ManualEntry => ({ name: "Vase", grams: 125.5, seconds: 2 * 3600 + 30 * 60, material: "PETG", priceMinor: 12000, ...o });
+const entry = (o: Partial<ManualEntry> = {}): ManualEntry => ({ name: "Vase", grams: 125.5, seconds: 2 * 3600 + 30 * 60, material: "PETG", priceMinor: 12000, color: null, pieces: 1, ...o });
 const mounted: { app: App; root: HTMLElement }[] = [];
 const flush = async () => { for (let i = 0; i < 5; i++) { await nextTick(); await Promise.resolve(); } };
 const type = (el: HTMLInputElement, v: string) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };

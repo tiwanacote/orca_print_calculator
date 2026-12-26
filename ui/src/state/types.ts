@@ -2,7 +2,7 @@
 import type { ChannelDef } from "../engine/channels";
 import type { Lang } from "../i18n";
 import type { MatchSource, SlotOverride, SpoolmanFilament, SpoolmanSpool } from "../engine/match";
-import type { ChannelQuote, DiscountTier, FailureMode, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax, Spares } from "../engine/quote";
+import type { ChannelQuote, DiscountTier, FailureMode, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax } from "../engine/quote";
 
 export type { ChannelDef, DiscountTier, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax, SlotOverride };
 
@@ -29,15 +29,17 @@ export type HostPlate = {
 };
 /** `key` stays the same over new slices of an unchanged model. `volumeMm3`: one piece's; null = not known (an imported file). */
 export type HostPart = { key: string; name: string; pieces: number; volumeMm3: number | null };
-/** What the quote is made of: whole plates, or the parts on them. */
-export type QuoteMode = "plate" | "parts";
+/** Settings, "after slicing": what the parts nobody touched yet become. A plate that mixes parts is a product, every part is a
+ *  loose one, or none is quoted until it is added. A manual entry is always a loose part. */
+export type QuoteStart = "product" | "parts" | "empty";
 /** A HostPart as quoted: `volume` in whole thousandths of a mm³ (0 = not known). */
 export type PlatePart = { key: string; name: string; pieces: number; volume: number };
-/** A part's name and ordered quantity, as typed. */
-export type PartEdit = { name?: string; quantity?: number };
-/** What the user set on one plate. `pieces` and `own` are only for a plate nobody counted (a manual entry, say), which is one part
- *  of its own: how many pieces it holds, and that part's edits. A counted plate has what OrcaSlicer says. */
-export type PlateControl = { include: boolean; copies: number; pieces?: number; own?: PartEdit };
+/** A row of the quote the user built or edited (state/items.ts). `id`: "prod:" and an id of its own, or "part:" and the part's key.
+ *  A name or quantity not typed is absent: a loose part then follows its plates. `of[].name`: what a part was called, to tell which
+ *  one is missing when its plate goes. */
+export type DraftRow = { id: string; name?: string; quantity?: number; of: { key: string; name: string; units: number }[] };
+/** What the user set on one plate. `copies`: only quotes from before items. `pieces`: typed for a plate nobody could count. */
+export type PlateControl = { include: boolean; copies: number; pieces?: number };
 /** `presetToSpool`: Spooler's presets made for one spool (profiles.json `spools`); absent from an older host.
  * `readError`: Spooler runs but its files could not be read (`denied`); url and links are then empty. */
 export type SpoolerInfo = { url: string | null; presetToFilament: Record<string, number>; presetToSpool?: Record<string, number>; readError?: string } | null;
@@ -77,6 +79,8 @@ export type Settings = {
   slotSpools: Record<string, SlotSpool>;
   manualPrices: Record<string, number>; // key = preset; minor units per kg
   extrasCatalog: CatalogExtra[];
+  /** Absent: "product". */
+  quoteStart?: QuoteStart;
   sheet: { shopName: string; footer: string; validityDays: number; nextNo: number; /** The "Made with Orca Print Calculator" line; absent in older files (shown). */ showMade?: boolean;
     /** Sheet design in use: a built-in id or one of `templates`. Absent: the classic one. The HTML of `templates` is kept in files of its own, never here. */
     templateId?: string; templates?: SheetTemplate[];
@@ -100,7 +104,7 @@ export type PlateSnapshot = {
   manual?: boolean;
   /** Normalized local inventory identity. Kept out of the engine input and customer documents. */
   server?: string;
-  /** The pieces on it with the names the host gave them; the quote's own names are in input.parts. */
+  /** The pieces on it with the names the host gave them; the quote's own names are in input.items. */
   parts?: PlatePart[];
   slots: (QuoteSlot & {
     color: string | null; material?: string | null; source: SlotSource; priceSource?: SlotMatchView["priceSource"];
@@ -111,8 +115,8 @@ export type PlateSnapshot = {
 export type SheetDetails = { shopName: string; footer: string; validityDays: number; fields?: Record<string, string> } & Partial<Omit<SheetBrand, "logo">>;
 /** What the customer reads on one row of the sheet, typed for this quote. `photo` is the id of a kept file. */
 export type RowDetails = { label?: string; material?: string; color?: string; photo?: string };
-/** Sheet edits that belong to one quote. Row keys: the plate index (itemized sheet), "all" (the summary's single row) or "part:" and
- *  the part's key (a quote by parts).
+/** Sheet edits that belong to one quote. Row keys: the plate index (itemized sheet), "all" (the summary's single row) or the id of
+ *  a product or loose part.
  *  Read it through cleanDetails: it comes from a file. */
 export type QuoteDetails = { templateId?: string; rows?: Record<string, RowDetails>; fields?: Record<string, string> };
 export type SavedQuote = {
@@ -139,12 +143,11 @@ export type Draft = {
   quoteRevision?: string;
   channelId: string; quantity: number; unitsPerSet: number;
   plates: Record<number, PlateControl>;
-  /** Quote by plates or by parts; absent until the user picks (state/parts.ts autoMode decides). */
-  mode?: QuoteMode;
-  /** Names and quantities typed for the parts the host counted, by part key. */
-  parts?: Record<string, PartEdit>;
-  /** The "count leftover pieces" choice, once made. Until then: calculationOf. */
-  spares?: Spares;
+  /** The rows the user built or edited, and the parts taken out of the quote. The other rows are worked out (state/items.ts). */
+  rows?: DraftRow[];
+  out?: string[];
+  /** An open quote from before items: priced by runs of its plates, with `quantity`, `unitsPerSet` and the plates' copies. */
+  byPlates?: boolean;
   overrides: Partial<{ [K in OverridableKey]: Defaults[K] }>; // keys of Defaults the user changed for this quote
   extras: QuoteExtra[]; discountTiers: DiscountTier[];
   frozenPlates: PlateSnapshot[] | null; // set when a saved quote is open
@@ -154,7 +157,7 @@ export type Draft = {
   frozenInput?: QuoteInput | null;
   frozenDefaults?: Defaults | null;
   /** Calculation retained after releasing frozenInput. An empty stamp preserves a pre-versioned quote. */
-  calculation?: Pick<QuoteInput, "calc" | "spares" | "laborPer">;
+  calculation?: Pick<QuoteInput, "calc">;
   /** Current settings explicitly applied to this saved quote. Calculator edits can still change this copy. */
   applied?: {
     currency: string;

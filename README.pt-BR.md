@@ -76,20 +76,20 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 
 | | Recurso | O que você tem |
 |---|---|---|
-| | Placas | Uma linha por mesa fatiada, com tempo, gramas por slot de filamento e custo, uma caixa para incluir e um contador de cópias. "Uma rodada destas mesas rende N peças" define quantas peças um conjunto completo de mesas produz. |
-| | Orçar por placa ou por parte | **Orçar por** escolhe. Por **Placa**, todas as mesas juntas formam um produto. Por **Parte**, cada parte tem o próprio preço unitário, quantidade pedida, total e lucro, e a própria linha no orçamento. Cada mesa lista suas partes e peças, lidas do OrcaSlicer: para mudá-las, edite a mesa lá e fatie de novo ([quando usar cada um](#-perguntas-frequentes)). |
+| | Placas | Uma linha por mesa fatiada, com tempo, gramas por slot de filamento, custo e uma caixa para incluir. Cada mesa lista suas partes e peças, lidas do OrcaSlicer: para mudá-las, edite a mesa lá e fatie de novo. |
+| | Produtos e partes avulsas | A tabela **Orçamento** tem uma linha para cada coisa que você vende, com preço, quantidade pedida, lucro e total. Um **produto** é um conjunto de partes, de uma ou de várias mesas, com quantas de cada ele leva: o cliente só vê o nome dele. Qualquer parte também pode ser vendida avulsa. Uma mesa com várias partes começa como um produto; **Ajustes › Preço › Ao fatiar** muda isso ([como funciona](#-perguntas-frequentes)). |
 | | Fatiamento | O plugin lê o G-code que o OrcaSlicer gera quando você fatia. O "Fatiar tudo" preenche todas as mesas, uma depois da outra. |
 | | Aviso de desatualizado | Quando algo muda depois de um fatiamento, a aba marca o projeto como "pode estar desatualizado". |
 | | Importar arquivo fatiado | **Importar arquivo fatiado** lê as mesas de um `.gcode.3mf` exportado em Arquivo, Exportar, Exportar todos os arquivos fatiados (até 100 MB). As mesas importadas continuam na tela quando você fatia; um aviso de "Novo fatiamento" oferece "Usar". |
-| | Entrada manual | **Adicionar entrada manual** (no painel Placas vazio e no cabeçalho dele) orça uma peça já impressa, ou um orçamento personalizado, sem arquivo fatiado: um nome, o peso do filamento em gramas, o tempo de impressão em horas e minutos e, se quiser, o material e um preço por kg. Ela é calculada como uma mesa fatiada (energia, desgaste, mão de obra, falhas, extras, taxas e margem), continua na tela quando você fatia, é salva com o orçamento, e **Editar** na linha dela altera ou remove a entrada, também em um orçamento reaberto. Sem preço por kg, escolha um carretel do Spoolman ou informe o preço na mesa. |
+| | Entrada manual | **Adicionar entrada manual** (no painel Placas vazio e no cabeçalho dele) orça uma peça já impressa, ou um orçamento personalizado, sem arquivo fatiado: um nome, o peso do filamento em gramas, o tempo de impressão em horas e minutos, de quantas peças são os dois e, se quiser, o material, uma cor e um preço por kg. Ela é calculada como uma mesa fatiada (energia, desgaste, mão de obra, falhas, extras, taxas e margem), é vendida avulsa ou entra em um produto, continua na tela quando você fatia, é salva com o orçamento, e **Editar** na linha dela altera ou remove a entrada, também em um orçamento reaberto. Sem preço por kg, escolha um carretel do Spoolman ou informe o preço na mesa. |
 | | Potência da impressora | Os watts médios são sugeridos pelo modelo da impressora, com o selo "Estimado". Modelos sem entrada recebem 120 W genéricos. O seu valor prevalece. |
 | | Seções de custo | **Impressora e energia** (potência, preço e vida útil da impressora, preço do kWh, manutenção, custo fixo por hora de impressão, taxa de falha), **Mão de obra**, **Extras e acessórios**, **Frete** e **Taxas do canal e imposto**. |
 | | Imposto do cliente | ICMS, ISS, IVA ou outro nome, com a alíquota, em **Ajustes › Preço**. Ele é somado depois do subtotal, em uma linha própria, ou seus preços já o incluem e a folha diz quanto do total é imposto. Pode valer ou não para o frete, e cada orçamento pode mudá-lo ou ficar sem ele ([como funcionam os impostos](#-impostos)). |
-| | Extras e estoque | Um catálogo de extras com a quantidade em estoque opcional e um resumo somente leitura do filamento no Spoolman. A calculadora avisa quando um orçamento precisa de mais do que você tem. Nada é descontado. |
+| | Extras e estoque | Um catálogo de extras com a quantidade em estoque opcional e um resumo somente leitura do filamento no Spoolman. Um extra é cobrado por unidade vendida (de todas as linhas, ou do produto ou parte que você escolher), por mesa impressa ou uma vez por pedido. A calculadora avisa quando um orçamento precisa de mais do que você tem. Nada é descontado. |
 | | Canais de venda | Os seus canais, cada um com taxa percentual, taxa fixa, imposto e faixas de preço opcionais. **Comparar canais** mostra todos lado a lado. |
 | | Arredondamento e mínimo | Pedido mínimo e quatro modos de arredondamento: Exato, Arredondar para 3 dígitos significativos, Termina em 9, Termina em 0 ou 5. O arredondamento sempre sobe. |
-| | Preço por lote | Quantidade, faixas de desconto e uma tabela com custo unitário, preço unitário, total do pedido, lucro do pedido e margem por faixa. |
-| | Folha de orçamento | **Imprimir orçamento** abre a folha detalhada ou resumida e a janela de impressão, onde dá para salvar em PDF. A folha leva seu logo, dados da empresa, condições de pagamento e cor de destaque. Escolha um dos três modelos em **Ajustes › Folha de orçamento** ou envie o seu em HTML ([como fazer](#-modelos-de-orcamento)). Ao lado da prévia, cada orçamento pode ter seu próprio modelo, nomes dos itens, material, cor e fotos. |
+| | Descontos por volume | Faixas de desconto, aplicadas a cada produto ou parte avulsa pela própria quantidade. |
+| | Folha de orçamento | **Imprimir orçamento** abre a folha e a janela de impressão, onde dá para salvar em PDF. Ela tem uma linha por produto ou parte avulsa, nunca as partes de um produto. A folha leva seu logo, dados da empresa, condições de pagamento e cor de destaque. Escolha um dos três modelos em **Ajustes › Folha de orçamento** ou envie o seu em HTML ([como fazer](#-modelos-de-orcamento)). Ao lado da prévia, cada orçamento pode ter seu próprio modelo, nomes dos itens, material, cor e fotos. |
 | | Exportação | Os arquivos CSV e HTML vão para a pasta `exports`, dentro da pasta de dados do plugin. O caminho da última exportação fica sob os botões de exportar, com **Copiar caminho**, e **Ajustes › Geral** mostra a pasta. **Exportar lista**, na aba Orçamentos, grava uma linha de CSV por orçamento listado, com nome até o minuto (`quotes-AAAA-MM-DD-HHMM.csv`). Os CSV usam ";" e vírgula decimal em português, espanhol, alemão, polonês, russo e italiano, como o Excel espera, e "," com "." nos outros idiomas; **Ajustes › Geral › Separador do CSV** muda isso. Nomes de coluna, tipos de linha e yes/no ficam em inglês; os nomes dos itens seguem o idioma da página. |
 | | Valores iniciais | Em BRL, USD e EUR todo custo começa com um valor típico (preço do kWh, mão de obra, preço e vida útil da impressora, 5% de falha, 100% de markup). Outras moedas começam vazias. |
 | | Ajustes | Uma página com todos os grupos (conexões, custos, preço, canais de venda, impressoras, folha de orçamento, geral) e um índice que leva a cada um. As alterações são salvas sozinhas. |
@@ -104,8 +104,9 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 3. Fatie uma mesa, ou use "Fatiar tudo". Cada mesa aparece em **Placas**. Use **Atualizar** se faltar alguma, ou **Importar arquivo fatiado** para um `.gcode.3mf`. Se você cancelar a importação, as mesas atuais serão mantidas. Para uma peça sem arquivo fatiado, **Adicionar entrada manual** recebe o peso do filamento e o tempo de impressão.
 4. Clique nos filamentos de uma mesa para ver o preço por kg de cada slot e de onde ele veio. **Trocar** escolhe o carretel do Spoolman que está naquele slot (os mais parecidos primeiro), volta para **Automático** ou deixa você digitar um preço por kg.
 5. Abra as seções em **Custos** e preencha o que se aplica: **Impressora e energia**, **Mão de obra**, **Extras e acessórios**, **Frete**, **Taxas do canal e imposto**, **Imposto do cliente**. [Impostos](#-impostos) diz quais custos informar com imposto e quais sem.
-6. Em **Preço**, escolha o **Canal de venda**, as **Peças pedidas** e o **Markup**. **Para onde vai o preço** divide o preço por linha de custo, taxas, imposto e lucro.
-7. Use **Salvar orçamento**. Depois, **Imprimir orçamento** para uma folha ou um PDF, ou **CSV** para um arquivo. Os orçamentos salvos ficam na aba **Orçamentos**.
+6. Em **Orçamento**, informe o nome e a quantidade pedida de cada produto ou parte. **Novo produto** junta partes: quantas de cada um produto leva.
+7. Em **Preço**, escolha o **Canal de venda** e o **Markup**. **Para onde vai o preço** divide o preço por linha de custo, taxas, imposto e lucro.
+8. Use **Salvar orçamento**. Depois, **Imprimir orçamento** para uma folha ou um PDF, ou **CSV** para um arquivo. Os orçamentos salvos ficam na aba **Orçamentos**.
 
 Se outra janela alterar ou apagar o orçamento que você está editando, o rascunho continua aberto. Use **Salvar como novo** para guardar as alterações com outro número. Para ver a versão salva mais recente, abra **Orçamentos** e selecione **Recarregar orçamentos** se a lista estiver desatualizada.
 
@@ -380,25 +381,27 @@ Digite o markup com até duas casas decimais. O pedido mínimo pode elevar o pre
 <details>
 <summary>Como as taxas do canal são cobradas num pedido de várias peças?</summary>
 
-As taxas são calculadas sobre o preço de uma peça e multiplicadas pela quantidade. A taxa fixa vale por peça vendida, não uma vez por pedido, e as faixas de preço escolhem a faixa pelo preço por peça.
+As taxas são calculadas sobre o preço de um produto ou parte e multiplicadas pela quantidade dele. A taxa fixa vale por unidade vendida, não uma vez por pedido, e as faixas de preço escolhem a faixa pelo preço unitário.
 </details>
 
 <details>
-<summary>Quando orçar por parte e quando por placa?</summary>
+<summary>Como orçar algo feito de várias partes?</summary>
 
-Orce por **Parte** quando o cliente pede várias unidades de cada parte. Encha uma mesa com quantas couberem, fatie uma vez e informe a quantidade pedida. Com 12 numa mesa que custa R$ 12,00, cada uma custa R$ 1,00, já com a mão de obra. Com markup de 50%, 50 peças saem a R$ 1,50 cada, R$ 75,00 no total, com R$ 25,00 de lucro. O orçamento mostra nome, quantidade, preço unitário e valor.
+Como um **produto**. Se uma mesa tem ele inteiro, não há nada a fazer: a mesa começa como um produto que custa o que a mesa custa. Informe o nome e quantos foram pedidos.
 
-Orce por **Placa** quando as mesas juntas formam um só produto, como um brinquedo impresso em várias partes.
+Se as partes estão em mesas diferentes, use **Novo produto**, informe o nome e diga quantas de cada parte vão em um produto. Digamos que 12 laterais saem de uma mesa de R$ 12,00 e 6 bases de uma mesa de R$ 9,00, já com a mão de obra: R$ 1,00 por lateral e R$ 1,50 por base. Um organizador de mesa com 2 laterais e 1 base custa R$ 3,50. Com markup de 50%, sai a R$ 5,25, e 10 deles a R$ 52,50, com R$ 17,50 de lucro. O orçamento mostra "Organizador de mesa", 10, R$ 5,25 e R$ 52,50. Abra a linha para ver o que cada parte custa e põe no preço: só você vê isso.
 
-A calculadora começa por parte quando cada mesa tem uma só parte, e por placa nos outros casos. Se você orçar por parte uma mesa que mistura partes, o custo dela é dividido por volume, porque o OrcaSlicer informa o peso e o tempo da mesa inteira: diferenças de preenchimento ou de suportes não entram. Para um custo exato, ponha cada parte na sua própria mesa.
+Uma parte vendida sozinha fica como parte avulsa. A mesma parte pode estar em um produto e também ser vendida avulsa.
+
+Quando uma mesa mistura partes e nenhum produto a leva inteira, o custo dela é dividido por volume, porque o OrcaSlicer informa o peso e o tempo da mesa inteira: diferenças de preenchimento ou de suportes não entram. Para um custo exato, ponha cada parte na sua própria mesa.
 </details>
 
 <details>
-<summary>O que acontece quando uma rodada rende mais peças do que o pedido pede?</summary>
+<summary>O que acontece quando uma mesa rende mais peças do que o pedido pede?</summary>
 
-Se uma rodada de R$ 2,00 rende 10 peças, cada uma custa R$ 0,20. Com markup de 100%, 3 peças saem a R$ 0,40 cada e o pedido lucra R$ 0,60. As sete sobras aparecem na tela, mas não entram no preço nem no lucro. Marque **Considerar as peças perdidas** para o pedido pagar a rodada inteira: as mesmas 3 peças passam a custar R$ 0,67 e a sair por R$ 1,34 cada.
+Nada é acrescentado. A calculadora faz o orçamento, não planeja a impressão: cada peça custa a sua parcela da mesa, e o pedido paga as peças que leva. Se uma mesa de R$ 2,00 rende 10 peças, 3 delas custam R$ 0,60, imprima você as outras 7 ou não.
 
-Um orçamento salvo antes dessa opção mantém a regra antiga: o preço é o mesmo, R$ 0,40, mas o custo das sobras, R$ 1,40, sai do lucro, e aquele pedido mostra prejuízo de R$ 0,80. Nele, "Cobrando as peças a mais" mostra quanto cobrar se o cliente também pagar pelas sobras.
+Um orçamento salvo antes de existirem os produtos mantém a regra antiga e os seus números: uma só quantidade para todas as mesas, com o custo das peças que a rodada rende além do pedido descontado do lucro. **Usar fatiamento atual** passa esse orçamento para produtos e partes avulsas.
 
 A versão 2 do cálculo arredonda cada linha de custo uma vez por pedido. A versão 3 usa o markup sobre o custo após taxas e impostos. A versão 4 separa o custo das sobras. A versão 5 considera a taxa de falha como a chance de perder uma peça. Escolha "Reimprimir só a peça que falhou" se der para aproveitar as outras peças. Escolha "Reimprimir a placa inteira" se a falha de uma peça comprometer a mesa inteira. A versão 6 conta as peças impressas juntas em cada mesa. A versão 7 usa a probabilidade integral de perder a mesa, mantém o markup e o custo exato do material nos preços novos e preserva o lucro ao aplicar um mínimo que mude a faixa de taxas. A versão 8 verifica novamente o valor líquido depois de arredondar as taxas e os impostos separadamente. Confira o aviso se a chance de perder a mesa ultrapassar 95%. Os orçamentos antigos mantêm o cálculo original até você escolher **Reprecificar com o cálculo atual**. O preço por kg já arredondado permanece como foi salvo.
 </details>
@@ -430,7 +433,7 @@ Meça uma impressão com uma tomada inteligente: kWh dividido pelas horas de imp
 <details>
 <summary>O que o aviso de estoque conta?</summary>
 
-A calculadora soma os usos de cada extra por peça (as sobras só quando o orçamento as cobra), cópia de mesa, rodada e pedido. Para um carretel escolhido ou vinculado, só vale o saldo dele. Nos outros casos, a calculadora soma os carretéis ativos do filamento após descontar a demanda já atribuída a carretéis específicos. O orçamento salva a origem do preço, a escolha do carretel e o endereço local do servidor Spoolman para conferir o estoque atual ao reabrir. Esses dados ficam fora dos documentos do cliente. Se o servidor mudar ou o estoque original não puder ser verificado, confira os carretéis. Nada é baixado do estoque automaticamente.
+A calculadora soma os usos de cada extra pelas unidades vendidas, pelas mesas impressas e pelo pedido. Para um carretel escolhido ou vinculado, só vale o saldo dele. Nos outros casos, a calculadora soma os carretéis ativos do filamento após descontar a demanda já atribuída a carretéis específicos. O orçamento salva a origem do preço, a escolha do carretel e o endereço local do servidor Spoolman para conferir o estoque atual ao reabrir. Esses dados ficam fora dos documentos do cliente. Se o servidor mudar ou o estoque original não puder ser verificado, confira os carretéis. Nada é baixado do estoque automaticamente.
 </details>
 
 <details>

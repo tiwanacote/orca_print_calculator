@@ -6,7 +6,7 @@ import QuoteActions from "../src/components/quotes/QuoteActions.vue";
 import { LOCALES, setLocale, t } from "../src/i18n";
 import { exportBlock, exportQuote, isDirty, previewDraft, printQuote } from "../src/quoteFlow";
 import { closeQuote, deleteQuote, duplicateQuote, openQuote, saveQuote } from "../src/state/quotes";
-import { closePreview, patchDraft, recoverState, seen, store } from "../src/state/store";
+import { closePreview, patchDraft, quoteItems, recoverState, seen, setRow, store } from "../src/state/store";
 import type { SavedQuote } from "../src/state/types";
 import QuotesView from "../src/views/QuotesView.vue";
 import { mount, txt } from "./priceKit";
@@ -83,7 +83,8 @@ test("a host conflict reloads only quotes, keeps the draft and offers a new numb
   disk = [change(), second, bad as unknown as SavedQuote];
   store.pendingPlates = [plate(200)];
   store.settings.sheet.shopName = "Local shop";
-  patchDraft({ title: "Local edit", note: "Do not lose", quantity: 4 });
+  patchDraft({ title: "Local edit", note: "Do not lose" });
+  setRow(quoteItems.value.rows[0]!.id, { quantity: 4 });
   const draft = copy(store.draft), settings = copy(store.settings), pending = copy(store.pendingPlates);
   error = "conflict";
   expect(await saveQuote()).toBeNull();
@@ -123,7 +124,7 @@ test("a host conflict reloads only quotes, keeps the draft and offers a new numb
   expect(writes[1]!.quotes.find((q) => q.title === "Local edit")!.no).toBeGreaterThan(80);
   expect(disk).toContainEqual(change());
   expect(disk).toContainEqual(bad);
-  expect(disk.find((q) => q.id === store.draft.quoteId)).toMatchObject({ no: 99, title: "Local edit", note: "Do not lose", input: { quantity: 4 } });
+  expect(disk.find((q) => q.id === store.draft.quoteId)).toMatchObject({ no: 99, title: "Local edit", note: "Do not lose", input: { items: [{ quantity: 4 }] } });
   expect(store.settings.sheet.nextNo).toBe(100);
   expect(isDirty()).toBe(false);
   expect(toasts.list.some((x) => x.tone === "error")).toBe(false);

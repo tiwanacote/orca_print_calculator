@@ -20,7 +20,7 @@ import { addDesign } from "../src/state/designs";
 import { defaultDefaults, migrateDefaults, resetNames } from "../src/state/defaults";
 import { defaultsDiff, defaultsFromInput } from "../src/state/derive";
 import { duplicateQuote, openQuote, saveQuote, useCurrentSettings, useCurrentSlice } from "../src/state/quotes";
-import { closePreview, derived, patchDefaults, patchDraft, setOverride, store } from "../src/state/store";
+import { closePreview, derived, patchDefaults, patchDraft, quoteItems, setOverride, setRow, store } from "../src/state/store";
 import { NO_TAX } from "../src/state/tax";
 import { BUILTIN, forgetFiles } from "../src/state/templates";
 import type { SavedQuote } from "../src/state/types";
@@ -42,7 +42,8 @@ const byLabel = (el: Element, label: string): HTMLInputElement => {
 };
 async function type(input: HTMLInputElement, value: string): Promise<void> { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); await nextTick(); }
 /** $4.00 a piece (saleKit): 2,500 pieces are the 10,000.00 of the examples. */
-const tenThousand = (): void => patchDraft({ quantity: 2500 });
+const ordered = (quantity: number): void => setRow(quoteItems.value.rows[0]!.id, { quantity });
+const tenThousand = (): void => ordered(2500);
 const shipping = (minor: number): void => setOverride("shipping", { mode: "customer", minor });
 
 beforeEach(() => {
@@ -70,7 +71,7 @@ describe("the amounts", () => {
     expect(sel()).toMatchObject({ orderTotal: 1_000_000, shippingCharged: 100_000, salesTax: tax, grandTotal: total });
   });
   test("included: 20,000 holds 3,471.07 of tax and stays 20,000", () => {
-    patchDraft({ quantity: 5000 });
+    ordered(5000);
     patchDefaults({ tax: { ...IVA, included: true } });
     expect(sel()).toMatchObject({ orderTotal: 2_000_000, salesTax: 347_107, grandTotal: 2_000_000 });
   });
@@ -83,7 +84,8 @@ describe("the amounts", () => {
     expect(sel()).toMatchObject({ salesTax: taxOn(1_000_000, { bp: 2100, included: true }), grandTotal: 1_100_000 });
   });
   test.each([false, true])("price, cost, fees, profit and margin do not move (included: %s)", (included) => {
-    patchDraft({ quantity: 7, discountTiers: [{ minQty: 5, discountBp: 500 }] });
+    ordered(7);
+    patchDraft({ discountTiers: [{ minQty: 5, discountBp: 500 }] });
     shipping(990);
     const { salesTax: _s, grandTotal: _g, ...before } = sel();
     patchDefaults({ tax: { ...IVA, included } });
@@ -97,7 +99,7 @@ describe("the amounts", () => {
   });
   test("every quantity row carries its own tax", () => {
     patchDefaults({ tax: IVA });
-    patchDraft({ quantity: 10, discountTiers: [{ minQty: 5, discountBp: 1000 }] });
+    patchDraft({ byPlates: true, quantity: 10, discountTiers: [{ minQty: 5, discountBp: 1000 }] }); // a quote from before products: one quantity to compare
     const r = derived.value.result;
     if (!r.ok) throw new Error("no result");
     expect(r.batchTable).toHaveLength(2);
@@ -182,7 +184,7 @@ describe("the calculator", () => {
     await nextTick();
     expect(el.querySelector("[data-testid=order-line]")).toBeNull();
     expect(bar.querySelector(".total")).toBeNull();
-    patchDraft({ quantity: 2 });
+    ordered(2);
     shipping(200);
     await nextTick();
     expect(txt(el.querySelector("[data-testid=order-line]"))).toBe("$10.00 order total for 2 pieces incl. $2.00 shipping · incl. $1.74 IVA");
@@ -224,7 +226,7 @@ describe("the sheet", () => {
     expect(sheetFor(await saved())!.tax!.label).toBe("IVA 21%");
   });
   test("included: the total stays and a note under it says how much is tax", async () => {
-    patchDraft({ quantity: 5000 });
+    ordered(5000);
     patchDefaults({ tax: { ...IVA, included: true } });
     const m = sheetFor(await saved())!;
     expect(m).toMatchObject({ tax: null, taxNote: "IVA 21% included: $3,471.07", total: { value: "$20,000.00" } });

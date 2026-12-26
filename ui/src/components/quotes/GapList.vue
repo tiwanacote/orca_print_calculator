@@ -14,7 +14,7 @@ import * as I from "@orca-plugins/ui-foundation/src/icons";
 
 const frozen = computed(() => !!store.draft.frozenPlates);
 const foreign = computed(() => currency.value !== liveCurrency.value);
-const included = (index: number): boolean => store.draft.plates[index]?.include !== false;
+const included = (index: number): boolean => derived.value.charged.has(index);
 const plateOf = (g: Gap) => derived.value.snapshots.find((p) => p.index + 1 === g.plate);
 const rows = computed(() => gapsOf(derived.value.snapshots, included).map((g) => {
   const p = plateOf(g);

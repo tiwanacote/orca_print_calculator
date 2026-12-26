@@ -40,7 +40,7 @@ beforeEach(() => { root = document.createElement("div"); document.body.appendChi
 afterEach(() => { app?.unmount(); app = null; root.remove(); });
 
 describe("PlateList rendering", () => {
-  test("ok: one card per plate with name, chips, cost, copies and no price figure or stale class", async () => {
+  test("ok: one card per plate with name, chips, cost and no price figure or stale class", async () => {
     seed("ok");
     await mount(PlateList);
     const cards = root.querySelectorAll("article");
@@ -49,7 +49,7 @@ describe("PlateList rendering", () => {
     expect(cards[2]!.textContent).toContain("Plate 3");
     expect(cards[0]!.querySelectorAll(".chip")).toHaveLength(2);
     expect(cards[0]!.querySelector(".cost")!.textContent).toMatch(/\d/);
-    expect(cards[0]!.querySelector("[aria-label='Copies per run, plate 1']")).not.toBeNull();
+    expect(cards[0]!.textContent).not.toContain("Copies"); // how often it is printed follows from what is ordered
     expect(root.textContent).toContain("3 plates");
     // the project name is said once, in the app bar
     store.status = "ready";
@@ -102,12 +102,11 @@ describe("controls", () => {
     expect(store.draft.plates[0]!.include).toBe(false);
     expect(root.querySelector("article")!.textContent).toContain("Not included");
   });
-  test("copies stepper updates the draft and the cost caption", async () => {
+  test("a quote from before products shows the copies it was saved with, and the cost caption", async () => {
     seed("ok");
+    store.draft = { ...store.draft, byPlates: true, plates: { 0: { include: true, copies: 2 } } };
     await mount(PlateList);
-    root.querySelector<HTMLButtonElement>("article [aria-label='Increase Copies per run, plate 1']")!.click();
-    await flush();
-    expect(store.draft.plates[0]!.copies).toBe(2);
+    expect(root.querySelector("article [data-testid=plate-copies]")!.textContent).toBe("Copies per run: 2");
     expect(root.querySelector("article")!.textContent).toContain("cost × 2");
   });
 });

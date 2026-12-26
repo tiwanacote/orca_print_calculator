@@ -56,7 +56,7 @@ describe("minimum order never undoes the settled profit", () => {
 
 describe("whole-plate failure", () => {
   const job = (n: number): QuoteInput => {
-    sale();
+    sale("USD", 100, true);
     store.draft.unitsPerSet = store.draft.quantity = n;
     store.draft.overrides = { failureMode: "plate_waste", failureBp: 500 };
     return derived.value.quoteInput;
@@ -135,9 +135,9 @@ test("independent integer search agrees on all ordinary fee combinations", () =>
   expect(cases).toBe(1680);
 });
 
-test.each([["USD", 100], ["JPY", 1], ["KWD", 1000]] as const)("mixed basket in %s, paid and absorbed shipping", async (code, scale) => {
+test.each([["USD", 100], ["JPY", 1], ["KWD", 1000]] as const)("mixed basket of a quote from before products in %s, paid and absorbed shipping", async (code, scale) => {
   for (const mode of ["absorbed", "customer"] as const) {
-    sale(code);
+    sale(code, 100, true);
     store.settings.printers[store.host.printerModel!] = { watts: 1000, acquisitionMinor: 1000 * scale, lifetimeHours: 1000 };
     store.draft.plates[0] = { copies: 2, include: true };
     store.draft.quantity = 4;
@@ -150,9 +150,9 @@ test.each([["USD", 100], ["JPY", 1], ["KWD", 1000]] as const)("mixed basket in %
       key: per, label: per, per, unitMinor: 2 ** i * scale, qtyE3: 1000,
     }));
     const r = quote(derived.value.quoteInput);
-    expect(r.orderCost).toBe((mode === "absorbed" ? 58 : 55) * scale); // labor: 2 runs x 2 copies of the plate
+    expect(r.orderCost).toBe((mode === "absorbed" ? 54 : 51) * scale);
     const q = (await saveQuote())!;
-    const total = scale === 1 ? (mode === "absorbed" ? 120 : 115) : (mode === "absorbed" ? 116 : 113);
+    const total = scale === 1 ? (mode === "absorbed" ? 112 : 107) : (mode === "absorbed" ? 108 : 105);
     expect(q.summary.grandTotal).toBe(total * scale);
     expect(exportText(q, "csv")).not.toBeNull();
     expect(exportText(q, "html")).not.toBeNull();

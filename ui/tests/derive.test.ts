@@ -119,15 +119,15 @@ describe("deriveQuote: host plates to engine input", () => {
   test("plate controls: excluded plate and copies reach the engine", () => {
     const s = settings();
     const draft: Draft = { ...newDraft(s), plates: { 1: { include: false, copies: 1 }, 0: { include: true, copies: 2 } } };
-    const q = deriveQuote(input({ draft })).quoteInput.plates;
-    expect(q.map((p) => [p.include, p.copies])).toEqual([[true, 2], [false, 1], [true, 1]]);
+    const seen = (d: Draft) => deriveQuote(input({ draft: d })).quoteInput.plates.map((p) => [p.include, p.copies]);
+    expect(seen({ ...draft, byPlates: true })).toEqual([[true, 2], [false, 1], [true, 1]]); // a quote from before products
+    expect(seen(draft)).toEqual([[true, 1], [false, 1], [true, 1]]); // how often a plate is printed follows from what is ordered
   });
-  test("units per set 4 and quantity 10 gives 2 spare pieces", () => {
+  test("a quote from before products keeps its runs: units per set 4 and quantity 10 gives 2 spare pieces", () => {
     const s = settings();
     const spares = (draft: Partial<Draft>) => { const r = deriveQuote(input({ draft: { ...newDraft(s), unitsPerSet: 4, quantity: 10, ...draft } })).result; return r.ok && r.sparePieces; };
-    expect(spares({ spares: "charge" })).toBe(2);
-    expect(spares({ calculation: { calc: 8 } })).toBe(2); // a quote saved before the choice
-    expect(spares({})).toBe(0); // a new quote leaves them out
+    expect(spares({ byPlates: true })).toBe(2);
+    expect(spares({})).toBe(0); // a new one charges what is ordered
   });
   test("compared channels plus the selected one are priced; invalid channels are skipped and reported", () => {
     const s = settings();
@@ -159,7 +159,7 @@ describe("deriveQuote: host plates to engine input", () => {
   });
   test("out of range quantity is a field error, never a throw", () => {
     const s = settings();
-    const d = deriveQuote(input({ draft: { ...newDraft(s), quantity: 0 } }));
+    const d = deriveQuote(input({ draft: { ...newDraft(s), byPlates: true, quantity: 0 } }));
     expect(d.result.ok).toBe(false);
     expect(d.fieldErrors["quantity"]).toBe("quantity_min");
   });

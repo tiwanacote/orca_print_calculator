@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
-// Labor (docs/ux.md §5.3): rate, hands-on minutes per printed plate (per run in a quote saved with that rule), setup minutes per order. All overridable defaults.
+// Labor (docs/ux.md §5.3): rate, hands-on minutes per printed plate (per run in a quote from before items), setup minutes per order. All overridable defaults.
 import { computed } from "vue";
 import { intlLocale, t } from "../../i18n";
 import { count, money } from "../../format";
@@ -22,7 +22,7 @@ const summary = computed(() => {
   const amount = perPiece("labor", "setup");
   return amount === null ? "—" : t("summary.labor", { minutes: count(mins.value.value, intlLocale()), amount: money(amount, currency.value, intlLocale()) });
 });
-const perPlate = computed(() => derived.value.quoteInput.laborPer === "plate");
+const perPlate = computed(() => derived.value.items !== null);
 const amount = computed(() => sectionAmount("labor", "setup"));
 </script>
 

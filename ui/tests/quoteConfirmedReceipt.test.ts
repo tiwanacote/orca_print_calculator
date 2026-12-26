@@ -5,7 +5,7 @@ import { BridgeError, call } from "../src/bridge";
 import { exportBlock, exportQuote, exportText, previewDraft, printQuote } from "../src/quoteFlow";
 import { draftConflict, draftSave, isDirty, stable } from "../src/state/dirty";
 import { openQuote, reloadQuotes, repriceWithCurrentCalc, saveQuote, useCurrentSlice } from "../src/state/quotes";
-import { acceptQuotes, closePreview, currency, derived, patchDraft, recoverState, resetDraft, setPlates, setView, store } from "../src/state/store";
+import { acceptQuotes, closePreview, currency, derived, patchDraft, quoteItems, recoverState, resetDraft, setPlates, setRow, setView, store } from "../src/state/store";
 import type { SavedQuote } from "../src/state/types";
 import { plate, sale } from "./saleKit";
 
@@ -14,6 +14,7 @@ const rpc = vi.mocked(call);
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const action = (label: string) => toastList.list.find((x) => x.action?.label === label)!.action!.run;
 const commands = () => rpc.mock.calls.map(([cmd]) => cmd);
+const row = () => quoteItems.value.rows[0]!;
 let a: SavedQuote, b: SavedQuote;
 
 beforeEach(async () => {
@@ -124,14 +125,16 @@ test.each(["before", "after"])("a background read %s the timeout acknowledges th
 
 test.each(["open", "undo", "active", "active print"])("keep later typing on the issued number via %s and save it only once", async (how) => {
   const { q, rows } = await lost();
-  patchDraft({ note: "Typed later", quantity: 2 });
+  patchDraft({ note: "Typed later" });
+  setRow(row().id, { quantity: 2 });
   if (!how.startsWith("active")) openQuote(b.id);
   store.plates = [plate(88.9, 120)];
   await read(rows);
   if (how === "undo") action("Undo")();
   else if (how !== "active") printQuote(q);
   else setView("calc");
-  expect(store.draft).toMatchObject({ quoteId: q.id, quoteRevision: stable(q), note: "Typed later", quantity: 2 });
+  expect(store.draft).toMatchObject({ quoteId: q.id, quoteRevision: stable(q), note: "Typed later" });
+  expect(row().quantity).toBe(2);
   expect(isDirty()).toBe(true);
   expect(derived.value.snapshots).toEqual(q.plates);
   if (how === "open" || how === "active print") {
@@ -142,7 +145,7 @@ test.each(["open", "undo", "active", "active print"])("keep later typing on the 
   }
   expect(commands()).toEqual([]);
   const saved = await saveQuote();
-  expect(saved).toMatchObject({ id: q.id, no: q.no, createdAt: q.createdAt, note: "Typed later", input: { calc: 7, quantity: 2 } });
+  expect(saved).toMatchObject({ id: q.id, no: q.no, createdAt: q.createdAt, note: "Typed later", input: { calc: 7, items: [{ quantity: 2 }] } });
   expect(commands()).toEqual(["save_quotes"]);
   expect(rpc).toHaveBeenCalledWith("save_quotes", { base: rows, quotes: [a, b, saved] });
 });

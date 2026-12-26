@@ -106,6 +106,7 @@ test("a draft saved with an invalid field requires review when reopened before t
 });
 
 test("conflicting discounts are rejected by the engine but survive draft save and reopen for repair", async () => {
+  store.draft.byPlates = true;
   store.draft.quantity = 10;
   store.draft.discountTiers = tiers;
   await nextTick();

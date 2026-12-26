@@ -4,15 +4,14 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { setLocale, t } from "../src/i18n";
 import { messages, type MessageKey } from "../src/i18n/messages";
-import { CALC_VERSION } from "../src/engine/quote";
-import { derived, patchDefaults, setPlates, store } from "../src/state/store";
+import { derived, patchDefaults, saveProduct, setPlates, setRow } from "../src/state/store";
 import { plate, sale } from "./saleKit";
 
 const read = (name: string): string => readFileSync(join(process.cwd(), "..", name), "utf8");
 const QUOTED: MessageKey[] = ["match.pricedBy.spool", "match.pricedBy.filament", "req.spooler.notFound", "req.spooler.unreadable",
   "req.connected", "field.failureMode.expected_waste", "field.failureMode.plate_waste"];
+const BOLD: MessageKey[] = ["items.title", "items.new", "quote.useCurrent", "plates.addManual"];
 const TAX_LABELS: MessageKey[] = ["section.tax", "section.sales", "field.taxName", "field.taxRate", "field.taxIncluded", "field.taxShipping", "batch.title", "nav.quotes"];
-const withSpares = (text: string): string => text.split(":")[0];
 
 describe("README wording", () => {
   for (const [file, lang] of [["README.md", 0], ["README.pt-BR.md", 1]] as const) {
@@ -22,8 +21,10 @@ describe("README wording", () => {
         const row = messages[key] as readonly string[];
         expect(readme, key).toContain(`"${row[lang] ?? row[0]}"`);
       }
-      const row = messages["price.withSpares"] as readonly string[];
-      expect(readme).toContain(`"${withSpares(row[lang] ?? row[0])}"`);
+      for (const key of BOLD) {
+        const row = messages[key] as readonly string[];
+        expect(readme, key).toContain(`**${row[lang] ?? row[0]}**`);
+      }
     });
   }
 });
@@ -58,18 +59,28 @@ describe.each([["README.md", "en", "Taxes", ","], ["README.pt-BR.md", "pt-BR", "
   });
 });
 
-// "What happens when a run makes more pieces than the order needs?": $2 a run of 10, 3 ordered, 100% markup.
-test.each([["README.md", ".", "$"], ["README.pt-BR.md", ",", "R$ "]] as const)("%s: the spare pieces example is what the calculator gives", (file, dec, sign) => {
+// "How do I quote something made of several parts?" and "What happens when a plate makes more pieces than the order needs?"
+describe.each([["README.md", ".", "$", "en"], ["README.pt-BR.md", ",", "R$ ", "pt-BR"]] as const)("%s: the worked examples are what the calculator gives", (file, dec, sign, lang) => {
   const text = read(file), says = (minor: number): string => `${sign}${(minor / 100).toFixed(2).replace(".", dec)}`;
-  const run = (over: Partial<typeof store.draft>) => {
+  /** Plates of one material and nothing else to pay, at the given cost, with `pieces` of one part each. */
+  const order = (plates: [cost: number, key: string, pieces: number][], markup: number): void => {
     sale();
-    store.draft = { ...store.draft, unitsPerSet: 10, quantity: 3, ...over };
-    const r = derived.value.result, s = derived.value.selected;
-    if (!r.ok || !s?.ok) throw new Error("expected a price");
-    return { cost: r.unitCostAtQuantity, price: s.price, profit: s.orderProfit, spares: r.spareCost };
+    setPlates(plates.map(([cost, key, pieces], index) => ({ ...plate(1000, cost / 100), index, parts: [{ key, name: key, pieces, volumeMm3: null }] })));
+    patchDefaults({ targetMarkupBp: markup });
   };
-  const fresh = run({}), charged = run({ spares: "charge" }), older = run({ calculation: { calc: CALC_VERSION } });
-  expect([fresh.cost, fresh.price, fresh.profit]).toEqual([20, 40, 60]);
-  for (const n of [fresh.cost, fresh.price, fresh.profit, charged.cost, charged.price, older.spares, -older.profit]) expect(text).toContain(says(n));
-  expect([older.price, older.profit]).toEqual([40, -80]);
+  const row = (id: string) => { const r = derived.value.result; if (!r.ok) throw new Error("expected a price"); const x = r.items!.find((k) => k.id === id)!, c = x.channels[0]!; if (!c.ok) throw new Error("no price"); return { x, c }; };
+  test("a product with parts of two plates", () => {
+    order([[1200, "side", 12], [900, "base", 6]], 5000);
+    saveProduct({ id: "prod:o", name: "Desk organizer", quantity: 10, of: [{ key: "side", name: "side", units: 2 }, { key: "base", name: "base", units: 1 }] });
+    const { x, c } = row("prod:o");
+    expect([x.parts.map((p) => p.cost), x.unitCost, c.price, c.orderTotal, c.orderProfit]).toEqual([[100, 150], 350, 525, 5250, 1750]);
+    const [side, base] = lang === "en" ? ["$1 a side", "$1.50 a base"] : ["R$ 1,00 por lateral", "R$ 1,50 por base"];
+    for (const said of [side, base, says(x.unitCost), says(c.price), says(c.orderTotal), says(c.orderProfit)]) expect(text).toContain(said);
+  });
+  test("3 pieces of a plate of 10 pay for 3", () => {
+    order([[200, "hook", 10]], 0);
+    setRow("part:hook", { quantity: 3 });
+    expect(row("part:hook").x.orderCost).toBe(60);
+    expect(text).toMatch(lang === "en" ? /\$2 plate makes 10 pieces, 3 of them cost \$0\.60/ : /R\$ 2,00 rende 10 peças, 3 delas custam R\$ 0,60/);
+  });
 });

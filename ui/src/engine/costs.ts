@@ -161,7 +161,7 @@ export function computeRunsCost(i: EngineInput, runs: number, of = 1): { lines: 
   const r = big(runs), d = big(of);
   const total = (x: Q) => out(roundDiv(x[0] * r, x[1] * d));
   const detail = materialQ.map((m) => ({ key: m.key, cents: total(m.q) }));
-  const extraDetail = i.extras.map((e) => ({ key: e.key, cents: mulDivRound(e.unitCents, e.qtyE3 * (e.per === "print" ? runs : runs * u), 1000 * of) }));
+  const extraDetail = i.extras.map((e) => ({ key: e.key, cents: out(roundDiv(big(e.unitCents) * big(e.qtyE3) * r * big(e.per === "print" ? 1 : u), 1000n * d)) }));
   const lines: { id: LineId; cents: number; detail?: { key: string; cents: number }[] }[] = [
     { id: "filament", cents: total(qs.filament), detail },
     ...LINE_IDS.slice(1).map((id) => ({ id, cents: total(qs[id]) })),

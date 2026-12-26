@@ -85,8 +85,6 @@ export const zhCN: Record<MessageKey, string> = {
   "parts.order": "整个订单",
   "parts.perPlate": "每盘 {n} 件",
   "parts.onPlates": "盘 {plates} 共 {n} 件",
-  "parts.saleHour": "售价 {amount}/小时",
-  "parts.profitHour": "利润 {amount}/小时",
   "parts.mixed": "此盘混合了不同零件：其成本按体积分摊，不考虑填充或支撑的差异。如需精确成本，请将每种零件放在单独的盘上。",
   "parts.mixedCount": "此盘混合了体积未知的零件：其成本按件数分摊。如需精确成本，请将每种零件放在单独的盘上。",
   "parts.uncounted": "无法统计此盘上的件数。请输入数量。",

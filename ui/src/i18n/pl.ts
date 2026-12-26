@@ -93,8 +93,6 @@ export const pl: Record<MessageKey | PluralExtraKey, string> = {
   "parts.order": "Całe zamówienie",
   "parts.perPlate": "{n} na płytę",
   "parts.onPlates": "{n} na płytach {plates}",
-  "parts.saleHour": "sprzedaż {amount}/godz.",
-  "parts.profitHour": "zysk {amount}/godz.",
   "parts.mixed": "Ta płyta łączy różne części: jej koszt jest dzielony według objętości. Różnice w wypełnieniu i podporach nie są uwzględniane. Aby uzyskać dokładny koszt, umieść każdą część na osobnej płycie.",
   "parts.mixedCount": "Ta płyta łączy części o nieznanej objętości: jej koszt jest dzielony według liczby sztuk. Aby uzyskać dokładny koszt, umieść każdą część na osobnej płycie.",
   "parts.uncounted": "Nie udało się policzyć sztuk na tej płycie. Wpisz, ile ich jest.",

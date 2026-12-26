@@ -85,8 +85,6 @@ export const de: Record<MessageKey, string> = {
   "parts.order": "Ganzer Auftrag",
   "parts.perPlate": "{n} pro Platte",
   "parts.onPlates": "{n} auf den Platten {plates}",
-  "parts.saleHour": "Verkauf {amount}/h",
-  "parts.profitHour": "Gewinn {amount}/h",
   "parts.mixed": "Diese Platte mischt Teile: Ihre Kosten werden nach Volumen aufgeteilt. Unterschiede bei Füllung oder Stützen sind nicht berücksichtigt. Für genaue Kosten legen Sie jedes Teil auf eine eigene Platte.",
   "parts.mixedCount": "Diese Platte mischt Teile mit unbekanntem Volumen: Ihre Kosten werden nach Stückzahl aufgeteilt. Für genaue Kosten legen Sie jedes Teil auf eine eigene Platte.",
   "parts.uncounted": "Die Stücke auf dieser Platte konnten nicht gezählt werden. Geben Sie ein, wie viele es sind.",

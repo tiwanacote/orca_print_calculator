@@ -65,8 +65,8 @@ describe("after slicing", () => {
     const names = [...el.querySelectorAll<HTMLInputElement>("[data-item-name]")];
     expect(names.map((x) => [x.value, x.placeholder])).toEqual([["Side", "Side"], ["Base", "Base"], ["", "Product 1"]]);
     expect([...el.querySelectorAll<HTMLInputElement>(".stepper-input")].map((x) => x.value)).toEqual(["12", "6", "1"]);
-    expect(txt(el.querySelector(`[data-item="${LAMP}"] .small`))).toMatch(/^1 × Lamp foot \+ 2 × Lamp arm \+ 1 × Shade \+ 4 × Hinge · sale /);
-    expect(txt(el.querySelector(`[data-item="${loose(SIDE)}"] .small`))).toMatch(/^loose part · 12 per plate · sale /);
+    expect(txt(el.querySelector(`[data-item="${LAMP}"] .small`))).toBe("1 × Lamp foot + 2 × Lamp arm + 1 × Shade + 4 × Hinge");
+    expect(txt(el.querySelector(`[data-item="${loose(SIDE)}"] .small`))).toBe("loose part · 12 per plate");
   });
   test("the setting changes what enters, and nothing the user already touched", async () => {
     load("products");
@@ -106,7 +106,7 @@ describe("the Quote table", () => {
     expect(cell(el, id, "profit")).toBe(m(sold(id).profit));
     expect(cell(el, id, "totalProfit")).toBe(m(sold(id).orderProfit));
     expect(item(id).printSeconds).toBe(25 * 3600); // 12 pieces take 6 h, so 50 take 25 h
-    expect(txt(el.querySelector("[data-item] .small"))).toBe(`loose part · 12 per plate · sale ${m(Math.round((each * 50) / 25))}/h · profit ${m(sold(id).profitPerPrintHour!)}/h`);
+    expect(txt(el.querySelector("[data-item] .small"))).toBe("loose part · 12 per plate");
     expect(txt(el.querySelector("[data-item-total] [data-cell=total] strong"))).toBe(m(each * 50));
     expect(el.textContent).not.toMatch(/spare|run/i); // it quotes, it does not plan the production
   });

@@ -7,7 +7,6 @@ import InputText from "@orca-plugins/ui-foundation/src/ui/InputText.vue";
 import { computed, nextTick, ref } from "vue";
 import { OuiConfirm, OuiIcon, OuiPanel, showToast } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
-import { mulDivRound } from "../../engine/costs";
 import { splitLargestRemainder } from "../../engine/quoteCosts";
 import type { ChannelOk, ItemRow } from "../../engine/quote";
 import { count } from "../../format";
@@ -31,23 +30,17 @@ const rows = computed(() => quoteItems.value.rows.map((r) => {
   const ok = ch?.ok ? ch : null;
   return { ...r, shown: labels.value.get(r.id)!, row, ok, notes: notesOf(r, row, ok), missing: r.parts.filter((p) => p.missing).map((p) => p.name || "—") };
 }));
-type Note = { text: string; title?: string };
 const plateList = (plates: readonly number[]): string => plates.map((i) => i + 1).join(", ");
-function notesOf(r: QuoteRow, row: ItemRow | undefined, ch: ChannelOk | null): Note[] {
-  const out: Note[] = [];
+function notesOf(r: QuoteRow, row: ItemRow | undefined, ch: ChannelOk | null): string[] {
+  const out: string[] = [];
   const p = row?.parts[0];
-  if (r.product) out.push({ text: r.parts.map((x) => `${count(x.units, locale.value)} × ${partName(x)}`).join(" + ") });
+  if (r.product) out.push(r.parts.map((x) => `${count(x.units, locale.value)} × ${partName(x)}`).join(" + "));
   else {
     const n = p ? count(p.perRun, locale.value) : "";
-    out.push({ text: t("items.loose") });
-    if (p) out.push({ text: p.plates.length > 1 ? t("parts.onPlates", { n, plates: plateList(p.plates) }) : t("parts.perPlate", { n }) });
+    out.push(t("items.loose"));
+    if (p) out.push(p.plates.length > 1 ? t("parts.onPlates", { n, plates: plateList(p.plates) }) : t("parts.perPlate", { n }));
   }
-  if (row && ch && row.printSeconds > 0) {
-    const sale = m(mulDivRound(ch.orderTotal, 3600, row.printSeconds));
-    out.push({ text: t("parts.saleHour", { amount: sale }), title: t("tile.perHour", { amount: sale }) });
-    if (ch.profitPerPrintHour !== null) out.push({ text: t("parts.profitHour", { amount: signed(ch.profitPerPrintHour) }), title: t("tile.perHour", { amount: signed(ch.profitPerPrintHour) }) });
-  }
-  if (ch?.flags.discounted) out.push({ text: `${t("batch.discount")} ${pct(ch.effectiveDiscountBp)}` });
+  if (ch?.flags.discounted) out.push(`${t("batch.discount")} ${pct(ch.effectiveDiscountBp)}`);
   return out;
 }
 
@@ -138,7 +131,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
                   :title="p.product ? t('items.split', { name: p.shown }) : t('common.removeNamed', { name: p.shown })" @click="p.product ? ask(p) : remove(p)"
                 ><OuiIcon :icon="p.product ? I.unlink : I.x" :size="14" /></Button>
               </div>
-              <p class="oui-meta num small"><template v-for="(n, i) in p.notes" :key="n.text"><span v-if="i" aria-hidden="true"> · </span><span :title="n.title">{{ n.text }}</span></template></p>
+              <p class="oui-meta num small">{{ p.notes.join(" · ") }}</p>
               <p v-if="p.missing.length" class="small bad" role="alert" data-testid="item-missing"><OuiIcon :icon="I.error" :size="14" /> {{ t("items.missing", { parts: p.missing.join(", ") }) }}</p>
             </td>
             <td role="cell" class="oui-num num" data-cell="price"><span class="cap" aria-hidden="true">{{ t("parts.priceEach") }}</span><span>{{ p.ok ? m(p.ok.price) : "—" }}</span></td>

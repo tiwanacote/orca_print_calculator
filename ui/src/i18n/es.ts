@@ -85,8 +85,6 @@ export const es: Record<MessageKey, string> = {
   "parts.order": "Pedido completo",
   "parts.perPlate": "{n} por cama",
   "parts.onPlates": "{n} en las camas {plates}",
-  "parts.saleHour": "venta {amount}/h",
-  "parts.profitHour": "beneficio {amount}/h",
   "parts.mixed": "Esta cama mezcla partes: su costo se reparte por volumen. No contempla diferencias de relleno ni de soportes. Para un costo exacto, ponga cada parte en su propia cama.",
   "parts.mixedCount": "Esta cama mezcla partes de volumen desconocido: su costo se reparte por cantidad de piezas. Para un costo exacto, ponga cada parte en su propia cama.",
   "parts.uncounted": "No se pudieron contar las piezas de esta cama. Escriba cuántas tiene.",

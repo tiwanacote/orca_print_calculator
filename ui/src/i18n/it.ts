@@ -86,8 +86,6 @@ export const it: Record<MessageKey, string> = {
   "parts.order": "Intero ordine",
   "parts.perPlate": "{n} per piatto",
   "parts.onPlates": "{n} sui piatti {plates}",
-  "parts.saleHour": "vendita {amount}/h",
-  "parts.profitHour": "profitto {amount}/h",
   "parts.mixed": "Questo piatto mescola parti diverse: il suo costo è ripartito per volume. Le differenze di riempimento o di supporti non sono considerate. Per un costo esatto, metti ogni parte su un piatto proprio.",
   "parts.mixedCount": "Questo piatto mescola parti di volume sconosciuto: il suo costo è ripartito per numero di pezzi. Per un costo esatto, metti ogni parte su un piatto proprio.",
   "parts.uncounted": "Non è stato possibile contare i pezzi su questo piatto. Inserisci quanti sono.",

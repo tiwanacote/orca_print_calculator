@@ -605,8 +605,8 @@ by number of pieces, when a volume is not known). It does not when one product t
 
 **QuoteItems** (`price/QuoteItems.vue`, its own panel under Plates; `state/items.ts`): one row per product or loose part, in the order
 Product or part (name field), Price each, Profit each, Ordered (stepper), Total, Total profit, Photo; a "Whole order" row closes it. Under the
-name, small: what a product takes ("2 × Side + 1 × Base") or the pieces per plate of a loose part, sale and profit per hour of
-printing, and its volume discount. A product opens to its parts: units, plates, cost each and what they put into the price, for the shop
+name, small: what a product takes ("2 × Side + 1 × Base") or the pieces per plate of a loose part, and the volume
+discount when there is one. A product opens to its parts: units, plates, cost each and what they put into the price, for the shop
 only. Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
 that no row takes are listed under the table as "Not quoted", each with Add. A product with a part missing from the plates says which one,
 and there is no price until it is fixed. Under 840 px of panel each row becomes a block with a caption over each figure.

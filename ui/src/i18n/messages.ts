@@ -84,8 +84,6 @@ export const messages = {
   "parts.order": ["Whole order", "Pedido completo"],
   "parts.perPlate": ["{n} per plate", "{n} por placa"],
   "parts.onPlates": ["{n} on plates {plates}", "{n} nas placas {plates}"],
-  "parts.saleHour": ["sale {amount}/h", "venda {amount}/h"],
-  "parts.profitHour": ["profit {amount}/h", "lucro {amount}/h"],
   "parts.mixed": ["This plate mixes parts: its cost is split by volume. Differences in infill or supports are not counted. For an exact cost, put each part on its own plate.", "Esta placa mistura partes: o custo dela é dividido por volume. Diferenças de preenchimento ou de suportes não entram. Para um custo exato, ponha cada parte na sua própria placa."],
   "parts.mixedCount": ["This plate mixes parts of unknown volume: its cost is split by number of pieces. For an exact cost, put each part on its own plate.", "Esta placa mistura partes de volume desconhecido: o custo dela é dividido pelo número de peças. Para um custo exato, ponha cada parte na sua própria placa."],
   "parts.uncounted": ["The pieces on this plate could not be counted. Enter how many it holds.", "Não foi possível contar as peças desta placa. Informe quantas ela tem."],

@@ -134,6 +134,14 @@ describe("extras", () => {
     expect(ok(two("part:b")).items!.map((x) => x.unitCost)).toEqual([3_500, 1_700]);
     expect(ok(two("part:gone")).items!.map((x) => x.unitCost)).toEqual([3_500, 1_500]); // the page flags it (state/items.ts lostExtras)
   });
+  test("each one a unit pays for is told apart, with the order's own costs", () => {
+    const i = two("prod:p"), r = ok({ ...i, extras: [...i.extras, { key: "nut", label: "Nut", unitMinor: 30, qtyE3: 1000, per: "piece" }, { key: "box", label: "Box", unitMinor: 700, qtyE3: 1000, per: "order" }], setup: { ratePerHourMinor: 4_100, minutes: 60 }, shipping: { mode: "absorbed", minor: 4_100 } });
+    const [p, b] = r.items!;
+    expect(p!.others.map((o) => [o.key ?? o.id, o.id])).toEqual([["bag", "extras"], ["nut", "extras"], ["setup", "setup"], ["box", "orderExtras"], ["shipping", "shipping"]]);
+    expect(b!.others.map((o) => o.key ?? o.id)).toEqual(["nut", "setup", "box", "shipping"]);
+    expect(p!.others.slice(0, 2).map((o) => o.share)).toEqual([200, 30]);
+    for (const x of r.items!) expect(total(x.others.map((o) => o.share))).toBe(x.otherCost);
+  });
   test("each printed plate, and once per order", () => {
     const i = two(), r = ok({ ...i, extras: [{ key: "g", label: "Glue", unitMinor: 120, qtyE3: 1000, per: "plate" }, { key: "s", label: "Box", unitMinor: 700, qtyE3: 1000, per: "order" }] });
     expect(r.lines.find((l) => l.id === "extras" || l.id === "orderExtras")).toBeTruthy();
@@ -153,6 +161,8 @@ describe("the rows add up to the order", () => {
     expect(total(r.lines.map((l) => l.perOrder))).toBe(r.orderCost);
     for (const l of r.lines) if (l.detail) expect(total(l.detail.map((d) => d.minor)), l.id).toBe(l.perOrder);
     for (const x of r.items!) expect(total(x.parts.map((p) => p.share)) + x.otherCost).toBe(x.unitCost);
+    for (const x of r.items!) expect(total(x.others.map((o) => o.share))).toBe(x.otherCost);
+    expect(r.items![0]!.others.map((o) => o.key ?? o.id)).toEqual([...i.extras.filter((e) => e.per === "piece").map((e) => e.key), "setup", ...i.extras.filter((e) => e.per === "order").map((e) => e.key)]);
     for (const k of [0, 1]) {
       const order = ch(r, k), rows = r.items!.map((p) => ch(p, k));
       expect(total(rows.map((c) => c.orderTotal))).toBe(order.orderTotal);

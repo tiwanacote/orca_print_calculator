@@ -108,7 +108,6 @@ export const it: Record<MessageKey, string> = {
   "items.removed": "{name} non è più nel preventivo",
   "items.costEach": "Costo cad.",
   "items.inPrice": "Nel prezzo",
-  "items.other": "Extra e costi dell'ordine",
   "items.internal": "Lo vedi solo tu. Il preventivo del cliente mostra soltanto il prodotto.",
   "items.alsoLoose": "Vendi anche sfusa",
   "items.missing": "Manca sui piatti: {parts}. Includi di nuovo il piatto o modifica il prodotto.",

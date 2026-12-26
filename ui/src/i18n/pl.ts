@@ -115,7 +115,6 @@ export const pl: Record<MessageKey | PluralExtraKey, string> = {
   "items.removed": "{name} nie jest już w wycenie",
   "items.costEach": "Koszt za szt.",
   "items.inPrice": "W cenie",
-  "items.other": "Dodatki i koszty zamówienia",
   "items.internal": "Widzisz to tylko Ty. Wycena dla klienta pokazuje sam produkt.",
   "items.alsoLoose": "Sprzedawaj też osobno",
   "items.missing": "Brak na płytach: {parts}. Uwzględnij płytę ponownie lub edytuj produkt.",

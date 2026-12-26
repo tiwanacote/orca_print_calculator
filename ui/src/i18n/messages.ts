@@ -106,7 +106,6 @@ export const messages = {
   "items.removed": ["{name} is no longer in the quote", "{name} saiu do orçamento"],
   "items.costEach": ["Cost each", "Custo unit."],
   "items.inPrice": ["In the price", "No preço"],
-  "items.other": ["Extras and order costs", "Extras e custos do pedido"],
   "items.internal": ["Only you see this. The customer's quote shows the product alone.", "Só você vê isto. O orçamento do cliente mostra apenas o produto."],
   "items.alsoLoose": ["Sell it loose too", "Vender também avulsa"],
   "items.missing": ["Missing from the plates: {parts}. Include the plate again or edit the product.", "Falta nas placas: {parts}. Inclua a placa de novo ou edite o produto."],

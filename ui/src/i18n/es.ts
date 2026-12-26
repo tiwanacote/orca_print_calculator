@@ -107,7 +107,6 @@ export const es: Record<MessageKey, string> = {
   "items.removed": "{name} ya no está en el presupuesto",
   "items.costEach": "Costo c/u",
   "items.inPrice": "Aporta al precio",
-  "items.other": "Extras y costos del pedido",
   "items.internal": "Solo lo ve usted. El presupuesto del cliente muestra únicamente el producto.",
   "items.alsoLoose": "Vender también suelta",
   "items.missing": "Falta en las camas: {parts}. Vuelva a incluir la cama o edite el producto.",

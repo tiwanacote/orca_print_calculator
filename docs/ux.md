@@ -608,7 +608,9 @@ Product or part (name field), Price each, Profit each, Ordered (stepper), Total,
 name, an icon (`price/itemIcons.ts`): one jigsaw piece, cobalt as the plates, for a loose part; two pieces fitted together, lime as the
 quote, for a product. Under the name, small: what a product takes ("2 × Side + 1 × Base") or the pieces per plate of a loose part, and the volume
 discount when there is one. A product opens to its parts: units, plates, cost each and what they put into the price, for the shop
-only. Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
+only. After them, one line for each extra it pays for ("4 × Screw") and for each cost of the
+order (setup, each extra once per order, shipping you pay), with what it costs and what it puts into the price; all the lines add up to the price each. Each line has its icon: the jigsaw piece
+for a part, a violet screw for an extra, and for setup and shipping the one of their section under Costs. Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
 that no row takes are listed under the table as "Not quoted", each with Add. A product with a part missing from the plates says which one,
 and there is no price until it is fixed. Under 840 px of panel each row becomes a block with a caption over each figure.
 

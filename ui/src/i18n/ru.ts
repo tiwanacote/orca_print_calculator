@@ -117,7 +117,6 @@ export const ru: Record<MessageKey | PluralExtraKey, string> = {
   "items.removed": "{name} больше нет в смете",
   "items.costEach": "Затраты за шт.",
   "items.inPrice": "В цене",
-  "items.other": "Дополнения и затраты заказа",
   "items.internal": "Это видите только вы. В смете для клиента указано лишь изделие.",
   "items.alsoLoose": "Продавать и отдельно",
   "items.missing": "Нет на столах: {parts}. Снова включите стол или измените изделие.",

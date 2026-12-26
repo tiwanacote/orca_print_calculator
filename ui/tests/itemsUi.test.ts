@@ -139,6 +139,20 @@ describe("the Quote table", () => {
     expect(ids()).toContain(loose(SIDE));
     expect(el.querySelector(`[data-part="${SIDE}"] [data-testid=item-also-loose]`)).toBeNull();
   });
+  test("each extra of a product, and each cost of the order, has its own line in what the product opens to", async () => {
+    load("products", { settings: flat }); free(); organizer();
+    const extra = (key: string, label: string, over: Partial<QuoteExtra> = {}): QuoteExtra => ({ key, label, unitMinor: 1000, qtyE3: 1000, per: "piece", ...over });
+    patchDraft({ extras: [extra("s", "Screw", { qtyE3: 4000, item: "prod:org" }), extra("n", "Nut", { unitMinor: 500 }), extra("l", "Lamp cord", { item: LAMP }), extra("b", "Box", { per: "order", unitMinor: 10000 })] });
+    const el = await show(QuoteItems);
+    await press(el.querySelector("[data-item='prod:org'] [data-testid=item-toggle]"));
+    const lines = [...el.querySelectorAll("[data-item='prod:org'] [data-other]")].map((li) => [txt(li.querySelector("strong")), txt(li.querySelector(".mp .oui-meta")), li.querySelector(".fig")!.lastChild!.textContent!.trim()]);
+    expect(lines).toEqual([["4 × Screw", "Extra", m(1000)], ["1 × Nut", "Extra", m(500)], ["1 × Box", "Once per order", m(10000)]]);
+    const tones = [...el.querySelectorAll("[data-item='prod:org'] [data-testid=item-parts] li .oui-icon")].map((x) => x.getAttribute("data-tone"));
+    expect(tones).toEqual(["cobalt", "cobalt", "violet", "violet", "violet"]); // the two parts, then the extras
+    // what every line puts in adds up to the price of one
+    const amounts = [...el.querySelectorAll("[data-item='prod:org'] [data-testid=item-parts] li")].map((li) => Number([...li.querySelectorAll(".fig")][1]!.lastChild!.textContent!.replace(/\D/g, "")));
+    expect(amounts.reduce((x, y) => x + y, 0)).toBe(sold("prod:org").price);
+  });
   const dlg = (what: "cancel" | "confirm") => document.querySelector(`button[data-dlg=${what}]`);
   test("breaking a product up asks first: Cancel leaves it as it was", async () => {
     load("products"); organizer();

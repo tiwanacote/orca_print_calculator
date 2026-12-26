@@ -107,7 +107,6 @@ export const zhCN: Record<MessageKey, string> = {
   "items.removed": "{name} 已从报价中移除",
   "items.costEach": "单件成本",
   "items.inPrice": "计入价格",
-  "items.other": "附加项和订单成本",
   "items.internal": "仅您可见。客户的报价单只显示产品。",
   "items.alsoLoose": "也单独出售",
   "items.missing": "盘上缺少：{parts}。请重新包含该盘或编辑产品。",

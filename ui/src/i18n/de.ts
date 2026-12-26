@@ -107,7 +107,6 @@ export const de: Record<MessageKey, string> = {
   "items.removed": "{name} ist nicht mehr im Angebot",
   "items.costEach": "Stückkosten",
   "items.inPrice": "Im Preis",
-  "items.other": "Extras und Auftragskosten",
   "items.internal": "Das sehen nur Sie. Das Kundenangebot zeigt nur das Produkt.",
   "items.alsoLoose": "Auch einzeln verkaufen",
   "items.missing": "Fehlt auf den Platten: {parts}. Beziehen Sie die Platte wieder ein oder bearbeiten Sie das Produkt.",

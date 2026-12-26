@@ -26,10 +26,12 @@ export type PieceCost = {
 };
 /** `share`: what these units cost in one unit of the row. The shares and the row's `otherCost` add up to its `unitCost`. */
 export type ItemPartRow = PieceCost & { key: string; units: number; share: number };
+/** What one unit pays that is not a part: a line of the quote (`extras`, `setup`, `orderExtras`, `shipping`) and, for an extra, its key. */
+export type ItemOther = { id: string; key?: string; share: number };
 export type ItemRow = {
   id: string; name: string; quantity: number; parts: ItemPartRow[];
-  /** Extras and its part of the order-level costs, in one unit. */
-  otherCost: number;
+  /** Extras and its part of the order-level costs, in one unit; and each of them, adding up to it. */
+  otherCost: number; others: ItemOther[];
   /** Cost of one unit as priced, and of the whole row (order-level costs' share included). */
   unitCost: number; orderCost: number;
   /** Print time of the row's units, a mixed plate's time split like its cost. */
@@ -235,12 +237,19 @@ export function computeItems(i: QuoteInput, materials: EngineInput["materials"])
     plates: i.plates.map((p) => ({ ...plateRow(i, p), include: priced.has(p.index) })), lines: [...lines, ...fixedLines], unitCost: production, runCost: production, orderFixed, orderCost, unitCostAtQuantity: orderCost,
     channels, comparison: channels.filter((c): c is ChannelOk => c.ok).sort((a, b) => b.orderProfit - a.orderProfit),
     batchTable: [{ quantity: 1, unitCostAtQuantity: orderCost, channels }],
-    items: made.map(({ item, n, plates, printSeconds }, k) => {
+    items: made.map(({ item, n, order, plates, printSeconds }, k) => {
       // what each part puts into one unit: the plates' cost of the unit, split by what its parts cost apart
       const shares = splitLargestRemainder(plates, item.of.map((o) => totalOf(platesCost(shop, [o], n))));
-      const { unitCostAtQuantity: unitCost, orderCost: cost } = contexts[k]!;
+      const { unitCostAtQuantity: unitCost, orderCost: cost } = contexts[k]!, otherCost = unitCost - plates;
+      // the same for what is not a part: by what the whole row pays for each extra and each order-level cost
+      const paid = splitLargestRemainder(fixed[k]!, fixedLines.map((l) => l.perOrder));
+      const others = [
+        ...extrasOf(i, item.id).map((e) => ({ id: "extras", key: e.key, minor: order.get("extras")?.detail.get(e.key) ?? 0 })),
+        ...fixedLines.flatMap((l, j) => (l.detail ? splitLargestRemainder(paid[j]!, l.detail.map((d) => d.minor)).map((minor, x) => ({ id: l.id, key: l.detail![x]!.key, minor })) : l.perOrder > 0 ? [{ id: l.id, minor: paid[j]! }] : [])),
+      ];
+      const each = splitLargestRemainder(otherCost, others.map((x) => x.minor));
       return {
-        id: item.id, name: item.name, quantity: item.quantity, otherCost: unitCost - plates, unitCost, orderCost: cost, printSeconds, channels: sold.map((c) => c[k]!),
+        id: item.id, name: item.name, quantity: item.quantity, otherCost, others: others.map(({ minor: _minor, ...x }, j) => ({ ...x, share: each[j]! })), unitCost, orderCost: cost, printSeconds, channels: sold.map((c) => c[k]!),
         parts: item.of.map((o, j) => ({ key: o.key, units: o.units, share: shares[j]!, ...pieceCost(shop, o.key, shop.supply.get(o.key)!) })),
       };
     }),

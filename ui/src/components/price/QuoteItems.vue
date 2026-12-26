@@ -20,7 +20,7 @@ import { breakProduct, derived, locale, patchDraft, quoteItems, quotePart, resul
 import Stepper from "../base/Stepper.vue";
 import { elOf } from "../base/el";
 import { m, missingCount, orderedCount, pct, priced, signed } from "./priceState";
-import { partIcon, productIcon } from "./itemIcons";
+import { extraIcon, partIcon, productIcon } from "./itemIcons";
 import ItemPhoto from "./ItemPhoto.vue";
 import ProductDialog from "./ProductDialog.vue";
 
@@ -47,15 +47,26 @@ function notesOf(r: QuoteRow, row: ItemRow | undefined, ch: ChannelOk | null): s
 
 const open = ref<Record<string, boolean>>({});
 const looseKeys = computed(() => new Set(quoteItems.value.rows.filter((r) => !r.product).map((r) => r.parts[0]!.key)));
-/** What each part of a product costs and puts into its price; the last line is what is not a part's (extras, order costs). */
+const qty = (e3: number): string => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 3 }).format(e3 / 1000);
+/** The order's own costs keep the icon of their section under Costs. */
+const LOOK = { extras: { icon: extraIcon, tone: "violet" }, orderExtras: { icon: extraIcon, tone: "violet" }, setup: { icon: I.hand, tone: "sky" }, shipping: { icon: I.truck, tone: "cobalt" } } as const;
+/** What each part of a product costs and puts into its price, and then what is not a part: each extra it pays for and the order's own costs. */
 function detailOf(r: (typeof rows.value)[number]) {
-  const shares = r.row && r.ok ? splitLargestRemainder(r.ok.price, [...r.row.parts.map((p) => p.share), Math.max(0, r.row.otherCost)]) : null;
+  const others = r.row?.others ?? [];
+  const shares = r.row && r.ok ? splitLargestRemainder(r.ok.price, [...r.row.parts, ...others].map((x) => x.share)) : null;
   return {
     parts: r.parts.map((p, k) => {
       const c = r.row?.parts.find((x) => x.key === p.key);
       return { ...p, shown: partName(p), cost: c ? m(c.cost) : "—", share: shares ? m(shares[k]!) : "—", loose: looseKeys.value.has(p.key) };
     }),
-    other: r.row && r.row.otherCost > 0 && shares ? { cost: m(r.row.otherCost), share: m(shares[r.row.parts.length]!) } : null,
+    others: others.map((o, k) => {
+      const e = o.key === undefined ? undefined : derived.value.quoteInput.extras.find((x) => x.key === o.key);
+      const line = result.value.ok ? result.value.lines.find((l) => l.id === o.id) : undefined;
+      return {
+        id: o.key ?? o.id, ...LOOK[o.id as keyof typeof LOOK], shown: e ? `${qty(e.qtyE3)} × ${e.label.trim() || t("extras.add")}` : t(`line.${o.id}` as "line.setup"), note: o.id === "extras" ? t("extras.add") : t("extra.per.order"),
+        cost: m(e ? e.unitMinor : line?.perOrder ?? 0), share: shares ? m(shares[r.row!.parts.length + k]!) : "—",
+      };
+    }),
   };
 }
 
@@ -147,15 +158,15 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
             <td role="cell" colspan="7">
               <ul class="made" :aria-label="t('parts.title')">
                 <li v-for="x in detailOf(p).parts" :key="x.key" :data-part="x.key">
-                  <span class="mp"><strong>{{ count(x.units, locale) }} × {{ x.shown }}</strong><span class="oui-meta">{{ x.plates.length ? `${t("plates.title")}: ${plateList(x.plates)}` : t("product.gone") }}</span></span>
+                  <span class="mp"><OuiIcon :icon="partIcon" tone="cobalt" /><span><strong>{{ count(x.units, locale) }} × {{ x.shown }}</strong><span class="oui-meta">{{ x.plates.length ? `${t("plates.title")}: ${plateList(x.plates)}` : t("product.gone") }}</span></span></span>
                   <span class="fig num"><span class="oui-meta">{{ t("items.costEach") }}</span>{{ x.cost }}</span>
                   <span class="fig num"><span class="oui-meta">{{ t("items.inPrice") }}</span>{{ x.share }}</span>
                   <span class="act"><Button v-if="!x.loose && !x.missing" text severity="secondary" size="small" type="button" data-testid="item-also-loose" @click="quotePart(x.key)">{{ t("items.alsoLoose") }}</Button></span>
                 </li>
-                <li v-if="detailOf(p).other" data-part-other>
-                  <span class="mp">{{ t("items.other") }}</span>
-                  <span class="fig num"><span class="oui-meta">{{ t("items.costEach") }}</span>{{ detailOf(p).other!.cost }}</span>
-                  <span class="fig num"><span class="oui-meta">{{ t("items.inPrice") }}</span>{{ detailOf(p).other!.share }}</span><span class="act" />
+                <li v-for="x in detailOf(p).others" :key="x.id" :data-other="x.id">
+                  <span class="mp"><OuiIcon :icon="x.icon" :tone="x.tone" /><span><strong>{{ x.shown }}</strong><span class="oui-meta">{{ x.note }}</span></span></span>
+                  <span class="fig num"><span class="oui-meta">{{ t("items.costEach") }}</span>{{ x.cost }}</span>
+                  <span class="fig num"><span class="oui-meta">{{ t("items.inPrice") }}</span>{{ x.share }}</span><span class="act" />
                 </li>
               </ul>
               <p class="oui-meta small">{{ t("items.internal") }}</p>
@@ -212,7 +223,9 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 .made { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--oui-s2) var(--oui-s5); margin: 0; padding: 0; list-style: none; }
 .made li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
 .mp { min-width: 0; overflow-wrap: anywhere; }
-.made .mp > .oui-meta { display: block; }
+.made .mp { display: flex; align-items: center; gap: var(--oui-s2); }
+.made .mp > span { min-width: 0; }
+.made .mp .oui-meta { display: block; }
 .fig { text-align: end; }
 .fig > .oui-meta { display: block; font-size: var(--oui-text-xs); }
 .out { padding: var(--oui-s2) var(--oui-s4) var(--oui-s3); border-top: 1px solid var(--oui-border); }

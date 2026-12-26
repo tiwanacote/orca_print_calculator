@@ -50,7 +50,11 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
   for (const s of slotsWithoutPrice(d)) {
     bad.push({ id: `slotNoPrice-${s.plate}-${s.n}`, tone: "bad", text: presetName(s.preset) ? t("flag.slotNoPrice", { n: s.n, preset: presetName(s.preset) }) : t("flag.slotNoPriceBare", { n: s.n }), ...(opts.frozen ? {} : { action: { label: t("flag.pickSpool"), kind: "spool" as const, plate: s.plate, slot: s.n } }) });
   }
-  if (sel?.flags.belowBreakEven) bad.push({ id: "belowBreakEven", tone: "bad", text: t("flag.belowBreakEven", { channel: sel.name, amount: f.m(-sel.profit) }) });
+  // by parts the channel's row is the whole order: a loss or a missed target is named by the part it happens in
+  const parts = (d.result.ok && d.result.parts ? d.result.parts : []).flatMap((p) => { const c = p.channels.find((x) => x.id === sel?.id); return c?.ok ? [{ name: p.name || t("plate.title", { n: (p.plates[0] ?? 0) + 1 }), c }] : []; });
+  const losing = parts.filter((p) => p.c.flags.belowBreakEven);
+  if (sel && losing.length) bad.push({ id: "belowBreakEven", tone: "bad", text: t("flag.partsLoss", { channel: sel.name, parts: losing.map((p) => `${p.name} −${f.m(-p.c.profit)}`).join(", ") }) });
+  else if (sel?.flags.belowBreakEven) bad.push({ id: "belowBreakEven", tone: "bad", text: t("flag.belowBreakEven", { channel: sel.name, amount: f.m(-sel.profit) }) });
   else if (sel?.flags.orderBelowBreakEven) bad.push({ id: "orderBelowBreakEven", tone: "bad", text: t("flag.orderBelowBreakEven", { amount: f.m(-sel.orderProfit) }) });
 
   // With a price on screen, unknown time/weight/usage already has its own list under the actions (GapList): not said twice.
@@ -70,13 +74,13 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
 
   if (sel) {
     const fl = sel.flags;
-    if (fl.belowTarget && !fl.belowBreakEven && !fl.orderBelowBreakEven) info.push({ id: "belowTarget", tone: "info", text: belowTargetText(sel, d.quoteInput, f.pct) });
+    if (fl.belowTarget && !fl.belowBreakEven && !fl.orderBelowBreakEven) info.push({ id: "belowTarget", tone: "info", text: belowTargetText(parts.filter((p) => p.c.flags.belowTarget).sort((a, b) => (a.c.markupBp ?? a.c.marginBp) - (b.c.markupBp ?? b.c.marginBp))[0]?.c ?? sel, d.quoteInput, f.pct) });
     if (fl.minimumApplied) info.push({ id: "minimum", tone: "info", text: t("flag.minimum", { amount: f.m(d.quoteInput.minOrderMinor) }) });
     if (fl.deadZoneJumped) {
       const zone = [...sel.deadZones].reverse().find((z) => z.untilCents < sel.price) ?? sel.deadZones[sel.deadZones.length - 1];
       if (zone) info.push({ id: "deadZone", tone: "info", text: t("flag.deadZone", { price: f.m(sel.price), from: f.m(zone.fromCents), until: f.m(zone.untilCents), channel: sel.name }) });
     }
-    if (fl.discounted) {
+    if (fl.discounted && !parts.length) { // by parts, each row of the table says its own
       const tier = d.quoteInput.discountTiers.filter((x) => x.minQty <= d.quoteInput.quantity).reduce((best, x) => (x.minQty > best ? x.minQty : best), 0);
       info.push({ id: "discount", tone: "info", text: t("flag.discount", { pct: f.pct(sel.effectiveDiscountBp), q: tier }) });
     }

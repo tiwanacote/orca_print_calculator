@@ -150,9 +150,9 @@ test.each([["USD", 100], ["JPY", 1], ["KWD", 1000]] as const)("mixed basket in %
       key: per, label: per, per, unitMinor: 2 ** i * scale, qtyE3: 1000,
     }));
     const r = quote(derived.value.quoteInput);
-    expect(r.orderCost).toBe((mode === "absorbed" ? 54 : 51) * scale);
+    expect(r.orderCost).toBe((mode === "absorbed" ? 58 : 55) * scale); // labor: 2 runs x 2 copies of the plate
     const q = (await saveQuote())!;
-    const total = scale === 1 ? (mode === "absorbed" ? 112 : 107) : (mode === "absorbed" ? 108 : 105);
+    const total = scale === 1 ? (mode === "absorbed" ? 120 : 115) : (mode === "absorbed" ? 116 : 113);
     expect(q.summary.grandTotal).toBe(total * scale);
     expect(exportText(q, "csv")).not.toBeNull();
     expect(exportText(q, "html")).not.toBeNull();

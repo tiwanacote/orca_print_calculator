@@ -274,6 +274,48 @@ def parse_gcode(head, tail):
     }
 
 
+# ------------------------------------------------------------ parts on a plate
+
+PART_NAME_MAX = 120
+_MODEL_EXT = re.compile(r"\.(?:stl|step|stp|3mf|obj|amf|svg|drc)$", re.I)
+_NUMBERED = re.compile(r"^(.*\S)[ _]\d+$")
+_INSTANCE_LABEL = re.compile(r"_id_\d+_copy_\d+$")
+
+
+def printed_objects(text):
+    """Object name -> how many copies of it the G-code text shows ("; printing object <name> id:N copy M"). Only a part
+    of the file is read, so this is a lower bound, never the count."""
+    seen = {}
+    for name, label in re.findall(r"^; printing object (.*) (id:\d+ copy \d+)[ \t\r]*$", text or "", re.M):
+        seen.setdefault(name, set()).add(label)
+    return {name: len(labels) for name, labels in seen.items()}
+
+
+def group_parts(pieces):
+    """One (object name, facets | None, volume in mm3 | None) per piece -> [{key, name, pieces, volumeMm3}], in order.
+
+    Pieces are the same part when both the name and the shape (facets and scaled volume) agree. "Fill bed with copies"
+    names its objects "<name> <number>": such a name joins <name> only when <name> has the same shape on the plate, or
+    is a model file's name. "SKU 451" and "SKU 452" stay apart. `key` depends on the name and shape alone, so a re-slice
+    gives the same one."""
+    rows = []
+    for name, facets, volume in pieces:
+        volume = volume if volume is not None and math.isfinite(volume) and volume > 0 else None
+        shape = (facets or 0, "%.5g" % volume if volume else "")
+        rows.append((" ".join(str(name or "").split())[:PART_NAME_MAX], shape, volume))
+    present = {(name, shape) for name, shape, _ in rows if shape != (0, "")}
+    groups = {}
+    for name, shape, volume in rows:
+        while (copy_of := _NUMBERED.match(name)) and (_MODEL_EXT.search(copy_of[1]) or (copy_of[1], shape) in present):
+            name = copy_of[1]
+        name = _MODEL_EXT.sub("", name) or name
+        key = hashlib.sha256(repr((name, shape)).encode("utf-8", "replace")).hexdigest()[:12]
+        row = groups.setdefault(key, {"key": key, "name": name, "pieces": 0,
+                                      "volumeMm3": round(volume, 3) or None if volume else None})
+        row["pieces"] += 1
+    return list(groups.values())
+
+
 # ---------------------------------------------------------- slice_info (T3.1)
 
 def _num(text):
@@ -311,11 +353,15 @@ def _plate(node, position):
             "type": (item.get("type") or "")[:50] or None,
             "color": color[:7] if re.fullmatch(r"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?", color) else None,  # the page shows #RRGGBB; alpha dropped
         })
+    # One <object> per printed piece, with no shape. Klipper, Marlin and RRF label it "<name>_id_<object>_copy_<n>".
+    names = [_INSTANCE_LABEL.sub("", item.get("name") or "") for item in node.findall("object")
+             if (item.get("skipped") or "").strip().lower() != "true"]
     return {
         "index": original - 1,
         "source_index": original,
         "prediction": int(round(prediction)) if prediction is not None else None,
         "filaments": filaments,
+        "parts": group_parts([(name, None, None) for name in names]) or None if all(names) else None,
     }
 
 

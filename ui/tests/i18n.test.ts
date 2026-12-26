@@ -79,7 +79,7 @@ const NAMES = ["app.name", "app.short", "lang.en", "lang.pt", "lang.es", "lang.d
 // Seconds are written "{n} s" in these languages too.
 const SECONDS = ["spoolman.everyOption"];
 const SAME_AS_ENGLISH: Record<(typeof ADDED)[number], string[]> = {
-  es: [...NAMES, ...SECONDS, "summary.labor", "field.margin", "extras.add", "line.extras", "quotes.col.total", "sheet.subtotal", "sheet.total", "setup.timeDone", "common.labelValue", "settings.group.general", "manual.chip", "manual.material", "sheet.color", "color.beige"],
+  es: [...NAMES, ...SECONDS, "summary.labor", "field.margin", "extras.add", "line.extras", "quotes.col.total", "sheet.subtotal", "sheet.total", "parts.total", "setup.timeDone", "common.labelValue", "settings.group.general", "manual.chip", "manual.material", "sheet.color", "color.beige"],
   de: [...NAMES, ...SECONDS, "spoolman.offline", "summary.labor", "field.extraName", "extras.add", "line.filament", "line.extras", "bar.details", "field.name",
     "sheet.logo", "sheet.website", "stock.col.name", "about.version", "common.labelValue", "help.filament.title", "manual.material", "manual.name", "design.modern", "color.orange", "color.beige"],
   "zh-CN": NAMES,

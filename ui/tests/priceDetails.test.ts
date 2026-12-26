@@ -28,7 +28,7 @@ describe("breakdown bars", () => {
     ] }) });
     if (legacy) {
       const input: typeof derived.value.quoteInput = JSON.parse(JSON.stringify(derived.value.quoteInput));
-      delete input.calc;
+      delete input.calc; delete input.spares; delete input.laborPer; // none of them existed
       store.draft.frozenInput = input;
       expect(derived.value.quoteInput.calc).toBeUndefined();
     }
@@ -146,7 +146,7 @@ describe("batch table", () => {
     if (!sel || !sel.ok) throw new Error("expected a price");
     expect(sel.effectiveDiscountBp).not.toBe(sel.discountBp);
     const cell = el.querySelector("tr[data-q='10'] [data-cell=discount]")!;
-    expect(txt(cell.querySelector(".eff"))).toBe("10.8%");
+    expect(txt(cell.querySelector(".eff"))).toBe("10.9%");
     expect(txt(cell.querySelector(".nominal"))).toBe("tier 10%");
   });
   test("no nominal line when they match", async () => {

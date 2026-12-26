@@ -26,7 +26,7 @@ OUT = ROOT / "tests" / "contract"
 FIX = ROOT / "tests" / "fixtures"
 sys.path.insert(0, str(ROOT / "tests"))
 
-from fakes import LifecycleEvent as LE, LifecycleEvtCode as Code, Preset, ctx, install_orca, run_spooler, load_plugin  # noqa: E402
+from fakes import LifecycleEvent as LE, LifecycleEvtCode as Code, Preset, ctx, install_orca, model_object, run_spooler, load_plugin  # noqa: E402
 
 NOW = "2026-11-10T12:00:00Z"
 STORAGE = "/orca-data/orca_plugins/plugin_data/orca_print_calculator"  # stands in for the temp storage dir
@@ -255,6 +255,16 @@ def slice_all(r):
     r.lifecycle(LE.ProjectClosed)
 
 
+def slice_parts(r):
+    """Pieces on each plate: one part repeated, a mixed plate, then a plate whose pieces could not be counted."""
+    r.cmd("get_state")
+    r.orca.state["objects"] = [model_object("Assembly", [0] * 12 + [1] * 4, volume=8200.0),
+                               model_object("Lid.stl", [1, 1], volume=2050.0), model_object("Lid.stl 2", [1], volume=2050.0),
+                               model_object("Unrelated", [2])]
+    for plate in range(3):
+        r.slice(plate, *U1_P1)
+
+
 def slice_bambu(r):
     r.orca.state["printer"] = {"printer_model": "Bambu Lab X1 Carbon", "printer_vendor": "BBL"}
     r.cmd("get_state")
@@ -359,6 +369,7 @@ SCENARIOS = {
     "saved_spooler": (saved_spooler, {"spooler": True, "saved": True}),
     "slice_single": (slice_single, {}),
     "slice_all": (slice_all, {}),
+    "slice_parts": (slice_parts, {}),
     "slice_bambu": (slice_bambu, {}),
     "slice_no_consumption": (slice_no_consumption, {}),
     "slice_integrity": (slice_integrity, {}),

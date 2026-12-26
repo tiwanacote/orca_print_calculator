@@ -5,6 +5,7 @@ import { createOrcaApp as createApp } from "../src/orcaUi";
 import BatchTable from "../src/components/price/BatchTable.vue";
 import { LOCALES, setLocale, t } from "../src/i18n";
 import { setSectionOpen, store } from "../src/state/store";
+import { CALC_VERSION } from "../src/engine/quote";
 import { load, txt } from "./priceKit";
 import { sale } from "./saleKit";
 import OrderControls from "../src/components/price/OrderControls.vue";
@@ -61,8 +62,10 @@ describe("batch table columns by width", () => {
       expect(details!.closest("[hidden], [aria-hidden=true], .oui-sr")).toBeNull();
     }
   });
+  // only under the older rule: a new quote leaves the spare pieces out, so they cannot turn a good price into a loss
   test.each([340, 599, 600, 899, 900, 1440])("unit margin stays positive when only the order loses at %ipx", async (width) => {
     sale();
+    store.draft.calculation = { calc: CALC_VERSION };
     fakeMedia(width);
     store.draft.unitsPerSet = 10;
     store.draft.quantity = 3;

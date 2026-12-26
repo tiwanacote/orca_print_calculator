@@ -4,7 +4,7 @@
 import { computed } from "vue";
 import { grams } from "../../format";
 import { t } from "../../i18n";
-import { locale, result } from "../../state/store";
+import { derived, locale, result } from "../../state/store";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import Section from "../base/Section.vue";
 import { sectionAmount } from "./shared";
@@ -15,7 +15,8 @@ const summary = computed(() => {
   if (!r.ok) return "—";
   const kinds = t("summary.filament.kinds", { n: r.materials.length });
   // a weight only when one run is one piece and every weight is known: anything else would not be the weight of a piece
-  const perPiece = r.piecesPrinted === r.runs && !amount.value.partial && amount.value.amount !== null;
+  const i = derived.value.quoteInput;
+  const perPiece = i.mode !== "parts" && (i.unitsPerSet ?? 1) === 1 && !amount.value.partial && amount.value.amount !== null;
   return perPiece ? `${grams(r.materials.reduce((s, m) => s + m.gramsMg, 0) / 1000, locale.value)} · ${kinds}` : kinds;
 });
 function goToPlates(): void {

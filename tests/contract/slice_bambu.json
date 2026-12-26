@@ -64,6 +64,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 4180,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -119,6 +120,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 4180,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -150,6 +152,7 @@
        "fileName": null,
        "index": 1,
        "name": null,
+       "parts": null,
        "seconds": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [

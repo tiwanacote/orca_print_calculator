@@ -332,6 +332,20 @@ The second path is the data folder (settings, saved quotes, log, exports); delet
 saved quotes. Use the real folder name you noted in step 1.
 
 
+## Added by quoting by part (not yet run in Orca)
+
+The pieces of a plate come from `model().objects()` and each instance's `is_printable()`, which Orca 2.5.0 answers for the
+selected plate (read in its source, never run). They are checked against the `; printing object` names in the G-code; when the
+two disagree the plate is sent without a count, never with a doubtful one. For each item, note what **Plates** lists:
+
+1. One plate with 12 copies of one part (Clone, then Fill bed with copies): "12 × name", and **Quote by** starts on **Part**.
+2. Three plates with different parts, **Slice all**: each card lists its own pieces, not those of the selected plate.
+3. Slice plate 1 and select plate 2 before it finishes: plate 1 has its own pieces, or asks to enter them. It never has plate 2's.
+4. Two parts on one plate: both are listed, and the quote starts by **Plate**.
+5. The same part at two scales on one plate: two parts.
+6. An object marked not printable, and one partly off the plate: neither is counted.
+7. Import a `.gcode.3mf`: its pieces are listed, without volumes, so a mixed plate is split by number of pieces.
+
 ## Added by the corrections round (not yet run in Orca)
 
 Record the exact version (`pyproject.toml`) and the SHA-256 of the wheel you installed. For each item, note what you saw:

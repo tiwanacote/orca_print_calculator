@@ -6,7 +6,7 @@ import PriceFlags from "../src/components/price/PriceFlags.vue";
 import PricePanel from "../src/components/price/PricePanel.vue";
 import { buildFlags } from "../src/components/price/flagList";
 import { channelProblemSentence, m, problemSentence } from "../src/components/price/priceState";
-import type { ChannelOk } from "../src/engine/quote";
+import { CALC_VERSION, type ChannelOk } from "../src/engine/quote";
 import { setLocale } from "../src/i18n";
 import { SCENARIO_NAMES } from "../src/mock/scenarios";
 import type { Derived } from "../src/state/derive";
@@ -156,9 +156,10 @@ describe("tiles and sub-line", () => {
   });
 });
 
-describe("spare pieces", () => {
+describe("spare pieces under the older rule", () => {
+  // the rule quotes were saved with before "Charge for spare pieces": the spares' cost comes off the profit
   const spare = async (units: number, q: number) => {
-    load("ok", { draft: (d) => ({ ...d, unitsPerSet: units, quantity: q }) });
+    load("ok", { draft: (d) => ({ ...d, unitsPerSet: units, quantity: q, calculation: { calc: CALC_VERSION } }) });
     const el = await show(PricePanel);
     return el.querySelector(".oc-spare");
   };
@@ -186,7 +187,7 @@ describe("flags", () => {
     const el = await show(PriceFlags);
     const f = flagsOf(el);
     expect(f[0]).toMatchObject({ id: "belowBreakEven", tone: "bad" });
-    expect(f[0]!.text).toBe("Warning: Below break-even on Online store: each piece loses R$49.45.");
+    expect(f[0]!.text).toBe("Warning: Below break-even on Online store: each piece loses R$57.95.");
     expect(f.map((x) => x.id)).toEqual(["belowBreakEven", "discount", "stockUnverified"]);
     expect(f[1]).toMatchObject({ tone: "info" });
     expect(f[1]!.text).toBe("Note: 90% volume discount from 2 pieces.");
@@ -254,7 +255,7 @@ describe("flags", () => {
       flags: { discounted: false, belowTarget: false, belowBreakEven: false, orderBelowBreakEven: false, deadZoneJumped: false, minimumApplied: false, ...flags }, ...over,
     });
     const build = (s: ReturnType<typeof sel>) => buildFlags({
-      selected: s, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {},
+      result: { ok: true }, selected: s, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {},
       quoteInput: { plates: [], quantity: 12, targetMarginBp: 3000, minOrderMinor: 9900, discountTiers: [{ minQty: 5, discountBp: 500 }, { minQty: 10, discountBp: 1200 }] },
     } as unknown as Derived, fmt, {});
 

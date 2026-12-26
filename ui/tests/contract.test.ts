@@ -29,7 +29,7 @@ const file = (rel: string): unknown => {
   return JSON.parse(JSON.stringify(v));
 };
 const load = (name: string): Step[] => file(`${name}.json`) as Step[];
-const SCENARIOS = ["first_run", "saved_spooler", "slice_single", "slice_all", "slice_bambu", "slice_no_consumption", "slice_integrity", "spoolman", "import_sliced", "export_misc", "unreadable_quotes"] as const;
+const SCENARIOS = ["first_run", "saved_spooler", "slice_single", "slice_all", "slice_parts", "slice_bambu", "slice_no_consumption", "slice_integrity", "spoolman", "import_sliced", "export_misc", "unreadable_quotes"] as const;
 const inputSettings = (): Settings => file("inputs/settings.json") as Settings;
 const inputQuotes = (): SavedQuote[] => file("inputs/quotes.json") as SavedQuote[];
 
@@ -59,6 +59,7 @@ const HostSlot = obj({ n: num, preset: str, grams: nul(num), color: nul(hex), co
 const HostPlate = obj({
   index: num, name: nul(str), seconds: nul(num), stale: bool, thumb: nul(str), slicedAt: nul(iso), consumption: oneOf("known", "zero", "missing"),
   source: oneOf("slice", "file"), fileName: nul(str), slots: list(HostSlot),
+  parts: nul(list(obj({ key: str, name: str, pieces: num, volumeMm3: nul(num) }))),
 });
 const SpoolerInfo = nul(obj({ url: nul(str), presetToFilament: record(num), presetToSpool: opt(record(num)) }));
 const SpoolmanData = obj({

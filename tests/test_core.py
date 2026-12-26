@@ -191,7 +191,53 @@ class ReadGcodeParts(unittest.TestCase):
         self.assertLessEqual(len(head), core.HEAD_CAP)
 
 
+class Parts(unittest.TestCase):
+    def names(self, pieces):
+        return [(p["name"], p["pieces"]) for p in core.group_parts(pieces)]
+
+    def test_same_name_and_shape_is_one_part(self):
+        self.assertEqual(self.names([("Hook.stl", 12, 100.0)] * 3 + [("Base.STEP", 12, 100.0)]), [("Hook", 3), ("Base", 1)])
+
+    def test_same_name_with_another_shape_or_scale_is_another_part(self):
+        rows = core.group_parts([("Hook", 12, 100.0), ("Hook", 12, 200.0), ("Hook", 14, 100.0)])
+        self.assertEqual([p["pieces"] for p in rows], [1, 1, 1])
+        self.assertEqual(len({p["key"] for p in rows}), 3)
+
+    def test_numbered_copies_join_their_original(self):
+        self.assertEqual(self.names([("Hook", 12, 100.0), ("Hook 2", 12, 100.0), ("Hook 3", 12, 100.0)]), [("Hook", 3)])
+        self.assertEqual(self.names([("Hook.stl 2", 12, 100.0), ("Hook.stl 3", 12, 100.0)]), [("Hook", 2)])  # original deleted
+
+    def test_numbers_that_belong_to_the_name_keep_parts_apart(self):
+        self.assertEqual(self.names([("SKU 451", 12, 100.0), ("SKU 452", 12, 100.0)]), [("SKU 451", 1), ("SKU 452", 1)])
+        self.assertEqual(self.names([("SKU", 12, 100.0), ("SKU 2", 12, 150.0)]), [("SKU", 1), ("SKU 2", 1)])
+        self.assertEqual(self.names([("SKU", None, None), ("SKU 2", None, None)]), [("SKU", 1), ("SKU 2", 1)])  # no shape known
+
+    def test_bad_volumes_and_names(self):
+        rows = core.group_parts([("  a\n b ", 12, float("nan")), (None, 12, -1), ("x" * 500, 12, 0)])
+        self.assertEqual([(p["name"], p["volumeMm3"]) for p in rows], [("a b", None), ("", None), ("x" * 120, None)])
+
+    def test_scale_noise_does_not_split_a_part(self):
+        self.assertEqual(self.names([("Hook", 12, 123.456), ("Hook", 12, 123.456 * (1 + 1e-12))]), [("Hook", 2)])
+
+    def test_printed_objects(self):
+        text = ("; printing object Hook id:0 copy 0\n; stop printing object Hook id:0 copy 0\n; printing object Hook id:0 copy 1\n"
+                "; printing object Hook id:0 copy 1\n; printing object A id:3 b id:7 copy 6\r\nG1 ; printing object no id:1 copy 1\n")
+        self.assertEqual(core.printed_objects(text), {"Hook": 2, "A id:3 b": 1})
+        self.assertEqual(core.printed_objects(None), {})
+
+
 class SliceInfo(unittest.TestCase):
+    def test_objects_become_parts(self):
+        def parts(objects):
+            rows = core.parse_slice_info("<config><plate>%s</plate></config>" % objects)[0]["parts"]
+            return rows and [(p["name"], p["pieces"], p["volumeMm3"]) for p in rows]
+        self.assertEqual(parts('<object name="Hook.stl_id_0_copy_0"/><object name="Hook.stl_id_0_copy_1" skipped="false"/>'
+                               '<object name="Hook.stl_2_id_3_copy_0"/><object name="Lid" skipped="true"/><object name="Lid"/>'),
+                         [("Hook", 3, None), ("Lid", 1, None)])
+        self.assertIsNone(parts(""))
+        self.assertIsNone(parts('<object name="Hook"/><object identify_id="4"/>'))  # an unnamed piece: no sure count
+        self.assertIsNone(parts('<object name="Hook" skipped="true"/>'))
+
     def test_parse_xml(self):
         plates = core.parse_slice_info(fx("synthetic_slice_info.xml"))
         self.assertEqual(len(plates), 2)

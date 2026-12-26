@@ -10,8 +10,9 @@ import { draftEstimate } from "./validate";
 import { snapshotGaps } from "./completeness";
 import { marginOf, markupTarget, presetFor } from "./markup";
 import { inventoryServer, sameServer } from "./server";
+import { autoMode, orderedParts, plateParts } from "./parts";
 import { NO_TAX } from "./tax";
-import type { Defaults, Draft, HostInfo, HostPlate, HostSlot, NotCounted, PlateSnapshot, Settings, SlotMatchView, SlotSpool, SpoolerInfo, SpoolmanSpoolRow } from "./types";
+import type { Defaults, Draft, HostInfo, HostPlate, HostSlot, NotCounted, PlatePart, PlateSnapshot, QuoteMode, Settings, SlotMatchView, SlotSpool, SpoolerInfo, SpoolmanSpoolRow } from "./types";
 
 export type DeriveInput = {
   settings: Settings; draft: Draft; plates: readonly HostPlate[]; host: HostInfo;
@@ -20,7 +21,7 @@ export type DeriveInput = {
   spooler: SpoolerInfo; currency: string;
 };
 export type Derived = {
-  digits: number; defaults: Defaults; selectedChannelId: string;
+  digits: number; defaults: Defaults; selectedChannelId: string; mode: QuoteMode;
   slotMatches: Record<number, SlotMatchView[]>;
   snapshots: PlateSnapshot[];
   printer: ResolvedWatts & { model: string | null };
@@ -232,14 +233,25 @@ export function deriveQuote(i: DeriveInput): Derived {
   const slotMatches: Record<number, SlotMatchView[]> = {};
   const qPlates: QuotePlate[] = [];
   const snapshots: PlateSnapshot[] = [];
-  const ctl = (idx: number) => i.draft.plates[idx] ?? { include: true, copies: 1 };
+  const mode = i.draft.mode ?? autoMode(frozen ?? i.plates, i.draft.plates);
+  // By parts a plate is one print of it: how many are printed follows from the quantities, never from typed copies.
+  const ctl = (idx: number) => { const c = i.draft.plates[idx] ?? { include: true, copies: 1 }; return { include: c.include, copies: mode === "parts" ? 1 : c.copies }; };
+  const counted: { index: number; include: boolean; parts: PlatePart[] }[] = [];
+  /** The plate's parts for its snapshot and, without their names, for the engine. */
+  const partsOf = (p: HostPlate | PlateSnapshot): { snap: Pick<PlateSnapshot, "parts">; quote: Pick<QuotePlate, "parts"> } => {
+    const parts = plateParts(p, i.draft.plates[p.index], mode);
+    if (!parts) return { snap: {}, quote: {} };
+    counted.push({ index: p.index, include: ctl(p.index).include, parts });
+    return { snap: { parts }, quote: { parts: parts.map(({ key, pieces, volume }) => ({ key, pieces, volume })) } };
+  };
 
   if (frozen) {
     for (const p of frozen) {
       slotMatches[p.index] = frozenViews(p, digits, i, server);
+      const parts = partsOf(p);
       qPlates.push({ index: p.index, name: p.name ?? undefined, seconds: p.seconds, include: ctl(p.index).include, copies: ctl(p.index).copies,
-        slots: p.slots.map(({ n, label, key, gramsMg, pricePerKgMinor, rate }) => ({ n, label, key, gramsMg, pricePerKgMinor, ...(rate ? { rate } : {}) })) }); // same key order as toQuoteSlot
-      snapshots.push(p);
+        slots: p.slots.map(({ n, label, key, gramsMg, pricePerKgMinor, rate }) => ({ n, label, key, gramsMg, pricePerKgMinor, ...(rate ? { rate } : {}) })), ...parts.quote }); // same key order as toQuoteSlot
+      snapshots.push(parts.snap.parts && JSON.stringify(parts.snap.parts) !== JSON.stringify(p.parts) ? { ...p, ...parts.snap } : p);
     }
   } else {
     for (const p of i.plates) {
@@ -249,11 +261,11 @@ export function deriveQuote(i: DeriveInput): Derived {
       });
       slotMatches[p.index] = views;
       const slots = views.map((v) => toQuoteSlot(v, digits));
-      const seconds = p.seconds ?? 0;
-      qPlates.push({ index: p.index, name: p.name ?? undefined, seconds, include: ctl(p.index).include, copies: ctl(p.index).copies, slots });
+      const seconds = p.seconds ?? 0, parts = partsOf(p);
+      qPlates.push({ index: p.index, name: p.name ?? undefined, seconds, include: ctl(p.index).include, copies: ctl(p.index).copies, slots, ...parts.quote });
       snapshots.push({
         index: p.index, name: p.name, seconds, secondsKnown: p.seconds !== null, consumption: p.consumption ?? (p.slots.length ? "known" : "missing"),
-        ...(p.source === "manual" ? { manual: true } : {}),
+        ...(p.source === "manual" ? { manual: true } : {}), ...parts.snap,
         ...(server && views.some((v) => v.filamentId !== null) ? { server } : {}),
         slots: slots.map((s, k) => {
           const v = views[k]!;
@@ -275,7 +287,8 @@ export function deriveQuote(i: DeriveInput): Derived {
 
   const quoteInput: QuoteInput = {
     ...calculationOf(i.draft),
-    plates: qPlates, unitsPerSet: i.draft.unitsPerSet, quantity: i.draft.quantity,
+    plates: qPlates,
+    ...(mode === "parts" ? partsInput(i.draft, orderedParts(counted, i.draft)) : { unitsPerSet: i.draft.unitsPerSet, quantity: i.draft.quantity }),
     costs: fi ? { ...costsOf(i, defaults, digits, printer.watts), machine: fi.costs.machine } : costsOf(i, defaults, digits, printer.watts),
     setup: { ratePerHourMinor: labor, minutes: defaults.setupMinutes },
     extras: i.draft.extras, shipping: shippingOf(defaults.shipping),
@@ -287,25 +300,31 @@ export function deriveQuote(i: DeriveInput): Derived {
   };
   const result = run(quoteInput);
   return {
-    digits, defaults, selectedChannelId, slotMatches, snapshots, printer, quoteInput, result,
+    digits, defaults, selectedChannelId, mode, slotMatches, snapshots, printer, quoteInput, result,
     selected: result.ok ? (result.channels.find((c) => c.id === selectedChannelId) ?? null) : null,
     notCounted: notCountedOf(i, defaults, snapshots, fi), skippedChannels: skipped,
     fieldErrors: result.ok ? {} : Object.fromEntries(result.problems.map((p) => [p.path, p.code])),
   };
 }
 
-/** Only new drafts default to today's calculation. An unstamped saved input stays unstamped (version 1). */
-export function calculationOf(draft: Draft): Pick<QuoteInput, "calc"> {
-  const input = draft.frozenInput ?? draft.calculation;
-  if (!input) return { calc: CALC_VERSION };
-  return input.calc === undefined ? {} : { calc: input.calc };
+/**
+ * Only new drafts default to today's calculation: its version, spare pieces left out and labor paid per plate. A saved input
+ * keeps what it was saved with, unstamped included (version 1, spares taken from the profit, labor once per run).
+ */
+export function calculationOf(draft: Draft): NonNullable<Draft["calculation"]> {
+  const { calc, spares, laborPer } = draft.frozenInput ?? draft.calculation ?? { calc: CALC_VERSION, spares: "ignore", laborPer: "plate" };
+  const chosen = draft.spares ?? spares;
+  return { ...(calc === undefined ? {} : { calc }), ...(chosen === undefined ? {} : { spares: chosen }), ...(laborPer === undefined ? {} : { laborPer }) };
 }
+/** By parts the order is the unit, a plate's labor is its pieces', and spares are left out unless asked for. */
+const partsInput = (draft: Draft, parts: NonNullable<QuoteInput["parts"]>): Pick<QuoteInput, "mode" | "parts" | "quantity" | "unitsPerSet" | "spares" | "laborPer"> =>
+  ({ mode: "parts", parts, quantity: 1, unitsPerSet: 1, spares: calculationOf(draft).spares ?? "ignore", laborPer: "plate" });
 
 /** What the panels see when deriving the quote itself threw (a corrupted value somewhere): an error state, never a blank price. */
 export function failedDerive(currency: string, draft: Draft, defaults: Defaults): Derived {
   const quoteInput = { plates: [], quantity: draft.quantity, costs: {}, setup: { ratePerHourMinor: 0, minutes: 0 }, extras: [], shipping: { mode: "customer", minor: 0 }, channels: [], targetMarginBp: 0, discountTiers: [], pretty: "none", minOrderMinor: 0 } as unknown as QuoteInput;
   return {
-    digits: safeDigits(currency), defaults, selectedChannelId: "", slotMatches: {}, snapshots: [], printer: { watts: 0, source: "default", match: null, model: null } as unknown as Derived["printer"],
+    digits: safeDigits(currency), defaults, selectedChannelId: "", mode: "plate", slotMatches: {}, snapshots: [], printer: { watts: 0, source: "default", match: null, model: null } as unknown as Derived["printer"],
     quoteInput, result: { ok: false, problems: [{ code: "invalid_option", path: "settings" }] }, selected: null, notCounted: [], skippedChannels: [], fieldErrors: { settings: "invalid_option" },
   };
 }

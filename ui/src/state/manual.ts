@@ -55,7 +55,7 @@ export function manualSnapshot(index: number, e: ManualEntry, prev?: PlateSnapsh
     filamentId: was.filamentId, spoolId: was.spoolId, spoolPinned: was.spoolPinned }
     : { key: `local:${index}:0`, pricePerKgMinor: e.priceMinor ?? 0, source: e.priceMinor ? "manual" as const : "none" as const, priceSource: e.priceMinor ? "manual" as const : undefined };
   return {
-    index, name: clean(e.name) || null, seconds: e.seconds, secondsKnown: true, consumption: e.grams > 0 ? "known" : "zero", manual: true,
+    index, name: clean(e.name) || null, seconds: e.seconds, secondsKnown: true, consumption: e.grams > 0 ? "known" : "zero", manual: true, ...(prev?.parts ? { parts: prev.parts } : {}),
     slots: e.grams > 0 ? [{
       n: 1, label: "", gramsMg: Math.round(e.grams * 1000), color: was?.color ?? null, material: clean(e.material) || null,
       gramsKnown: true, priceKnown: e.priceMinor !== null, ...JSON.parse(JSON.stringify(price)) as typeof price,

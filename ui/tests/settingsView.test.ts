@@ -62,7 +62,7 @@ describe("Cost defaults", () => {
     await type("Fixed cost per print hour", "2.00");
     await type("Failure rate", "7");
     await type("Labor rate", "40");
-    await type("Hands-on time per run", "15");
+    await type("Hands-on time per plate", "15");
     await type("Setup time per order", "20");
     const d = store.settings.defaults;
     expect(d.energyPerKwh).toBe("0.8");

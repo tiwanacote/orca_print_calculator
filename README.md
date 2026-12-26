@@ -77,6 +77,7 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 | | Feature | What you get |
 |---|---|---|
 | | Plates | One row per sliced plate with time, grams per filament slot and cost, an include checkbox and a copies stepper. "One run of these plates makes N pieces" sets how many pieces a full set of plates produces. |
+| | Quote by plate or by part | **Quote by** chooses. By **Plate**, all the plates together make one product. By **Part**, each part has its own unit price, ordered quantity, total and profit, and its own row on the quote. Each plate lists its parts and pieces, read from OrcaSlicer: to change them, edit the plate there and slice again ([when to use each](#-faq)). |
 | | Slicing | The plugin reads the G-code OrcaSlicer writes when you slice. "Slice all" fills every plate, one after another. |
 | | Out-of-date warning | When something changes after a slice, the tab marks the project "may be out of date". |
 | | Sliced file import | **Import sliced file** reads plates from a `.gcode.3mf` exported with File, Export, Export all sliced file (up to 100 MB). Imported plates stay on screen when you slice; a "New slice" notice offers "Use it". |
@@ -383,9 +384,21 @@ Fees are worked out on the price of one piece and multiplied by the quantity. Th
 </details>
 
 <details>
+<summary>When should I quote by part, and when by plate?</summary>
+
+Quote by **Part** when a customer orders several units of each part. Fill a plate with as many as fit, slice it once and type the quantity ordered. With 12 on a plate that costs $12, each costs $1, labor included. At a 50% markup 50 pieces sell for $1.50 each, $75 in all, with $25 of profit. The quote reads name, quantity, unit price and amount.
+
+Quote by **Plate** when the plates together make one product, such as a toy printed in several parts.
+
+The calculator starts by part when every plate holds a single part, and by plate otherwise. If you quote a mixed plate by part, its cost is split by volume, because OrcaSlicer gives the weight and time of the whole plate: differences in infill or supports are not counted. Put each part on its own plate for an exact cost.
+</details>
+
+<details>
 <summary>What happens when a run makes more pieces than the order needs?</summary>
 
-If a $2 run makes 10 pieces and the customer orders 3 at $0.40 each, the order brings in $1.20. The margin per piece is 50%, but the seven spares cost $1.40 and the order loses $0.80. **Batch pricing** shows the unit margin and the profit on the whole order. "Charging the spare pieces" shows what to charge if the customer pays for the spares too.
+If a $2 run makes 10 pieces, each costs $0.20. At a 100% markup, 3 pieces sell for $0.40 each and the order earns $0.60. The seven spares are counted on screen, but they are in neither the price nor the profit. Tick **Charge for spare pieces** to make the order pay for the whole run: the same 3 pieces then cost $0.67 and sell for $1.34 each.
+
+A quote saved before that box existed keeps the older rule: its price is the same $0.40, but the $1.40 the spares cost comes off the profit, so that order shows a loss of $0.80. "Charging the spare pieces" shows there what to charge if the customer pays for them too.
 
 Calculation version 2 rounds each cost line once per order. Version 3 uses markup on cost after fees and tax. Version 4 separates the cost of spare pieces. Version 5 treats the failure rate as the chance of losing one part. Choose "Reprint only the failed part" if the other parts can be kept. Choose "Reprint the whole plate" if one failed part ruins the plate. Version 6 counts the parts printed together on each plate. Version 7 uses the full probability of losing a plate, keeps the exact markup and material rate for new prices, and preserves profit across fee increases when applying a minimum. Version 8 checks the net amount again after rounding fees and tax separately. Review the warning when the chance of losing the plate exceeds 95%. Older quotes retain their calculation until you choose **Reprice with current calculation**. An old rounded price per kg stays as saved.
 </details>
@@ -417,7 +430,7 @@ Measure a print with a smart plug: kWh divided by print hours, times 1000, is th
 <details>
 <summary>What does the stock warning count?</summary>
 
-The calculator adds up all uses of each extra across pieces (including spares), plate copies, runs and the order. For a chosen or linked reel, only that reel's remaining weight counts. Otherwise it pools the active reels for the filament, after allowing for pinned demand. A saved quote keeps its price source, reel choice and local Spoolman server address so reopening can check today's stock. These details stay out of customer documents. When the server changes or the original inventory cannot be verified, check the reels yourself. Nothing is deducted automatically.
+The calculator adds up all uses of each extra across pieces (spares only when the quote charges for them), plate copies, runs and the order. For a chosen or linked reel, only that reel's remaining weight counts. Otherwise it pools the active reels for the filament, after allowing for pinned demand. A saved quote keeps its price source, reel choice and local Spoolman server address so reopening can check today's stock. These details stay out of customer documents. When the server changes or the original inventory cannot be verified, check the reels yourself. Nothing is deducted automatically.
 </details>
 
 <details>

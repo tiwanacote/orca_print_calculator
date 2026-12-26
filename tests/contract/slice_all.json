@@ -64,6 +64,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -131,6 +132,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -171,6 +173,7 @@
        "fileName": null,
        "index": 1,
        "name": null,
+       "parts": null,
        "seconds": 18315,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -247,6 +250,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -287,6 +291,7 @@
        "fileName": null,
        "index": 1,
        "name": null,
+       "parts": null,
        "seconds": 18315,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -336,6 +341,7 @@
        "fileName": null,
        "index": 2,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -405,6 +411,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -445,6 +452,7 @@
        "fileName": null,
        "index": 1,
        "name": null,
+       "parts": null,
        "seconds": 18315,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -494,6 +502,7 @@
        "fileName": null,
        "index": 2,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -562,6 +571,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -602,6 +612,7 @@
        "fileName": null,
        "index": 1,
        "name": null,
+       "parts": null,
        "seconds": 18315,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -651,6 +662,7 @@
        "fileName": null,
        "index": 2,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -725,6 +737,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -765,6 +778,7 @@
        "fileName": null,
        "index": 1,
        "name": null,
+       "parts": null,
        "seconds": 18315,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -814,6 +828,7 @@
        "fileName": null,
        "index": 2,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -871,6 +886,7 @@
        "fileName": null,
        "index": 0,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
@@ -911,6 +927,7 @@
        "fileName": null,
        "index": 1,
        "name": null,
+       "parts": null,
        "seconds": 607,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [

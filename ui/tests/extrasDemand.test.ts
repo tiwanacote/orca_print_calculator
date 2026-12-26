@@ -121,7 +121,7 @@ describe("filament stock: what the quote prints against what Spoolman says is le
     const pinned = { 0: [{ slot: { n: 1 }, filamentId: 1, spoolId: 11, spoolPinned: true }, { slot: { n: 2 }, filamentId: 1, spoolId: 10, spoolPinned: false }] };
     // spool 11 holds 50.5 g and its slot prints 80 g; the other 30 g of filament 1 count against all of its spools (150.5 g)
     expect(filamentShortages(input, pinned, data)).toEqual([{ filamentId: 1, name: "Galaxy PLA", needG: 80, haveG: 50.5, spoolId: 11 }]);
-    const f = buildFlags({ selected: null, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {}, quoteInput: { plates: [] } } as unknown as Derived,
+    const f = buildFlags({ result: { ok: false, problems: [] }, selected: null, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {}, quoteInput: { plates: [] } } as unknown as Derived,
       { m: String, pct: String }, { short: filamentShortages(input, pinned, data) });
     expect(f).toEqual([{ id: "spoolShort-11", tone: "info", text: "Spoolman shows 51 g of Galaxy PLA (picked spool) left; this quote prints 80 g." }]);
   });
@@ -132,7 +132,7 @@ describe("filament stock: what the quote prints against what Spoolman says is le
     expect(filamentShortages(input, m, data)).toEqual([{ filamentId: 1, name: "Galaxy PLA", needG: 120, haveG: 110.5 }]);
   });
   test("the preset-price flag offers Pick spool only while Spoolman is connected", () => {
-    const d = { selected: null, notCounted: [], skippedChannels: [], fieldErrors: {}, quoteInput: { plates: [{ index: 0, include: true }] },
+    const d = { result: { ok: false, problems: [] }, selected: null, notCounted: [], skippedChannels: [], fieldErrors: {}, quoteInput: { plates: [{ index: 0, include: true }] },
       slotMatches: { 0: [{ plateIndex: 0, slot: { n: 2 }, priceSource: "preset", pricePerKg: 20 }] } } as unknown as Derived;
     const flag = (spoolman: boolean) => buildFlags(d, { m: String, pct: String }, { spoolman }).find((f) => f.id === "presetPrices");
     expect(flag(true)?.action).toMatchObject({ kind: "spool", plate: 0, slot: 2 });
@@ -143,11 +143,11 @@ describe("filament stock: what the quote prints against what Spoolman says is le
     expect(filamentShortages(input, { 0: [view(0, 1, null), view(0, 2, 3)] }, data)).toEqual([]);
   });
   test("the price panel names the filament, the weight needed and the weight left", () => {
-    const f = buildFlags({ selected: null, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {}, quoteInput: { plates: [] } } as unknown as Derived,
+    const f = buildFlags({ result: { ok: false, problems: [] }, selected: null, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {}, quoteInput: { plates: [] } } as unknown as Derived,
       { m: String, pct: String }, { short: [{ filamentId: 1, name: "Galaxy PLA", needG: 210, haveG: 150.5 }] });
     expect(f).toEqual([{ id: "filamentShort-1", tone: "info", text: "Spoolman shows 151 g of Galaxy PLA left; this quote prints 210 g." }]);
     setLocale("pt-BR");
-    expect(buildFlags({ selected: null, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {}, quoteInput: { plates: [] } } as unknown as Derived,
+    expect(buildFlags({ result: { ok: false, problems: [] }, selected: null, notCounted: [], skippedChannels: [], slotMatches: {}, fieldErrors: {}, quoteInput: { plates: [] } } as unknown as Derived,
       { m: String, pct: String }, { short: [{ filamentId: 1, name: "Galaxy PLA", needG: 1210, haveG: 150.5 }] })[0]!.text)
       .toBe("O Spoolman mostra 151 g de Galaxy PLA; este orçamento imprime 1,21 kg.");
   });

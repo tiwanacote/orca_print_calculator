@@ -49,6 +49,23 @@ class Preset:
         return self.cfg.get(key)
 
 
+def model_object(name, plates, volume=1000.0, facets=12, scale=(1, 1, 1), scales=None, modifiers=0):
+    """An object of the fake model. `plates`: one entry per instance, the plate it lies on (None: off every plate).
+    `scales`: one factor per instance. Like Orca, `instance.is_printable()` answers for the selected plate only."""
+    def solid(is_part):
+        return types.SimpleNamespace(is_model_part=lambda: is_part, volume=lambda: volume, facets_count=lambda: facets,
+                                     scaling_factor=lambda: scale)
+
+    volumes = [solid(True)] + [solid(False)] * modifiers
+
+    def instances():
+        orca = sys.modules["orca"]
+        return [types.SimpleNamespace(is_printable=lambda plate=plate: plate is not None and plate == orca.state["plate"],
+                                      scaling_factor=lambda i=i: scales[i] if scales else (1, 1, 1))
+                for i, plate in enumerate(plates)]
+    return types.SimpleNamespace(name=name, instances=instances, volumes=lambda: list(volumes))
+
+
 def install_orca(storage=None):
     """Register a fake `orca` in sys.modules and return it. `orca.state` drives what the host sees."""
     sys.modules.pop("orca_plugin_mesh", None)   # a fresh OrcaSlicer: no plugin on the mesh yet
@@ -65,6 +82,7 @@ def install_orca(storage=None):
                       Preset("Generic PETG (#12)", {"filament_cost": "30", "filament_notes": "Spoolman filament 12",
                                                     "filament_type": "PETG"})],
         "colours": "#E8E8E8;#2E6FBF",
+        "objects": [],
     }
     if storage is None:
         root = Path(tempfile.mkdtemp())
@@ -113,7 +131,8 @@ def install_orca(storage=None):
 
     @ui
     def model():
-        return types.SimpleNamespace(current_plate_index=lambda: orca.state["plate"])
+        return types.SimpleNamespace(current_plate_index=lambda: orca.state["plate"],
+                                     objects=lambda: list(orca.state["objects"]))
 
     @ui
     def plater():

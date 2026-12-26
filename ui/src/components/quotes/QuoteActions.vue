@@ -12,7 +12,7 @@ import { reloadQuotes, saveBusy, saveQuote } from "../../state/quotes";
 import { draftConflict, pendingSave } from "../../state/dirty";
 import { patchDraft, setView, store } from "../../state/store";
 import { hasInvalidFields } from "../../state/invalid";
-import { hasOrderTotal, priced, m } from "../price/priceState";
+import { hasOrderTotal, priced, m, orderedCount } from "../price/priceState";
 import LastExport from "./LastExport.vue";
 
 const saved = computed(() => savedOf());
@@ -77,7 +77,7 @@ const gapBlock = computed(() => blockKey.value === "quote.blockedUnknown" || blo
 // where a disabled Print or CSV finds its reason: the list of what is missing, else the line below
 const why = computed(() => (!blockKey.value ? undefined : gapBlock.value ? "quote-gaps" : "qa-block"));
 const no = computed(() => (saved.value ? quoteNo(saved.value.no, intlLocale()) : ""));
-const total = computed(() => (priced.value && hasOrderTotal(priced.value) ? t("bar.total", { total: m(priced.value.grandTotal), n: store.draft.quantity }) : ""));
+const total = computed(() => (priced.value && hasOrderTotal(priced.value) ? t("bar.total", { total: m(priced.value.grandTotal), n: orderedCount.value }) : ""));
 </script>
 
 <template>

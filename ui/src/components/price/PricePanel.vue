@@ -20,15 +20,14 @@ import BreakdownBars from "./BreakdownBars.vue";
 import ChannelComparison from "./ChannelComparison.vue";
 import OrderControls from "./OrderControls.vue";
 import PriceFlags from "./PriceFlags.vue";
-import { editChannelFees, focusMissing, focusSelector, hasOrderTotal, hasPlates, hero, m, missingCount, pct, priceFromFallback, signed } from "./priceState";
+import { byParts, editChannelFees, focusMissing, focusSelector, hasOrderTotal, hasPlates, hero, m, missingCount, orderedCount, pct, priceFromFallback, signed } from "./priceState";
 
 const incomplete = computed(() => missingCount.value > 0);
-const label = computed(() => (incomplete.value ? t("price.labelIncomplete") : t("price.label")));
+const label = computed(() => (byParts.value ? t(incomplete.value ? "price.labelOrderIncomplete" : "price.labelOrder") : t(incomplete.value ? "price.labelIncomplete" : "price.label")));
 const sel = computed(() => (hero.value.kind === "price" ? hero.value.sel : null));
 // A whole, profitable price sits in the neutral block; a partial figure takes the warning tint and a loss the danger tint, so neither reads as done.
 const heroTone = computed(() => (incomplete.value ? "warn" : sel.value && sel.value.profit < 0 ? "danger" : undefined));
 const sentence = computed(() => (hero.value.kind === "sentence" ? hero.value : null));
-const q = computed(() => store.draft.quantity);
 const source = computed(() => t(currencySource.value === "spoolman" ? "header.currencyFromSpoolman" : "header.currencyFromSettings"));
 const gapBlock = computed(() => { const b = exportBlock(); return b === "quote.blockedUnknown" || b === "quote.blockedIncomplete"; });
 // The list of what is missing, right under the hero. While it shows, the amber hero and the list say "incomplete" between them:
@@ -53,14 +52,14 @@ const sub = computed(() => {
     ...(s.shippingCharged > 0 ? [t("price.inclShipping", { amount: m(s.shippingCharged) })] : []),
     ...(tax ? [t("price.inclTax", { amount: m(s.salesTax), tax: taxName(tax) })] : []),
   ].join(" · ");
-  return t("price.orderTotal", { total: m(s.grandTotal), n: q.value }) + (incl && ` ${incl}`);
+  return t("price.orderTotal", { total: m(s.grandTotal), n: orderedCount.value }) + (incl && ` ${incl}`);
 });
 // Past one piece (or with shipping or tax on top) the order total is a result of its own, not a footnote under the unit price.
 const orderLine = computed(() => !!sel.value && (hasOrderTotal(sel.value) || sel.value.shippingCharged > 0));
 const orderQualifier = computed(() => {
   const s = sel.value;
   if (!s) return "";
-  if (q.value > 1) return t("tile.orderProfit", { amount: signed(s.orderProfit) });
+  if (!byParts.value && store.draft.quantity > 1) return t("tile.orderProfit", { amount: signed(s.orderProfit) });
   return s.profitPerPrintHour === null ? "" : t("tile.perHour", { amount: signed(s.profitPerPrintHour) });
 });
 const hasDetails = computed(() => hero.value.kind === "price" || (result.value.ok && result.value.channels.length >= 2));
@@ -84,7 +83,7 @@ const hasDetails = computed(() => hero.value.kind === "price" || (result.value.o
             </template>
           </OuiReadout>
           <div class="tiles">
-            <OuiReadout class="tile" :class="{ bad: sel.profit < 0 }" :label="t('tile.profit')" :incomplete="incomplete" :sub="orderQualifier || undefined"><span :class="{ bad: sel.profit < 0 }" data-testid="profit">{{ signed(sel.profit) }}</span><span v-if="incomplete" class="oui-sr"> · {{ t("price.partial") }}</span></OuiReadout>
+            <OuiReadout class="tile" :class="{ bad: sel.profit < 0 }" :label="t(byParts ? 'batch.orderProfit' : 'tile.profit')" :incomplete="incomplete" :sub="orderQualifier || undefined"><span :class="{ bad: sel.profit < 0 }" data-testid="profit">{{ signed(sel.profit) }}</span><span v-if="incomplete" class="oui-sr"> · {{ t("price.partial") }}</span></OuiReadout>
             <OuiReadout class="tile" :class="{ bad: sel.marginBp < 0 }" :label="t('tile.margin')" :incomplete="incomplete"><span :class="{ bad: sel.marginBp < 0 }" data-testid="margin">{{ pct(sel.marginBp) }}</span><span v-if="incomplete" class="oui-sr"> · {{ t("price.partial") }}</span></OuiReadout>
             <OuiReadout class="tile" :label="t('tile.breakEvenLabel')" :incomplete="incomplete"><span data-testid="break-even">{{ m(sel.breakEven) }}</span></OuiReadout>
           </div>

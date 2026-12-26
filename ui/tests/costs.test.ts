@@ -97,7 +97,7 @@ describe("overrides, reset and save as defaults", () => {
   test("editing marks the field and the section; editing back removes the override", async () => {
     seed({ settings: openAll() });
     const r = mount(LaborSection);
-    const mins = field(r, t("field.laborMinutes"));
+    const mins = field(r, t("field.laborMinutesPlate"));
     await type(mins, "25");
     expect(store.draft.overrides.laborMinutes).toBe(25);
     expect(r.querySelector(".sec-btn .ovr-dot")).not.toBeNull();
@@ -109,7 +109,7 @@ describe("overrides, reset and save as defaults", () => {
   test("reset clears the override with an Undo toast that restores it", async () => {
     seed({ settings: openAll() });
     const r = mount(LaborSection);
-    await type(field(r, t("field.laborMinutes")), "25");
+    await type(field(r, t("field.laborMinutesPlate")), "25");
     await click(r.querySelector(".nf-head button"));
     expect(store.draft.overrides.laborMinutes).toBeUndefined();
     const toast = toasts.list[toasts.list.length - 1]!;
@@ -120,7 +120,7 @@ describe("overrides, reset and save as defaults", () => {
   test("Save as defaults moves overrides into settings.defaults; Undo puts both back", async () => {
     seed({ settings: openAll() });
     const r = mount(LaborSection);
-    await type(field(r, t("field.laborMinutes")), "25");
+    await type(field(r, t("field.laborMinutesPlate")), "25");
     await click([...r.querySelectorAll("button")].find((b) => b.textContent === t("section.saveDefaults"))!);
     expect(store.settings.defaults.laborMinutes).toBe(25);
     expect(store.draft.overrides.laborMinutes).toBeUndefined();

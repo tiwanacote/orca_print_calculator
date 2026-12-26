@@ -18,6 +18,14 @@
        "fileName": "desk.gcode.3mf",
        "index": 0,
        "name": null,
+       "parts": [
+        {
+         "key": "5e3875f6b264",
+         "name": "Cube",
+         "pieces": 1,
+         "volumeMm3": null
+        }
+       ],
        "seconds": 4180,
        "slicedAt": null,
        "slots": [
@@ -49,6 +57,7 @@
        "fileName": "desk.gcode.3mf",
        "index": 1,
        "name": null,
+       "parts": null,
        "seconds": 600,
        "slicedAt": null,
        "slots": [

@@ -8,6 +8,8 @@ import PriceBar from "../components/price/PriceBar.vue";
 import QuotePreview from "../components/quotes/QuotePreview.vue";
 import FirstRunChecklist from "../components/FirstRunChecklist.vue";
 import PlateList from "../components/plates/PlateList.vue";
+import PartsTable from "../components/price/PartsTable.vue";
+import { byParts, hasPlates } from "../components/price/priceState";
 import PlateNotices from "../components/plates/PlateNotices.vue";
 import PriceAside from "./PriceAside.vue";
 import SectionsArea from "./SectionsArea.vue";
@@ -77,7 +79,7 @@ onBeforeUnmount(() => {
       <PlateNotices />
       <FirstRunChecklist v-if="!store.settings.onboarded && !store.unreadable.length" />
       <div ref="grid" :key="store.draft.gen" class="calc-grid">
-        <div class="calc-left"><PlateList /><SectionsArea /></div>
+        <div class="calc-left"><PlateList /><PartsTable v-if="byParts && hasPlates()" /><SectionsArea /></div>
         <PriceAside class="right" />
       </div>
       <PriceBar v-if="narrow" :hidden="priceVisible" />

@@ -153,14 +153,15 @@ export function computeCost(i: EngineInput): CostBreakdown {
  * Exact production cost of `runs` print runs (calc version 2). Each line is rounded once, at order level: the
  * fraction for one run is multiplied by `runs` before rounding, so no per-piece rounding is multiplied back up.
  * `per: "piece"` extras are charged for every piece printed (spares included), `per: "print"` extras once per run.
+ * `of`: the cost of runs / of runs, still rounded once (2 pieces out of a run of 12: runs 2, of 12).
  */
-export function computeRunsCost(i: EngineInput, runs: number): { lines: { id: LineId; cents: number; detail?: { key: string; cents: number }[] }[]; totalCents: number } {
-  nat(runs, "runs", 1);
+export function computeRunsCost(i: EngineInput, runs: number, of = 1): { lines: { id: LineId; cents: number; detail?: { key: string; cents: number }[] }[]; totalCents: number } {
+  nat(runs, "runs", 1); nat(of, "of", 1);
   const { u, materialQ, qs } = runFractions(i);
-  const r = big(runs);
-  const total = (x: Q) => out(roundDiv(x[0] * r, x[1]));
+  const r = big(runs), d = big(of);
+  const total = (x: Q) => out(roundDiv(x[0] * r, x[1] * d));
   const detail = materialQ.map((m) => ({ key: m.key, cents: total(m.q) }));
-  const extraDetail = i.extras.map((e) => ({ key: e.key, cents: mulDivRound(e.unitCents, e.qtyE3 * (e.per === "print" ? runs : runs * u), 1000) }));
+  const extraDetail = i.extras.map((e) => ({ key: e.key, cents: mulDivRound(e.unitCents, e.qtyE3 * (e.per === "print" ? runs : runs * u), 1000 * of) }));
   const lines: { id: LineId; cents: number; detail?: { key: string; cents: number }[] }[] = [
     { id: "filament", cents: total(qs.filament), detail },
     ...LINE_IDS.slice(1).map((id) => ({ id, cents: total(qs[id]) })),

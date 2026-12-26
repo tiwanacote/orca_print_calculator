@@ -77,6 +77,7 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 | | Recurso | O que você tem |
 |---|---|---|
 | | Placas | Uma linha por mesa fatiada, com tempo, gramas por slot de filamento e custo, uma caixa para incluir e um contador de cópias. "Uma rodada destas mesas rende N peças" define quantas peças um conjunto completo de mesas produz. |
+| | Orçar por placa ou por parte | **Orçar por** escolhe. Por **Placa**, todas as mesas juntas formam um produto. Por **Parte**, cada parte tem o próprio preço unitário, quantidade pedida, total e lucro, e a própria linha no orçamento. Cada mesa lista suas partes e peças, lidas do OrcaSlicer: para mudá-las, edite a mesa lá e fatie de novo ([quando usar cada um](#-perguntas-frequentes)). |
 | | Fatiamento | O plugin lê o G-code que o OrcaSlicer gera quando você fatia. O "Fatiar tudo" preenche todas as mesas, uma depois da outra. |
 | | Aviso de desatualizado | Quando algo muda depois de um fatiamento, a aba marca o projeto como "pode estar desatualizado". |
 | | Importar arquivo fatiado | **Importar arquivo fatiado** lê as mesas de um `.gcode.3mf` exportado em Arquivo, Exportar, Exportar todos os arquivos fatiados (até 100 MB). As mesas importadas continuam na tela quando você fatia; um aviso de "Novo fatiamento" oferece "Usar". |
@@ -383,9 +384,21 @@ As taxas são calculadas sobre o preço de uma peça e multiplicadas pela quanti
 </details>
 
 <details>
+<summary>Quando orçar por parte e quando por placa?</summary>
+
+Orce por **Parte** quando o cliente pede várias unidades de cada parte. Encha uma mesa com quantas couberem, fatie uma vez e informe a quantidade pedida. Com 12 numa mesa que custa R$ 12,00, cada uma custa R$ 1,00, já com a mão de obra. Com markup de 50%, 50 peças saem a R$ 1,50 cada, R$ 75,00 no total, com R$ 25,00 de lucro. O orçamento mostra nome, quantidade, preço unitário e valor.
+
+Orce por **Placa** quando as mesas juntas formam um só produto, como um brinquedo impresso em várias partes.
+
+A calculadora começa por parte quando cada mesa tem uma só parte, e por placa nos outros casos. Se você orçar por parte uma mesa que mistura partes, o custo dela é dividido por volume, porque o OrcaSlicer informa o peso e o tempo da mesa inteira: diferenças de preenchimento ou de suportes não entram. Para um custo exato, ponha cada parte na sua própria mesa.
+</details>
+
+<details>
 <summary>O que acontece quando uma rodada rende mais peças do que o pedido pede?</summary>
 
-Se uma rodada de R$ 2,00 rende 10 peças e o cliente pede 3 a R$ 0,40, o pedido rende R$ 1,20. A margem por peça é de 50%, mas as sete sobras custam R$ 1,40 e o pedido dá prejuízo de R$ 0,80. **Preço por lote** mostra a margem unitária e o lucro do pedido inteiro. "Cobrando as peças a mais" mostra quanto cobrar se o cliente também pagar pelas sobras.
+Se uma rodada de R$ 2,00 rende 10 peças, cada uma custa R$ 0,20. Com markup de 100%, 3 peças saem a R$ 0,40 cada e o pedido lucra R$ 0,60. As sete sobras aparecem na tela, mas não entram no preço nem no lucro. Marque **Considerar as peças perdidas** para o pedido pagar a rodada inteira: as mesmas 3 peças passam a custar R$ 0,67 e a sair por R$ 1,34 cada.
+
+Um orçamento salvo antes dessa opção mantém a regra antiga: o preço é o mesmo, R$ 0,40, mas o custo das sobras, R$ 1,40, sai do lucro, e aquele pedido mostra prejuízo de R$ 0,80. Nele, "Cobrando as peças a mais" mostra quanto cobrar se o cliente também pagar pelas sobras.
 
 A versão 2 do cálculo arredonda cada linha de custo uma vez por pedido. A versão 3 usa o markup sobre o custo após taxas e impostos. A versão 4 separa o custo das sobras. A versão 5 considera a taxa de falha como a chance de perder uma peça. Escolha "Reimprimir só a peça que falhou" se der para aproveitar as outras peças. Escolha "Reimprimir a placa inteira" se a falha de uma peça comprometer a mesa inteira. A versão 6 conta as peças impressas juntas em cada mesa. A versão 7 usa a probabilidade integral de perder a mesa, mantém o markup e o custo exato do material nos preços novos e preserva o lucro ao aplicar um mínimo que mude a faixa de taxas. A versão 8 verifica novamente o valor líquido depois de arredondar as taxas e os impostos separadamente. Confira o aviso se a chance de perder a mesa ultrapassar 95%. Os orçamentos antigos mantêm o cálculo original até você escolher **Reprecificar com o cálculo atual**. O preço por kg já arredondado permanece como foi salvo.
 </details>
@@ -417,7 +430,7 @@ Meça uma impressão com uma tomada inteligente: kWh dividido pelas horas de imp
 <details>
 <summary>O que o aviso de estoque conta?</summary>
 
-A calculadora soma os usos de cada extra por peça (inclusive as sobras), cópia de mesa, rodada e pedido. Para um carretel escolhido ou vinculado, só vale o saldo dele. Nos outros casos, a calculadora soma os carretéis ativos do filamento após descontar a demanda já atribuída a carretéis específicos. O orçamento salva a origem do preço, a escolha do carretel e o endereço local do servidor Spoolman para conferir o estoque atual ao reabrir. Esses dados ficam fora dos documentos do cliente. Se o servidor mudar ou o estoque original não puder ser verificado, confira os carretéis. Nada é baixado do estoque automaticamente.
+A calculadora soma os usos de cada extra por peça (as sobras só quando o orçamento as cobra), cópia de mesa, rodada e pedido. Para um carretel escolhido ou vinculado, só vale o saldo dele. Nos outros casos, a calculadora soma os carretéis ativos do filamento após descontar a demanda já atribuída a carretéis específicos. O orçamento salva a origem do preço, a escolha do carretel e o endereço local do servidor Spoolman para conferir o estoque atual ao reabrir. Esses dados ficam fora dos documentos do cliente. Se o servidor mudar ou o estoque original não puder ser verificado, confira os carretéis. Nada é baixado do estoque automaticamente.
 </details>
 
 <details>

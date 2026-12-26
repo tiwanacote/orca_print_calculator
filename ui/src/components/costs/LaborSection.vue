@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
-// Labor (docs/ux.md §5.3): rate, hands-on minutes per run, setup minutes per order. All overridable defaults.
+// Labor (docs/ux.md §5.3): rate, hands-on minutes per printed plate (per run in a quote saved with that rule), setup minutes per order. All overridable defaults.
 import { computed } from "vue";
 import { intlLocale, t } from "../../i18n";
 import { count, money } from "../../format";
-import { currency, digits } from "../../state/store";
+import { currency, derived, digits } from "../../state/store";
 import type { OverridableKey } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
@@ -22,6 +22,7 @@ const summary = computed(() => {
   const amount = perPiece("labor", "setup");
   return amount === null ? "—" : t("summary.labor", { minutes: count(mins.value.value, intlLocale()), amount: money(amount, currency.value, intlLocale()) });
 });
+const perPlate = computed(() => derived.value.quoteInput.laborPer === "plate");
 const amount = computed(() => sectionAmount("labor", "setup"));
 </script>
 
@@ -33,8 +34,8 @@ const amount = computed(() => sectionAmount("labor", "setup"));
         :default-value="rate.base.value" @update:model-value="rate.set" @reset="rate.reset"
       />
       <NumberField
-        :model-value="mins.value.value" :label="t('field.laborMinutes')" :scale="1" :step="5" :max="6000" unit="min" required
-        :default-value="mins.base.value" :helper="t('field.laborMinutesHelp')" @update:model-value="(v) => mins.set(v ?? 0)" @reset="mins.reset"
+        :model-value="mins.value.value" :label="t(perPlate ? 'field.laborMinutesPlate' : 'field.laborMinutes')" :scale="1" :step="5" :max="6000" unit="min" required
+        :default-value="mins.base.value" :helper="t(perPlate ? 'field.laborMinutesPlateHelp' : 'field.laborMinutesHelp')" @update:model-value="(v) => mins.set(v ?? 0)" @reset="mins.reset"
       />
       <NumberField
         :model-value="setup.value.value" :label="t('field.setupMinutes')" :scale="1" :step="5" :max="6000" unit="min" required

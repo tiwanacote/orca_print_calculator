@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // "Batch pricing": one row per discount tier plus the current quantity, priced on the selected channel.
+// By parts every part has its own quantity (the Parts table), so only the tiers are left here.
 // The discount cell shows what the customer really gets after rounding; the nominal tier is a second muted line.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { computed, useId } from "vue";
@@ -12,7 +13,7 @@ import Section from "../base/Section.vue";
 import type { ChannelOk, ChannelQuote } from "../../engine/quote";
 import DiscountTierEditor from "./DiscountTierEditor.vue";
 import { belowTargetText } from "./flagList";
-import { channelProblemSentence, m, pct, signed, useCompact, useOpen } from "./priceState";
+import { byParts, channelProblemSentence, m, pct, signed, useCompact, useOpen } from "./priceState";
 
 const open = useOpen("batch", () => store.draft.quantity > 1 || store.draft.discountTiers.length > 0);
 // The panel is 340-440 px everywhere except the full-width narrow layout (600-899): five columns with short headers, so Order profit and
@@ -39,8 +40,8 @@ const saveDefaults = (): void => {
 </script>
 
 <template>
-  <Section id="batch" :title="t('batch.title')" variant="flush" :open="open" @update:open="(v) => (open = v)">
-    <div class="oui-table-wrap">
+  <Section id="batch" :title="t(byParts ? 'tier.list' : 'batch.title')" variant="flush" :open="open" @update:open="(v) => (open = v)">
+    <div v-if="!byParts" class="oui-table-wrap">
       <table data-dense class="oui-table batch">
         <caption class="oui-sr">{{ t("batch.caption", { channel: selectedName }) }}</caption>
         <thead>

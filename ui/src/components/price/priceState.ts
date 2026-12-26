@@ -5,6 +5,7 @@ import { money, percent } from "../../format";
 import { t } from "../../i18n";
 import { feeFor } from "../../engine/costs";
 import type { ChannelOk, ChannelQuote } from "../../engine/quote";
+import { orderCharges } from "../../engine/parts";
 import { currency, derived, locale, result, selected, setSectionOpen, setView, store } from "../../state/store";
 import { slotsWithoutPrice } from "./flagList";
 
@@ -68,14 +69,20 @@ export async function focusMissing(): Promise<void> {
 /** The selected channel when it has a price, else null. */
 export const priced = computed<ChannelOk | null>(() => (hero.value.kind === "price" ? hero.value.sel : null));
 
-/** Whether the order total says more than the price of a piece: several pieces, or a tax added on top. */
-export const hasOrderTotal = (sel: ChannelOk): boolean => store.draft.quantity > 1 || sel.grandTotal > sel.orderTotal + sel.shippingCharged;
+/** Quoted by parts: the panel's amounts are the whole order's, and each part has its own in the Parts table. */
+export const byParts = computed(() => derived.value.mode === "parts");
+/** Pieces ordered: the quote's quantity, or every part's. */
+export const orderedCount = computed(() => (!byParts.value ? store.draft.quantity : result.value.ok ? (result.value.parts ?? []).reduce((n, p) => n + p.quantity, 0) : 0));
 
-/** What the selected channel takes from one piece at its price (its own fees, and the tax). Null while there is no price. */
+/** Whether the order total says more than the price beside it: several pieces at a price each, or a tax added on top. */
+export const hasOrderTotal = (sel: ChannelOk): boolean => (!byParts.value && store.draft.quantity > 1) || sel.grandTotal > sel.orderTotal + sel.shippingCharged;
+
+/** What the selected channel takes from one piece at its price (its own fees, and the tax), or from the order by parts. Null while there is no price. */
 export const charges = computed<{ fees: number; tax: number } | null>(() => {
   const sel = priced.value;
   if (!sel) return null;
-  const ch = derived.value.quoteInput.channels.find((c) => c.id === sel.id);
+  const ch = derived.value.quoteInput.channels.find((c) => c.id === sel.id), r = result.value;
+  if (ch && r.ok && r.parts) return orderCharges(ch, r.parts);
   const f = ch ? feeFor(ch, sel.price) : null;
   return { fees: f ? f.pctCents + f.fixedCents + f.shippingCents : sel.fees, tax: f ? f.taxCents : 0 };
 });

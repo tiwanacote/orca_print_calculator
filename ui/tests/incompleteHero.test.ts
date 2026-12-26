@@ -134,9 +134,9 @@ describe("quantities (C04)", () => {
     const el = await show(OrderControls);
     const r = derived.value.result;
     expect(r.ok && r.runs).toBe(4);
-    expect(r.ok && r.sparePieces).toBe(2); // 4 x 3 = 12 printed for 10 ordered
+    expect(r.ok && r.sparePieces).toBe(0); // 4 x 3 = 12 printed for 10 ordered; the 2 left over are not in the quote
     expect(txt(el.querySelector("[data-testid=qty-summary]"))).toContain("10 pieces ordered. 12 pieces printed (4 runs × 3 pieces per run).");
-    expect(txt(el.querySelector("[data-testid=spare-note]"))).toContain("2 spare pieces");
+    expect(txt(el.querySelector("[data-testid=spare-note]"))).toBe("2 spare pieces. Not counted in the price or the profit.");
   });
   test("copies are counted per run, not folded into pieces", async () => {
     load("ok");

@@ -124,8 +124,10 @@ describe("deriveQuote: host plates to engine input", () => {
   });
   test("units per set 4 and quantity 10 gives 2 spare pieces", () => {
     const s = settings();
-    const r = deriveQuote(input({ draft: { ...newDraft(s), unitsPerSet: 4, quantity: 10 } })).result;
-    expect(r.ok && r.sparePieces).toBe(2);
+    const spares = (draft: Partial<Draft>) => { const r = deriveQuote(input({ draft: { ...newDraft(s), unitsPerSet: 4, quantity: 10, ...draft } })).result; return r.ok && r.sparePieces; };
+    expect(spares({ spares: "charge" })).toBe(2);
+    expect(spares({ calculation: { calc: 8 } })).toBe(2); // a quote saved before the choice
+    expect(spares({})).toBe(0); // a new quote leaves them out
   });
   test("compared channels plus the selected one are priced; invalid channels are skipped and reported", () => {
     const s = settings();

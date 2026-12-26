@@ -69,7 +69,7 @@ describe("Costs panel: the rows add up to Cost per piece", () => {
     expect(after(total, selling)).toBe(true);
     expect(selling.querySelector("[data-section=sales]")).not.toBeNull();
     expect(txt(selling)).toContain("Selling");
-    expect(txt(selling)).toContain("Taken from the price, not part of the cost per piece.");
+    expect(txt(selling)).toContain("Taken from the price, not part of the cost.");
     expect(txt(selling.querySelector(".sec-title"))).toBe("Channel fees and tax"); // one name for it: the breakdown says "Channel fees" and "Tax"
     expect(minor(selling.querySelector("[data-amount]"))).toBeGreaterThan(0);
     // and it stays out of the sum
@@ -103,7 +103,7 @@ describe("Costs panel: the rows add up to Cost per piece", () => {
     load("ok");
     const el = await show(SectionsArea);
     expect(txt(el.querySelector("[data-section=filament] .sec-sum"))).toBe("401 g · 2 filamentos");
-    expect(txt(el.querySelector("[data-selling]"))).toContain("Sai do preço; não entra no custo por peça.");
+    expect(txt(el.querySelector("[data-selling]"))).toContain("Sai do preço; não entra no custo.");
     expect(txt(el.querySelector("[data-section=sales] .sec-title"))).toBe("Taxas do canal e imposto");
   });
 });

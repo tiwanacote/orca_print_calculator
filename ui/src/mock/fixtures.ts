@@ -17,10 +17,18 @@ const PETG = "Generic PETG (#12)";
 // The host never sends plate names or thumbnails (no Orca API for them yet): both stay null here too, as in
 // tests/contract/*.json, so the harness shows what Orca will show.
 export const plates = (): HostPlate[] => [
-  { index: 0, name: null, seconds: 8040, stale: false, thumb: null, slicedAt: AT(14, 32), source: "slice", fileName: null, consumption: "known", slots: [slot(1, PLA, 88, "#E8E8E8", 24), slot(2, PETG, 41, "#2E6FBF", 30, "PETG")] },
-  { index: 1, name: null, seconds: 9300, stale: false, thumb: null, slicedAt: AT(14, 33), source: "slice", fileName: null, consumption: "known", slots: [slot(1, PLA, 150, "#E8E8E8", 24)] },
-  { index: 2, name: null, seconds: 8700, stale: false, thumb: null, slicedAt: AT(14, 35), source: "slice", fileName: null, consumption: "known", slots: [slot(1, PLA, 80, "#E8E8E8", 24), slot(2, PETG, 42, "#2E6FBF", 30, "PETG")] },
+  { index: 0, name: null, seconds: 8040, stale: false, thumb: null, slicedAt: AT(14, 32), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 88, "#E8E8E8", 24), slot(2, PETG, 41, "#2E6FBF", 30, "PETG")] },
+  { index: 1, name: null, seconds: 9300, stale: false, thumb: null, slicedAt: AT(14, 33), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 150, "#E8E8E8", 24)] },
+  { index: 2, name: null, seconds: 8700, stale: false, thumb: null, slicedAt: AT(14, 35), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 80, "#E8E8E8", 24), slot(2, PETG, 42, "#2E6FBF", 30, "PETG")] },
 ];
+
+/** Plates whose pieces were counted, for a quote by parts: 12 of one part, a second part on its own plate, and one that mixes it with a third. */
+export const countedPlates = (which: readonly ("sku" | "clip" | "mixed")[]): HostPlate[] => {
+  const sku = { key: "5b1f0c2a9d3e", name: "SKU 3-452", pieces: 12, volumeMm3: 9200 }, clip = { key: "a07c44e1b6f2", name: "Clip", pieces: 30, volumeMm3: 1150 };
+  const of = { sku: [sku], clip: [clip], mixed: [{ key: "c93e5d7f1a48", name: "SKU 5-210", pieces: 4, volumeMm3: 8400 }, { ...clip, pieces: 10 }] };
+  const grams = { sku: 142, clip: 45, mixed: 62 }, seconds = { sku: 21600, clip: 7200, mixed: 9600 };
+  return which.map((k, index) => ({ ...plates()[0]!, index, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
+};
 
 export const spooler = (): SpoolerInfo => ({ url: "http://192.168.1.10:7912", presetToFilament: { [PLA]: 3 } });
 

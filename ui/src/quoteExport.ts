@@ -4,6 +4,8 @@
 import { count, date, money, percent, quoteNo, quoteTitle } from "./format";
 import { currentLocale, intlLocale, t } from "./i18n";
 import type { ChannelOk, QuoteOk, QuotePlate, QuoteTax } from "./engine/quote";
+import type { PartRow } from "./engine/parts";
+import { splitLargestRemainder } from "./engine/quoteCosts";
 import { taxOn } from "./engine/quotePricing";
 import { DEFAULT_ACCENT, cleanDetails, validAccent, validLogo } from "./state/sheet";
 import { taxLabel } from "./state/tax";
@@ -32,24 +34,13 @@ export type SheetSource = {
   details?: QuoteDetails; photo?: (id: string) => string;
 };
 
-/** Split `total` across `weights` so the parts sum exactly to `total` (largest remainder; ties to the earlier index). */
-export function splitLargestRemainder(total: number, weights: number[]): number[] {
-  const sum = weights.reduce((s, w) => s + w, 0);
-  const w = sum > 0 ? weights : weights.map(() => 1);
-  const den = BigInt(sum > 0 ? sum : w.length);
-  const exact = w.map((x) => BigInt(total) * BigInt(x));
-  const base = exact.map((e) => Number(e / den));
-  const order = exact.map((e, i) => ({ i, r: e % den })).sort((a, b) => (a.r === b.r ? a.i - b.i : a.r > b.r ? -1 : 1));
-  let left = total - base.reduce((s, x) => s + x, 0);
-  const out = [...base];
-  for (const { i } of order) { if (left <= 0) break; out[i] = (out[i] ?? 0) + 1; left--; }
-  return out;
-}
-
 const plateLabel = (p: QuotePlate): string => {
   const base = p.name ? t("plate.titleNamed", { n: p.index + 1, name: p.name }) : t("plate.title", { n: p.index + 1 });
   return p.copies > 1 ? `${base} × ${p.copies}` : base;
 };
+
+/** What a part is called on paper: its name; without one, the quote's title when it is the only part, else its plate. */
+export const partLabel = (p: PartRow, alone: boolean, title: string): string => p.name || (alone ? title : t("plate.title", { n: (p.plates[0] ?? 0) + 1 }));
 
 /** A hand-edited quotes.json can hold any JSON type: every text field goes through this before use. */
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -104,7 +95,9 @@ export function buildSheetModel(s: SheetSource): SheetModel {
   const loc = intlLocale();
   const m = (minor: number) => money(minor, s.currency, loc);
   const sel = s.selected;
-  const quantity = s.quantity;
+  const parts = s.result.parts; // a quote by parts: a row each, whatever the detail level says
+  const itemized = s.itemized && !parts;
+  const quantity = parts ? parts.reduce((n, p) => n + p.quantity, 0) : s.quantity;
   const title = quoteTitle(s, loc);
   const included = s.plates.filter((p) => p.include);
   const own = cleanDetails(s.details);
@@ -113,7 +106,11 @@ export function buildSheetModel(s: SheetSource): SheetModel {
     const photo = d.photo ? s.photo?.(d.photo) ?? "" : "";
     return { key, ...r, label: d.label ?? r.label, material: d.material ?? "", color: d.color ?? "", photo: validLogo(photo) ? photo : "" };
   };
-  const rows: SheetRow[] = s.itemized
+  const partRow = (p: PartRow): SheetRow[] => {
+    const c = p.channels.find((x) => x.id === sel.id);
+    return c?.ok ? [row(`part:${p.key}`, { label: partLabel(p, parts!.length === 1, title), qty: count(p.quantity, loc), unit: m(c.price), amount: m(c.orderTotal) })] : [];
+  };
+  const rows: SheetRow[] = parts ? parts.flatMap(partRow) : itemized
     ? splitLargestRemainder(sel.orderTotal, included.map((p) => s.result.plates.find((r) => r.index === p.index)?.totalMinor ?? 0))
       .map((amount, i) => row(String(included[i]!.index), { label: plateLabel(included[i]!), qty: "", unit: "", amount: m(amount) }))
     : [row("all", { label: title, qty: count(quantity, loc), unit: m(sel.price), amount: m(sel.orderTotal) })];
@@ -124,7 +121,7 @@ export function buildSheetModel(s: SheetSource): SheetModel {
     dateLabel: t("sheet.date"), dateValue: date(s.dateIso, loc),
     validLabel: t("sheet.validUntil"), validValue: days(s.sheet.validityDays) > 0 ? date(end, loc) : "",
     forLabel: t("sheet.for"), customer: s.customer, title,
-    quantityLine: s.itemized ? `${t("sheet.qty")} ${count(quantity, loc)}` : "", itemized: s.itemized,
+    quantityLine: itemized ? `${t("sheet.qty")} ${count(quantity, loc)}` : "", itemized,
     head: { item: t("sheet.item"), qty: t("sheet.qty"), unit: t("sheet.unitPrice"), amount: t("sheet.amount") },
     rows, subtotal: { label: t("sheet.subtotal"), value: m(sel.orderTotal) },
     shipping: sel.shippingCharged > 0 ? { label: t("sheet.shipping"), value: m(sel.shippingCharged) } : null,

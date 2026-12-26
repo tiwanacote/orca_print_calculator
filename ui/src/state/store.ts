@@ -10,11 +10,12 @@ import { defaultSettings, keepPlateControls, mergeSettings, newDraft, resetNames
 import { deriveQuote, failedDerive, pruneSlotSpools, safeDigits } from "./derive";
 import { changeDraft } from "./draftUndo";
 import { keepManual } from "./manual";
+import { carryParts, editPart } from "./parts";
 import { revisionOf, settleReadReceipt, stable } from "./dirty";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import { parseQuotes } from "./validate";
 import { spoolmanFetch } from "../spoolmanFetch";
-import type { Draft, HostInfo, HostPlate, HostState, OverridableKey, Defaults, SavedQuote, Settings, SpoolerInfo, SpoolmanData, SpoolmanState, View } from "./types";
+import type { Draft, HostInfo, HostPlate, HostState, OverridableKey, Defaults, PartEdit, PlateControl, SavedQuote, Settings, SpoolerInfo, SpoolmanData, SpoolmanState, View } from "./types";
 
 export type Status = "loading" | "ready" | "error";
 const EMPTY_HOST: HostInfo = { projectName: null, printerModel: null, printerVendor: null, pluginVersion: "" };
@@ -184,10 +185,12 @@ export function patchPricing(patch: (s: Settings) => Partial<Pick<Settings, "pri
   }
   patchSettings(patch);
 }
-export const setPlateControl = (index: number, patch: Partial<{ include: boolean; copies: number }>): void => {
+export const setPlateControl = (index: number, patch: Partial<PlateControl>): void => {
   const cur = store.draft.plates[index] ?? { include: true, copies: 1 };
   patchDraft({ plates: { ...store.draft.plates, [index]: { ...cur, ...patch } } });
 };
+/** A part's name or ordered quantity in this quote. */
+export const setPart = (key: string, patch: PartEdit): void => { store.draft = editPart(store.draft, key, patch); };
 /** An edit in the calculator is a per-quote override; editing back to the default removes the key (§7.2). */
 export function setOverride<K extends OverridableKey>(key: K, value: Defaults[K]): void {
   const rest = { ...store.draft.overrides };
@@ -215,10 +218,13 @@ export const resetDraft = (): void => { closePreview(); store.draft = newDraft(s
 export function setPlates(plates: HostPlate[], deleted?: number): void {
   if (store.preview && store.previewQuote && plates.length) { store.pendingPlates = plates; return; }
   // manual entries are not the slice's: they stay, numbered after the new plates
+  const was = store.draft.frozenPlates ?? store.plates;
   const kept = keepManual(plates, store.plates, deleted === undefined ? store.draft.plates : shiftPlateControls(store.draft.plates, deleted), deleted);
   store.plates = kept.plates;
   store.pendingPlates = null;
-  store.draft = { ...store.draft, plates: keepPlateControls({ ...store.draft, plates: kept.controls }, kept.plates) };
+  const draft = { ...store.draft, plates: keepPlateControls({ ...store.draft, plates: kept.controls }, kept.plates) };
+  // Entries were renumbered with their controls and have no counted parts; the sliced plates move only when one was deleted.
+  store.draft = { ...draft, ...carryParts(draft, was, kept.plates) };
 }
 /** Plates read on request (import, Refresh): an open saved quote keeps its own; they wait behind "Use it" like a live slice. */
 export function offerPlates(plates: HostPlate[]): void {

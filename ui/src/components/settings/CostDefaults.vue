@@ -40,7 +40,7 @@ const modes = (): { value: string; label: string }[] => [
     <PercentField :model-value="d.failureBp" :label="t('field.failure')" :max="9500" @update:model-value="set('failureBp')($event)" />
     <SelectField :model-value="d.failureMode" :label="t('field.failureMode')" :options="modes()" @update:model-value="(v) => patchDefaults({ failureMode: v as Defaults['failureMode'] })" />
     <MoneyField :model-value="d.laborPerHourMinor" :label="t('field.laborRate')" :digits="digits" :currency="currency" :step="major" :unit="UNIT.hour" nullable @update:model-value="(v) => patchDefaults({ laborPerHourMinor: v })" />
-    <NumberField :model-value="d.laborMinutes" :label="t('field.laborMinutes')" :scale="1" :step="5" :max="6000" :unit="UNIT.minute" :helper="t('field.laborMinutesHelp')" @update:model-value="set('laborMinutes')($event)" />
+    <NumberField :model-value="d.laborMinutes" :label="t('field.laborMinutesPlate')" :scale="1" :step="5" :max="6000" :unit="UNIT.minute" :helper="t('field.laborMinutesPlateHelp')" @update:model-value="set('laborMinutes')($event)" />
     <NumberField :model-value="d.setupMinutes" :label="t('field.setupMinutes')" :scale="1" :step="5" :max="6000" :unit="UNIT.minute" :helper="t('field.setupHelp')" @update:model-value="set('setupMinutes')($event)" />
   </div>
     <div class="checks">

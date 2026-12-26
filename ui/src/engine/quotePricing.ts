@@ -183,11 +183,11 @@ const prettyOutside = (zones: Zones, p: number, mode: PrettyMode): number => {
 };
 const ceilDiv = (a: number, b: number) => Number((BigInt(a) + BigInt(b) - 1n) / BigInt(b));
 /** round(profit * 10000 / price) half-up toward +inf, same rounding as the engine's marginAt. */
-const marginBpOf = (profit: number, price: number) => {
+export const marginBpOf = (profit: number, price: number) => {
   const n = 2n * BigInt(profit) * 10000n + BigInt(price), d = 2n * BigInt(price);
   return Number(n / d - (n % d < 0n ? 1n : 0n));
 };
-const signedMulDiv = (a: number, b: number, c: number) => Math.sign(a) * mulDivRound(Math.abs(a), b, c);
+export const signedMulDiv = (a: number, b: number, c: number) => Math.sign(a) * mulDivRound(Math.abs(a), b, c);
 
 /** Discounted, settled price, raised to the minimum-order per-piece price when the order is too small. */
 function choosePrice(ch: QuoteChannel, zones: Zones, x: PricingContext, suggested: number) {

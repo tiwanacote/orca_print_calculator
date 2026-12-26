@@ -21,7 +21,9 @@ beforeEach(() => en());
 afterEach(() => { app?.unmount(); root?.remove(); app = null; root = null; });
 
 const r = (): QuoteOk => { const x = result.value; if (!x.ok) throw new Error("expected a quote"); return x; };
-const pieces = (unitsPerSet: number, quantity: number) => load("ok", { draft: (d) => ({ ...d, unitsPerSet, quantity }) });
+// the rule quotes were saved with before "Charge for spare pieces": the spares' cost comes off the profit
+const pieces = (unitsPerSet: number, quantity: number) => load("ok", { draft: (d) => ({ ...d, unitsPerSet, quantity, calculation: { calc: CALC_VERSION } }) });
+const fresh = (unitsPerSet: number, quantity: number) => load("ok", { draft: (d) => ({ ...d, unitsPerSet, quantity }) });
 const olderCalc = () => { store.draft.frozenInput = { ...JSON.parse(JSON.stringify(derived.value.quoteInput)), calc: MARKUP_CALC }; };
 
 describe("Costs panel totals", () => {
@@ -82,6 +84,34 @@ describe("price with the spare pieces charged", () => {
     const el = await show(OrderControls);
     expect(el.querySelector("[data-testid=price-with-spares]")).toBeNull();
     expect(txt(el.querySelector(".oc-spare"))).toContain("Their costs, including extras set to Each piece, are included in this order.");
+  });
+});
+
+describe("Charge for spare pieces, on a new quote", () => {
+  const box = (el: HTMLElement) => el.querySelector<HTMLInputElement>("[data-testid=charge-spares] input");
+  const note = (el: HTMLElement) => txt(el.querySelector("[data-testid=spare-note]"));
+  test("off: the spares are counted, and in neither the price nor the profit", async () => {
+    fresh(4, 1);
+    const el = await show(OrderControls);
+    expect(box(el)!.checked).toBe(false);
+    expect(note(el)).toBe("3 spare pieces. Not counted in the price or the profit.");
+    expect(r().spareCost).toBe(0);
+    expect(el.querySelector("[data-testid=price-with-spares]")).toBeNull();
+  });
+  test("on: the pieces ordered pay for the whole run", async () => {
+    fresh(4, 1);
+    const el = await show(OrderControls);
+    const alone = r().orderCost;
+    box(el)!.click(); await nextTick();
+    expect(derived.value.quoteInput.spares).toBe("charge");
+    expect(note(el)).toBe("3 spare pieces. Cost included in the price.");
+    expect(r().orderCost).toBeGreaterThan(alone * 3);
+    box(el)!.click(); await nextTick();
+    expect(r().orderCost).toBe(alone);
+  });
+  test("nothing to choose with one piece per run", async () => {
+    fresh(1, 3);
+    expect(box(await show(OrderControls))).toBeNull();
   });
 });
 

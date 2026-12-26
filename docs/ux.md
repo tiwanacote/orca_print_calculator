@@ -440,6 +440,7 @@ type HostSlot = { n: number; preset: string; grams: number | null; color: string
 type HostPlate = {
   index: number; name: string | null; seconds: number | null; stale: boolean; thumb: string | null /* data: URI */;
   slicedAt: string | null /* ISO time the host captured it */; source: "slice" | "file"; fileName: string | null; slots: HostSlot[];
+  parts: { key: string; name: string; pieces: number; volumeMm3: number | null }[] | null; // the pieces on it, equal ones grouped; null when they could not be counted
 };
 ```
 
@@ -490,6 +491,7 @@ type PlateSnapshot = {
     priceSource?: "spool" | "filament" | "preset" | "manual" | null;
     gramsKnown?: boolean; priceKnown?: boolean;
   })[];
+  parts?: { key: string; name: string; pieces: number; volume: number }[];
 };
 type SavedQuote = {
   id: string; no: number; createdAt: string; updatedAt: string; needsReview?: boolean;
@@ -501,7 +503,9 @@ type SavedQuote = {
 type Draft = {
   quoteId: string | null; title: string; customer: string; note: string;
   channelId: string; quantity: number; unitsPerSet: number;
-  plates: Record<number, { include: boolean; copies: number }>;
+  mode?: "plate" | "parts"; spares?: "ignore" | "charge";     // absent: automatic, and what the quote was saved with
+  parts?: Record<string, { name?: string; quantity?: number }>; // typed for a part, by its key
+  plates: Record<number, { include: boolean; copies: number; pieces?: number; own?: { name?: string; quantity?: number } }>;
   overrides: Partial<Record<OverridableKey, unknown>>;       // keys of Defaults the user changed for this quote
   extras: QuoteExtra[]; discountTiers: DiscountTier[];
   frozenPlates: PlateSnapshot[] | null;                      // set when a saved quote is open
@@ -590,8 +594,21 @@ chip] [Help]`. (UX fixes: the language select left the header; it is only in Set
 Project name · 3 plates · 6h 14m · 296 g                     [↻ Refresh] [⇪ Import sliced file]
 [InlineAlert warn if any stale] [InlineAlert info if source is imported file]
 [plate grid]
-One run of these plates makes [− 1 +] piece(s)        (pieces per set; Draft.unitsPerSet)
+One run of these plates makes [− 1 +] piece(s)        (pieces per set; Draft.unitsPerSet; by plate only)
 ```
+
+**Quote by: Plate | Part** (`Segmented`, first row of the panel; `Draft.mode`, absent until picked). Automatic until then
+(`autoMode`, `state/parts.ts`): by part when Orca's included plates were all counted and each holds one part, else by plate.
+In both modes each card lists the parts the host counted, one per line with its pieces. They are read-only: they change in Orca,
+with a new slice. By part the card has no Copies stepper, and only a plate nobody counted (a manual entry, or one Orca could not
+tell) has a pieces stepper: it is one part of its own, 1 piece until typed, and says so. A mixed plate carries `parts.mixed`: its cost
+is split by volume (`parts.mixedCount`: by number of pieces, when a volume is not known).
+
+**PartsTable** (`price/PartsTable.vue`, its own panel under Plates, by part only): one row per part of the included plates, in the
+order Part (name field), Price each, Ordered (stepper), Profit each, Total, Total profit; a "Whole order" row closes it. Under
+the name, small: pieces per plate, sale and profit per hour of printing, and its volume discount. Under 720 px of panel each row
+becomes a block with a caption over each figure. Its footer holds **Charge for spare pieces**. The first quantity is the pieces on
+the plates; a new slice keeps names and quantities by the part's key, else by its name.
 
 Title row: project name `--opc-fs-xl` 600 (falls back to "Untitled project"), meta `.num .muted` sums of
 included plates (time = Σ seconds × copies, grams = Σ × copies). Refresh = `get_state` + `spoolman_fetch`.
@@ -687,8 +704,9 @@ show; a footer text button "Save as defaults" appears only when the section has 
   depreciationEnabled). Printer-scoped fields show helper "Saved for {model}" and have no override dot.
   Summary: `Energy {energy} · Machine {depreciation+maintenance+fixed} · Failures {failure}` (zero parts omitted;
   all zero → "Not counted").
-- **Labor**: Labor rate (money/h), Hands-on time per run (min), Setup time per order (min). Helper under setup:
+- **Labor**: Labor rate (money/h), Hands-on time per plate (min; charged for every plate printed, copies included), Setup time per order (min). Helper under setup:
   "Charged once per order, spread over the quantity." Summary `{laborMinutes} min · {labor+setup}`.
+  A quote saved before `laborPer` existed charges the time once per run and its field still says "per run".
 - **Extras and accessories** (`ExtrasEditor`): rows grid `minmax(0,2fr) 120px 88px 132px 24px`: Name (text,
   required), Unit cost (money), Quantity (scale 1000, 3 decimals), Applies to (select: "Each piece" / "Each
   plate copy" / "Once per order"), remove (`trash`, undo toast). Under the rows: `[+ Extra]` opens a Popover menu
@@ -729,8 +747,10 @@ PriceSummary, top to bottom:
    box. The box still takes up to 1000%; above 500% the slider rests at its end and the value stays. The Settings markup
    has it too; the first-run checklist does not (its field is 128 px wide).
    Margin carries override dot/reset against defaults (quantity has no default; no dot). Under the quantity
-   stepper, when `result.sparePieces > 0`: sm muted `.num` line `price.spare` ("3 spare pieces") with `title`
-   `price.spareWhy`: one run makes `unitsPerSet` pieces, so the order prints the extras and pays for them.
+   stepper, with more than one piece per run: the checkbox **Charge for spare pieces** (`Draft.spares`, off at first) and, when
+   there are any, `price.spare` ("3 spare pieces") with where their cost is: in neither the price nor the profit (`spares.out`), or in
+   the price (`spares.in`: the ordered pieces pay for whole runs). A quote saved without `spares` keeps the older rule and note
+   (`price.spareCost`: their cost comes off the profit) until the box is touched. By part the quantity and the checkbox are in PartsTable.
 2. Hero label (`id="price-title"`, sm muted): "Suggested price · per piece" (incomplete: "Suggested price
    (incomplete) · per piece").
 3. **Hero number**: `selected.price` formatted, `--opc-fs-price` 600 `--opc-price` `.num`. The only amber.
@@ -776,6 +796,8 @@ PriceDetails (each a flush `Section`, open state remembered):
   selects; whole row clickable by delegation). Dead zones present → `info` icon after the name with `title`
   and sr text "Fee step: {from}–{until} earns less". Problem rows: price cell spans the rest: muted problem text.
   Prices here are fg 500, never amber. Margin < 0 in `--opc-bad`.
+- By part the panel speaks of the whole order: the hero is the sum of the rows before shipping and tax, "Profit" is the order's, the
+  breakdown and the Costs panel add up to "Cost of this order", and BatchTable is only the discount tiers (each part's quantity picks its own).
 - **BatchTable** "Batch pricing" (open if quantity > 1 or tiers exist): rows = `batchTable`; columns: Quantity,
   Discount, Unit cost, Unit price (selected channel), Order total, Order profit, Unit margin. The Discount cell
   shows the **effective** discount (`effectiveDiscountBp`, what the customer gets after rounding) and, when it
@@ -1062,7 +1084,7 @@ says the same state with Retry and Settings instead of the first-time "Set up Sp
 
 Quantities: the order controls say **Pieces ordered**; each plate's stepper is labelled **Copies per run**; under the quantity, when
 it is more than one piece, more than one piece per run, or a plate has extra copies, a line gives the engine's own composition:
-`10 pieces ordered. 12 pieces printed (4 runs × 3 pieces per run).` The spare note reports two pieces. An
+`10 pieces ordered. 12 pieces printed (4 runs × 3 pieces per run).` The spare note reports two pieces, charged or not. An
 exact multiple reports zero spares. The line also gives,
 only with extra copies, "Each run prints N plates (copies counted)" (the sum of included plates' copies). Copies never fold into
 pieces.
@@ -1219,7 +1241,7 @@ Scope: D = default (overridable per quote), P = printer profile, S = preset, Q =
 | failureIncludesMachine | field.failureMachine | — | bool | checkbox | — | — | — | D |
 | depreciationEnabled | field.depreciation | — | bool | checkbox | — | — | — | D |
 | laborPerHourMinor | field.laborRate | money/h | minor | parseMoney | 1 major | 0 | — | D, nullable |
-| laborMinutes | field.laborMinutes | min | int | parseScaled ×1 | 5 | 0 | 6000 | D |
+| laborMinutes | field.laborMinutesPlate | min | int | parseScaled ×1 | 5 | 0 | 6000 | D |
 | setupMinutes | field.setupMinutes | min | int | parseScaled ×1 | 5 | 0 | 6000 | D |
 | targetMarginBp | field.margin | % | bp | parseScaled ×100 | 100 | 0 | 9500 | D |
 | pretty | field.pretty | — | PrettyMode | select, options = `PRETTY_MODES` (§12.13) | — | — | — | D |
@@ -1848,6 +1870,8 @@ explicit whitelist object (`SheetModel`), never by hiding fields of the internal
 └──────────────────────────────────────────────────────────────┘
 ```
 
+- **Quote by part**: one line per part (name, else the quote's title when it is the only part, else its plate): quantity, unit price,
+  amount. There is no Itemized/Summary choice.
 - **Summary mode** (default): one line: title, quantity, unit price (`selected.price`), amount (`price × q`).
 - **Itemized mode**: one line per included plate (`Plate n — name` or plate name, `× copies` when > 1) with
   amount only; amounts are the goods total (`price × q`) split by `PlateRow.totalMinor` share, largest-remainder
@@ -1901,7 +1925,9 @@ line:
 
 | kind | item | per_piece | per_order |
 |---|---|---|---|
-| `plate` | plate label (one row per included plate) | unit cost of the plate | `totalMinor × runs` |
+| `part`, `part_cost`, `part_profit` | the part's name; by part only, with the part's own `quantity` | price, cost and profit of one | the same for the quantity |
+| `plate` | plate label (one row per included plate) | the plate's share of one piece (before calc 4, its unit cost) | its cost for the pieces charged: whole runs, or the share of the last one the order uses |
+| `plate_labor` | Labor, when it is charged once per run and so is not in the plate rows | `perPiece` | `perOrder` |
 | `cost` | each `QuoteLine.id` label in the export language | `perPiece` | `perOrder` |
 | `cost_total` | Cost per piece | `unitCostAtQuantity` | `orderCost` |
 | `fee` | Channel fees | fee excl. tax | × q |
@@ -1912,6 +1938,8 @@ line:
 | `total` | Total | — | `grandTotal` |
 | `profit` | Profit | `profit` | `orderProfit` |
 | `margin` | Margin | percent with 1 decimal, no `%` | — |
+
+By part there is no one piece: only the `part` rows and `margin` fill `per_piece`, `quantity` is every piece ordered, and `price` is the subtotal.
 
 Formula-injection guard: any text cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'`.
 

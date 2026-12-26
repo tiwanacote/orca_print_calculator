@@ -29,7 +29,7 @@ You can keep 20 designs of up to 1 MB each. The one selected in Settings is the 
 | `payment`, `footer`, `made` | Payment terms, footer note, "Made with Orca Print Calculator" |
 | `lang` | The language code, for `<html lang="{{lang}}">` |
 
-`{{#rows}} … {{/rows}}` repeats once per row. Inside it: `label`, `qty`, `unit`, `amount`, `material`, `color`, `photo`. An itemized quote has one row per plate, without `qty` and `unit`. A summary has one row.
+`{{#rows}} … {{/rows}}` repeats once per row. Inside it: `label`, `qty`, `unit`, `amount`, `material`, `color`, `photo`. A quote by part has one row per part, with every value, and is never itemized. A quote by plate has one row per plate without `qty` and `unit` when itemized, and a single row in a summary.
 
 `{{labels.name}}` prints a caption in the language of the plugin: `for`, `date`, `validUntil`, `item`, `qty`, `unitPrice`, `amount`, `material`, `color`, `subtotal`, `shipping`, `total`, `payment`.
 

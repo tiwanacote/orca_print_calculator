@@ -8,7 +8,9 @@ import { t } from "../../i18n";
 import { plateGrams, plateSeconds } from "../../state/completeness";
 import { savedOf } from "../../state/dirty";
 import { isManual, openManualEntry } from "../../state/manual";
-import { currency, derived, locale, store } from "../../state/store";
+import { MAX_PIECES, isOwn, ownKey } from "../../state/parts";
+import { plateShares } from "../../engine/parts";
+import { currency, derived, locale, setPlateControl, store } from "../../state/store";
 import type { HostPlate, PlateSnapshot, SlotMatchView } from "../../state/types";
 import { OuiIcon, OuiThumb } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
@@ -46,6 +48,16 @@ watch(() => pickRequest.seq, () => { if (pickRequest.plate === props.plate.index
 const partial = computed(() => !!props.row && (seconds.value === null || totalGrams.value === null));
 // calc 4, several pieces per run: this plate's share of one piece, so the plate that drives the cost stands out
 const perPiece = computed(() => (props.include && props.row && store.draft.unitsPerSet > 1 && (derived.value.quoteInput.calc ?? LEGACY_CALC) >= PIECE_CALC ? props.row.pieceMinor : null));
+const byParts = computed(() => derived.value.mode === "parts");
+/** The parts on the plate, under the names this quote gives them. Their count is OrcaSlicer's: it changes there, not here. */
+const parts = computed(() => {
+  const names = new Map((derived.value.quoteInput.parts ?? []).map((p) => [p.key, p.name]));
+  return (derived.value.snapshots.find((p) => p.index === props.plate.index)?.parts ?? []).map((p) => ({ ...p, name: names.get(p.key) ?? p.name }));
+});
+const counted = computed(() => parts.value.filter((p) => !isOwn(p.key)));
+/** By parts, a plate nobody counted (a manual entry, or one Orca could not tell) is one part whose pieces are typed here. */
+const own = computed(() => (byParts.value ? parts.value.find((p) => p.key === ownKey(props.plate.index)) : undefined));
+const mixed = computed(() => (byParts.value && props.include && parts.value.length > 1 ? t(plateShares({ parts: parts.value }).byCount ? "parts.mixedCount" : "parts.mixed") : ""));
 const unpriced = computed(() => props.include && props.matches.some((m) => m.pricePerKg === null));
 
 async function toggle(slotN: number): Promise<void> {
@@ -75,11 +87,16 @@ async function toggle(slotN: number): Promise<void> {
         <span class="num" :class="{ gap: totalGrams === null }">{{ totalGrams !== null ? grams(totalGrams, locale) : t("breakdown.unknown.grams") }}</span>
         <template v-if="provenance"><span class="sep" aria-hidden="true"> · </span><span class="prov" :title="provenance">{{ provenance }}</span></template>
       </p>
+      <p v-if="own && !manual" class="oui-meta what" data-testid="plate-uncounted">{{ t("parts.uncounted") }}</p>
     </div>
     <div class="chips"><!-- DOM order = visual order: checkbox, chips, copies -->
       <FilamentChip v-for="m in matches" :key="m.slot.n" :slot="m.slot" :match="m" :aria-expanded="open ? 'true' : 'false'" :aria-controls="open ? id : undefined" @toggle="toggle(m.slot.n)" />
     </div>
-    <div class="copies">
+    <div v-if="own" class="copies">
+      <span class="oui-meta" aria-hidden="true">{{ t("parts.piecesShort") }}</span>
+      <Stepper :model-value="own.pieces" :min="1" :max="MAX_PIECES" :label="t('parts.pieces', { name: own.name || title, n })" @update:model-value="(v) => setPlateControl(plate.index, { pieces: v })" />
+    </div>
+    <div v-else-if="!byParts" class="copies">
       <span class="oui-meta cp-lbl" aria-hidden="true">{{ t("plate.copiesLabel") }}</span><span class="oui-meta cp-x" aria-hidden="true" :title="t('plate.copiesLabel')">{{ t("plate.copiesShort") }}</span>
       <Stepper :model-value="copies" :min="1" :max="999" :label="t('plate.copies', { n })" @update:model-value="(v) => emit('update:copies', v)" />
     </div>
@@ -93,6 +110,10 @@ async function toggle(slotN: number): Promise<void> {
       <p v-else-if="include && copies > 1" class="oui-meta num">{{ t("plate.costTimes", { n: copies }) }}</p>
       <p v-if="perPiece !== null" class="oui-meta num" data-testid="plate-per-piece">{{ t("plate.perPiece", { amount: money(perPiece, currency, locale) }) }}</p>
     </div>
+    <ul v-if="counted.length" class="plist" :aria-label="t('parts.title')" data-testid="plate-parts">
+      <li v-for="p in counted" :key="p.key"><span class="pn" :title="p.name">{{ p.name }}</span><span class="num oui-strong">{{ t("qty.pieces", { n: p.pieces }) }}</span></li>
+    </ul>
+    <p v-if="mixed" class="oui-meta mixed" data-testid="plate-mixed"><OuiIcon :icon="I.info" :size="14" /><span>{{ mixed }}</span></p>
     <div v-if="open" :id="id" ref="list" class="rows">
       <MaterialRow v-for="m in matches" :key="m.slot.n" :match="m" />
     </div>
@@ -101,14 +122,14 @@ async function toggle(slotN: number): Promise<void> {
 
 <style scoped>
 /* One plate is one row of the Plates panel: what it is, its filaments, how many copies, what it costs. */
-.card { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto minmax(84px, auto); grid-template-areas: "inc thumb main chips copies side" "rows rows rows rows rows rows";
+.card { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto minmax(84px, auto); grid-template-areas: "inc thumb main chips copies side";
   align-items: center; gap: var(--oui-s2) var(--oui-s3); padding: var(--oui-s3) var(--oui-s4); }
 /* narrower Plates panel: the filaments take a line of their own under the name, so the stepper and the cost keep their column */
 @container plates (max-width: 899px) {
-  .card { grid-template-columns: auto auto minmax(0, 1fr) auto minmax(84px, auto); grid-template-areas: "inc thumb main copies side" ". . chips chips chips" "rows rows rows rows rows"; }
+  .card { grid-template-columns: auto auto minmax(0, 1fr) auto minmax(84px, auto); grid-template-areas: "inc thumb main copies side" ". . chips chips chips"; }
 }
 @container plates (max-width: 519px) {
-  .card { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "inc thumb main side" ". . chips chips" ". . copies copies" "rows rows rows rows"; }
+  .card { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "inc thumb main side" ". . chips chips" ". . copies copies"; }
 }
 .inc { grid-area: inc; }
 .thumb { grid-area: thumb; }
@@ -116,7 +137,14 @@ async function toggle(slotN: number): Promise<void> {
 .chips { grid-area: chips; }
 .copies { grid-area: copies; }
 .side { grid-area: side; }
-.rows { grid-area: rows; }
+/* What goes under the card's first lines takes the next free rows, in this order: an area of its own would leave its gap on cards without it. */
+.plist { grid-column: 3 / -1; display: grid; grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr); gap: 2px var(--oui-s5); margin: 0; padding: var(--oui-s2) var(--oui-s3); list-style: none; background: var(--oui-inset); border-radius: var(--oui-radius); }
+.plist li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; }
+.pn { min-width: 0; overflow-wrap: anywhere; }
+.mixed { grid-column: 3 / -1; display: flex; gap: 6px; white-space: normal; }
+.mixed > :first-child { flex: none; margin-top: 2px; }
+.what { white-space: normal; overflow-wrap: anywhere; }
+.rows { grid-column: 1 / -1; }
 .thumb { border-radius: var(--oui-radius-lg); }
 .main { display: grid; gap: 1px; min-width: 0; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--oui-s2); min-width: 0; }

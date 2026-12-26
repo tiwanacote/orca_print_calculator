@@ -83,7 +83,8 @@ export function isDirty(): boolean {
 /** What the user typed or chose in a draft, minus plate controls still at their defaults (the list creates those on its own). */
 const workOf = (d: Draft) => ({
   title: d.title, customer: d.customer, note: d.note, channelId: d.channelId, quantity: d.quantity, unitsPerSet: d.unitsPerSet,
-  plates: Object.fromEntries(Object.entries(d.plates).filter(([, c]) => !(c.include && c.copies === 1))),
+  plates: Object.fromEntries(Object.entries(d.plates).filter(([, c]) => !(c.include && c.copies === 1 && !c.pieces && !c.own))),
+  mode: d.mode, parts: d.parts, spares: d.spares,
   overrides: d.overrides, extras: d.extras, discountTiers: d.discountTiers, frozenPlates: d.frozenPlates, frozenInput: d.frozenInput ?? null,
 });
 

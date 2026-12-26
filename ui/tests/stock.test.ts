@@ -114,11 +114,14 @@ describe("stock in the calculator extras", () => {
     await flush();
     expect(lines(root)).toEqual(["In stock: 5"]);
   });
-  test("per piece counts spare pieces printed (runs x units per set)", async () => {
-    patchDraft({ quantity: 5, unitsPerSet: 4, extras: [row("Ring", "piece")] });
+  test("per piece counts spare pieces printed (runs x units per set) only when the quote charges them", async () => {
+    patchDraft({ quantity: 5, unitsPerSet: 4, spares: "charge", extras: [row("Ring", "piece")] });
     const root = mount(ExtrasEditor);
     await flush();
     expect(lines(root)).toEqual(["In stock: 5 | Needs 8, 5 in stock"]);
+    patchDraft({ spares: "ignore" });
+    await flush();
+    expect(lines(root)).toEqual(["In stock: 5"]);
   });
   test("per order and per plate warn on qty; untracked shows nothing", async () => {
     patchDraft({ quantity: 50, extras: [row("Box", "order"), row("Magnet", "plate", 9000), row("Screw", "piece"), row("Custom", "piece")] });

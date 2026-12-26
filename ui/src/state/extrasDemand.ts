@@ -1,16 +1,30 @@
 // How much of each catalog extra a quote consumes, to compare with the units on hand (read-only: nothing is deducted
-// here or in any other service). Pure. Per piece: every piece printed (spares included). Per plate: the copies of the
-// included plates, once per run. Per order: once.
+// here or in any other service). Pure. Per piece: every piece printed (spares included when the quote charges them). Per plate:
+// every print of an included plate, a partial one too. Per order: once.
+import { partsProduction } from "../engine/parts";
 import type { CatalogExtra, HostSlot, QuoteExtra, QuoteInput, SlotMatchView, SpoolmanData } from "./types";
 
 export type ProductionPlan = { pieces: number; copies: number; runs: number };
 
-/** Runs, pieces printed and plate copies per run, read from the quote's own input (the same numbers the engine prices). */
-export function planOf(input: { plates: readonly Pick<QuoteInput["plates"][number], "include" | "copies">[]; quantity: number; unitsPerSet?: number }): ProductionPlan {
+/** Runs, pieces printed and plate copies per run, read from the quote's own input (the same numbers the engine prices).
+ *  By parts, each plate is printed as often as its parts need: one "run" of all those prints. */
+export function planOf(input: { plates: readonly Pick<QuoteInput["plates"][number], "include" | "copies">[]; quantity: number; unitsPerSet?: number } & Partial<Pick<QuoteInput, "mode" | "parts" | "spares">>): ProductionPlan {
+  if (input.mode === "parts") {
+    const { prints, pieces } = partsProduction(input as QuoteInput);
+    return { pieces, copies: [...prints.values()].reduce((sum, n) => sum + wholePrints(n), 0), runs: 1 };
+  }
   const unitsPerSet = Math.max(1, input.unitsPerSet ?? 1);
   const runs = Math.max(1, Math.ceil(Math.max(1, input.quantity) / unitsPerSet));
   const copies = input.plates.reduce((sum, p) => sum + (p.include ? p.copies : 0), 0);
-  return { pieces: runs * unitsPerSet, copies, runs };
+  return { pieces: input.spares === "ignore" ? Math.max(1, input.quantity) : runs * unitsPerSet, copies, runs };
+}
+/** A mixed plate's shares add up to a whole number only within float noise. */
+const wholePrints = (n: number): number => Math.ceil(n - 1e-6);
+/** Prints of the plate the filament is for: a partial last print uses only its pieces' share. */
+function printsOf(input: Parameters<typeof planOf>[0]): (p: StockPlate) => number {
+  if (input.mode === "parts") { const { prints } = partsProduction(input as QuoteInput); return (p) => prints.get(p.index) ?? 0; }
+  const runs = input.spares === "ignore" ? Math.max(1, input.quantity) / Math.max(1, input.unitsPerSet ?? 1) : planOf(input).runs;
+  return (p) => p.copies * runs;
 }
 
 /** Quantity (E3, same scale as the catalog's stock) one row needs. */
@@ -46,11 +60,11 @@ type StockView = Pick<SlotMatchView, "filamentId" | "stockUnverified"> & Partial
  * in the comparison has a known remaining weight. Read-only, like the extras check.
  */
 export function filamentShortages(
-  input: { plates: StockPlate[]; quantity: number; unitsPerSet?: number },
+  input: { plates: StockPlate[]; quantity: number; unitsPerSet?: number } & Partial<Pick<QuoteInput, "mode" | "parts" | "spares">>,
   matches: Readonly<Record<number, readonly StockView[]>>,
   data: { filaments: readonly (Pick<SpoolmanData["filaments"][number], "id" | "name"> & Partial<Pick<SpoolmanData["filaments"][number], "vendor" | "material">>)[]; spools: readonly { id?: number; filamentId: number; archived: boolean; remainingWeight?: number | null }[] },
 ): FilamentShort[] {
-  const { runs } = planOf(input);
+  const prints = printsOf(input);
   const need = new Map<string, { filamentId: number; spoolId?: number; mg: number }>();
   for (const p of input.plates) {
     if (!p.include) continue;
@@ -60,7 +74,7 @@ export function filamentShortages(
       const spoolId = v.spoolPinned && typeof v.spoolId === "number" ? v.spoolId : undefined;
       const key = spoolId === undefined ? `f${v.filamentId}` : `s${spoolId}`;
       const row = need.get(key) ?? { filamentId: v.filamentId, ...(spoolId === undefined ? {} : { spoolId }), mg: 0 };
-      need.set(key, { ...row, mg: row.mg + s.gramsMg * p.copies * runs });
+      need.set(key, { ...row, mg: row.mg + Math.round(s.gramsMg * prints(p)) });
     }
   }
   const known = (w: number | null | undefined): w is number => typeof w === "number" && Number.isFinite(w);

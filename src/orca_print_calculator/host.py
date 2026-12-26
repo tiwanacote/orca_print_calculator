@@ -184,12 +184,46 @@ def slots_from(fields, slots, presets=(), at_start=()):
     return rows
 
 
-def plate(index, seconds, slots, source, file_name=None, consumption=None):
+def plate(index, seconds, slots, source, file_name=None, consumption=None, parts=None):
     """`consumption`: "known" (a slot reported a weight), "zero" (the file states 0 g) or "missing" (no usable weight
-    data: the UI must not price it as free filament). Left unset it follows `slots`."""
+    data: the UI must not price it as free filament). Left unset it follows `slots`.
+    `parts`: core.group_parts rows, or None when the pieces could not be counted (the user types them)."""
     return {"index": index, "name": None, "seconds": seconds, "stale": False, "thumb": None,
             "slicedAt": _now() if source == "slice" else None, "source": source, "fileName": file_name,
-            "slots": slots, "consumption": consumption or ("known" if slots else "missing")}
+            "slots": slots, "consumption": consumption or ("known" if slots else "missing"), "parts": parts}
+
+
+def _scale(item):
+    x, y, z = item.scaling_factor()
+    return abs(x * y * z)
+
+
+def plate_parts(index, tail):
+    """The pieces on the plate just sliced (UI thread), or None: a wrong count is worse than none.
+
+    OrcaSlicer has no plate -> object call. An instance's is_printable() is true only inside the selected plate, so it
+    answers for plate `index` while that plate is still the selected one. The objects the end of the G-code names must
+    all be among the ones found. Orca's objects are only borrowed: everything is copied here, nothing is kept."""
+    model = orca.host.model()
+    if model.current_plate_index() != index:
+        return None
+    pieces = []
+    for obj in model.objects():
+        inside = [inst for inst in obj.instances() if inst.is_printable()]
+        if not inside:
+            continue
+        solids = [vol for vol in obj.volumes() if vol.is_model_part()]
+        volumes = [vol.volume() * _scale(vol) for vol in solids]
+        volume = sum(volumes) if volumes and all(v > 0 for v in volumes) else None  # -1: never computed
+        facets = sum(vol.facets_count() for vol in solids)
+        pieces += [(obj.name, facets, volume * _scale(inst) if volume else None) for inst in inside]
+    counted = {}
+    for name, _, _ in pieces:
+        counted[name] = counted.get(name, 0) + 1
+    if any(counted.get(name, 0) < shown for name, shown in core.printed_objects(tail).items()):
+        log.info("plate %d: the G-code prints objects the model does not show on it; pieces not counted", index)
+        return None
+    return core.group_parts(pieces) or None
 
 
 def spoolman_data(raw):
@@ -656,8 +690,11 @@ class Host:
             return
         parsed = core.parse_gcode(head, tail)
         slots = slots_from(parsed, [(s["n"], s["grams"], None) for s in parsed["slots"]], self.presets, presets)
-        self.plates = {**self.plates, index: plate(index, parsed["seconds"], slots, "slice", consumption=parsed["consumption"])}
-        log.info("plate %d captured: seconds=%s slots=%d", index, parsed["seconds"], len(slots))
+        parts = _try(lambda: plate_parts(index, tail))
+        self.plates = {**self.plates, index: plate(index, parsed["seconds"], slots, "slice",
+                                                   consumption=parsed["consumption"], parts=parts)}
+        log.info("plate %d captured: seconds=%s slots=%d parts=%s", index, parsed["seconds"], len(slots),
+                 [p["pieces"] for p in parts] if parts else None)
         self.push_plates()
 
     def read_failed(self, index, code):
@@ -807,7 +844,7 @@ def cmd_import_sliced(host, args, rid):
             row["material"] = kind or row["material"]
         stated = [f["used_g"] for f in info["filaments"]]
         plates.append(plate(info["index"], info["prediction"], slots, "file", name,
-                            core.consumption_state(slots, None, stated)))
+                            core.consumption_state(slots, None, stated), info["parts"]))
     log.info("imported %d plate(s)", len(plates))
     return {"plates": plates}
 

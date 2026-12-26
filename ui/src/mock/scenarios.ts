@@ -1,8 +1,8 @@
 // One HostState per `?state=` name (docs/ux.md §6, §10). `behaviour` tells the mock host how to answer other commands.
-import { BAMBU_HOST, HOST, plates, savedQuotes, settings, spooler } from "./fixtures";
+import { BAMBU_HOST, HOST, countedPlates, plates, savedQuotes, settings, spooler } from "./fixtures";
 import type { HostPlate, HostState } from "../state/types";
 
-export const SCENARIO_NAMES = ["ok", "loading", "hostError", "empty", "stale", "noSpoolman", "offline", "unmatched", "impossible", "savedQuote", "firstRun", "narrow", "unknown", "imported", "legacyQuote"] as const;
+export const SCENARIO_NAMES = ["ok", "loading", "hostError", "empty", "stale", "noSpoolman", "offline", "unmatched", "impossible", "savedQuote", "firstRun", "narrow", "unknown", "imported", "legacyQuote", "parts", "partsMany", "partsMixed"] as const;
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
 export type Behaviour = { hang?: boolean; fail?: boolean; spoolman: "ok" | "offline" };
 export type Scenario = { state: HostState; behaviour: Behaviour };
@@ -46,6 +46,9 @@ export function buildScenario(name: ScenarioName): Scenario {
       }
       return { state: base({ quotes: q }), behaviour: ok };
     }
+    case "parts": return { state: base({ plates: countedPlates(["sku"]) }), behaviour: ok };
+    case "partsMany": return { state: base({ plates: countedPlates(["sku", "clip", "sku"]) }), behaviour: ok };
+    case "partsMixed": return { state: base({ plates: countedPlates(["sku", "mixed"]) }), behaviour: ok };
     case "imported":
       return { state: base({ plates: withPlates((p) => p.map((x) => ({ ...x, source: "file" as const, fileName: "desk-organizer.gcode.3mf", slicedAt: null }))) }), behaviour: ok };
     default: return { state: base(), behaviour: ok }; // ok, savedQuote (opened by DevBar), narrow (same data, narrow window)

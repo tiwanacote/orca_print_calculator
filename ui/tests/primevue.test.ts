@@ -34,9 +34,9 @@ describe("no hand-made controls in the shipped components", () => {
     expect(hits).toHaveLength(4);
     for (const h of hits) expect(h).toMatch(/type="file"[^>]*class="hidden"[^>]*aria-hidden="true"/);
   });
-  test("native tables remain only for read-only grids and the printable quote sheet", () => {
+  test("native tables remain only for data grids and the printable quote sheet", () => {
     const hits = files.filter((f) => text(f).includes("<table")).map((f) => f.replace(SRC, "")).sort();
-    expect(hits).toEqual(["components/price/BatchTable.vue", "components/price/ChannelComparison.vue", "components/quotes/QuoteSheet.vue", "views/QuotesView.vue", "views/StockView.vue"]);
+    expect(hits).toEqual(["components/price/BatchTable.vue", "components/price/ChannelComparison.vue", "components/price/PartsTable.vue", "components/quotes/QuoteSheet.vue", "views/QuotesView.vue", "views/StockView.vue"]);
   });
   test("the primitives are imported one by one from the foundation (no barrel, nothing of PrimeVue)", () => {
     for (const f of files) {

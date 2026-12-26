@@ -28,6 +28,8 @@ const mode = computed({
   get: () => store.settings.ui.sheetMode,
   set: (v) => patchSettings((s) => ({ ui: { ...s.ui, sheetMode: v } })),
 });
+/** A quote by parts has one sheet: a row per part. */
+const byParts = computed(() => (saved.value ? saved.value.input.mode : derived.value.quoteInput.mode) === "parts");
 const now = new Date().toISOString();
 const saved = computed(() => store.previewQuote);
 const sheetFields = Object.entries({
@@ -45,7 +47,7 @@ const sheetOrigin = computed(() => {
   const current = missing.map(([, label]) => t(label));
   if (!keys.includes("logo")) current.push(t("sheet.logo"));
   if (!keys.includes("showMade")) current.push(t("sheet.appCredit"));
-  current.push(t("header.language"), t("sheet.detailLevel"));
+  current.push(t("header.language"), ...(byParts.value ? [] : [t("sheet.detailLevel")]));
   return { hint: t(hint), current: current.join(" · ") };
 });
 // This quote's own sheet edits, as typed. They belong to the saved quote on screen and are written to it alone (saveDetails).
@@ -125,7 +127,7 @@ onBeforeUnmount(() => {
   <main class="preview" :aria-label="t('quote.print')">
     <div class="toolbar app-chrome">
       <Button :ref="(c) => (back = elOf(c))" text type="button" @click="close"><OuiIcon :icon="I.chevronLeft" /><span>{{ t("sheet.back") }}</span></Button>
-      <Segmented v-model="mode" small :label="t('quote.print')" :options="[{ value: 'itemized', label: t('sheet.itemized') }, { value: 'summary', label: t('sheet.summary') }]" />
+      <Segmented v-if="!byParts" v-model="mode" small :label="t('quote.print')" :options="[{ value: 'itemized', label: t('sheet.itemized') }, { value: 'summary', label: t('sheet.summary') }]" />
       <span class="grow" />
       <Button text type="button" @click="editDetails"><OuiIcon :icon="I.edit" /><span>{{ t("sheet.editDetails") }}</span></Button>
       <template v-if="!block">

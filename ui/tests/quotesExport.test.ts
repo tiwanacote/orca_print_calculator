@@ -3,7 +3,8 @@ import { computeQuote } from "../src/engine/quote";
 import { setLocale } from "../src/i18n";
 import { savedQuotes } from "../src/mock/fixtures";
 import { CSV_BOM, CSV_HEADER, QUOTE_LIST_HEADER, buildCsv, buildQuoteListCsv, csvMoney, csvText } from "../src/quoteCsv";
-import { brandOf, buildSheetModel, sampleSheetModel, esc, sheetHtml, splitLargestRemainder, type SheetModel, type SheetSource } from "../src/quoteExport";
+import { brandOf, buildSheetModel, sampleSheetModel, esc, sheetHtml, type SheetModel, type SheetSource } from "../src/quoteExport";
+import { splitLargestRemainder } from "../src/engine/quoteCosts";
 
 beforeEach(() => { setLocale("en"); });
 

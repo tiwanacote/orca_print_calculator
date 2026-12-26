@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { setLocale, t } from "../src/i18n";
 import { messages, type MessageKey } from "../src/i18n/messages";
-import { derived, patchDefaults, setPlates } from "../src/state/store";
+import { CALC_VERSION } from "../src/engine/quote";
+import { derived, patchDefaults, setPlates, store } from "../src/state/store";
 import { plate, sale } from "./saleKit";
 
 const read = (name: string): string => readFileSync(join(process.cwd(), "..", name), "utf8");
@@ -55,4 +56,20 @@ describe.each([["README.md", "en", "Taxes", ","], ["README.pt-BR.md", "pt-BR", "
     expect(text).toContain(`| **${added.total}** | **${inside.total}** |`);
     expect(text).toContain(`| ${added.profit} | ${inside.profit}, `);
   });
+});
+
+// "What happens when a run makes more pieces than the order needs?": $2 a run of 10, 3 ordered, 100% markup.
+test.each([["README.md", ".", "$"], ["README.pt-BR.md", ",", "R$ "]] as const)("%s: the spare pieces example is what the calculator gives", (file, dec, sign) => {
+  const text = read(file), says = (minor: number): string => `${sign}${(minor / 100).toFixed(2).replace(".", dec)}`;
+  const run = (over: Partial<typeof store.draft>) => {
+    sale();
+    store.draft = { ...store.draft, unitsPerSet: 10, quantity: 3, ...over };
+    const r = derived.value.result, s = derived.value.selected;
+    if (!r.ok || !s?.ok) throw new Error("expected a price");
+    return { cost: r.unitCostAtQuantity, price: s.price, profit: s.orderProfit, spares: r.spareCost };
+  };
+  const fresh = run({}), charged = run({ spares: "charge" }), older = run({ calculation: { calc: CALC_VERSION } });
+  expect([fresh.cost, fresh.price, fresh.profit]).toEqual([20, 40, 60]);
+  for (const n of [fresh.cost, fresh.price, fresh.profit, charged.cost, charged.price, older.spares, -older.profit]) expect(text).toContain(says(n));
+  expect([older.price, older.profit]).toEqual([40, -80]);
 });

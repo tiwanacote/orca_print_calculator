@@ -8,13 +8,14 @@ import shutil
 import tempfile
 import threading
 import time
+import types
 import unittest
 import urllib.error
 import zipfile
 from pathlib import Path
 from unittest import mock
 
-from fakes import LifecycleEvent as LE, LifecycleEvtCode as Code, Preset, ctx, install_orca, run_spooler, load_plugin, require_built
+from fakes import LifecycleEvent as LE, LifecycleEvtCode as Code, Preset, ctx, install_orca, model_object, run_spooler, load_plugin, require_built
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
@@ -24,7 +25,7 @@ SRC = ROOT / "src"
 # and ui/src/engine/match.ts (SpoolmanFilament, SpoolmanSpool).
 STATE_KEYS = {"host", "plates", "settings", "quotes", "spooler", "spoolerState", "spoolerLooked", "unreadable", "unloaded", "restored", "reset", "busy", "noLock", "exportsDir"}
 HOST_KEYS = {"projectName", "printerModel", "printerVendor", "printerPreset", "pluginVersion", "appLanguage"}
-PLATE_KEYS = {"index", "name", "seconds", "stale", "thumb", "slicedAt", "source", "fileName", "slots", "consumption"}
+PLATE_KEYS = {"index", "name", "seconds", "stale", "thumb", "slicedAt", "source", "fileName", "slots", "consumption", "parts"}
 SLOT_KEYS = {"n", "preset", "grams", "color", "costPerKg", "notes", "material"}
 SPOOLER_KEYS = {"url", "presetToFilament", "presetToSpool"}
 FILAMENT_KEYS = {"id", "name", "vendor", "material", "price", "weight", "colorHex", "orcaPreset"}
@@ -470,6 +471,55 @@ class Capture(HostCase):
         self.assertFalse(plates[0]["stale"])
         self.assertEqual(plates[0]["seconds"], 4180)
         self.assertEqual(plates[0]["slots"][1]["preset"], "Generic PETG; special @BBL X1C")
+
+    # parts on the plate
+    def sliced_parts(self, plate, objects, **kw):
+        self.orca.state["objects"] = objects
+        self.slice(plate, gcode_file(self.tmp, **kw))
+        parts = {p["index"]: p for p in self.events("plates")[-1]["plates"]}[plate]["parts"]
+        self.assertEqual(self.orca.violations, [])
+        return None if parts is None else [(p["name"], p["pieces"], p["volumeMm3"]) for p in parts]
+
+    def test_parts_are_the_pieces_on_the_sliced_plate(self):
+        objects = [model_object("Assembly", [0] * 8 + [1] * 4 + [None]), model_object("Lid.stl", [1, 1], volume=250.0)]
+        self.assertEqual(self.sliced_parts(0, objects), [("Assembly", 8, 1000.0)])
+        self.assertEqual(self.sliced_parts(1, objects, name=".1.1.gcode"), [("Assembly", 4, 1000.0), ("Lid", 2, 250.0)])
+
+    def test_part_volume_follows_the_scales_and_leaves_modifiers_out(self):
+        big = model_object("Assembly", [0, 0], scale=(2, 1, 1), scales=[(1, 1, 1), (1, 1, 3)], modifiers=2)
+        self.assertEqual(self.sliced_parts(0, [big]), [("Assembly", 1, 2000.0), ("Assembly", 1, 6000.0)])
+
+    def test_part_without_a_volume_is_still_counted(self):
+        self.assertEqual(self.sliced_parts(0, [model_object("Assembly", [0, 0], volume=-1)]), [("Assembly", 2, None)])
+
+    def test_part_keys_survive_a_reslice(self):
+        keys = []
+        for n in (2, 5):
+            self.sliced_parts(0, [model_object("Assembly", [0] * n)])
+            keys.append([p["key"] for p in self.events("plates")[-1]["plates"][0]["parts"]])
+        self.assertEqual(keys[0], keys[1])
+
+    def test_parts_are_unknown_when_another_plate_is_selected_before_the_slice_ends(self):
+        self.orca.state["objects"] = [model_object("Assembly", [0, 1])]
+        self.select(0)
+        self.on_worker(LE.SliceStarted, ctx())
+        self.on_worker(LE.GCodeExportFinished, ctx(msg=gcode_file(self.tmp)))
+        self.select(1)
+        self.page.on_lifecycle_event(LE.SlicingJobComplete, ctx())
+        self.assertIsNone(self.events("plates")[-1]["plates"][0]["parts"])
+
+    def test_parts_are_unknown_when_the_gcode_disagrees(self):
+        self.assertIsNone(self.sliced_parts(0, [model_object("Other", [0])]))  # the file prints "Assembly"
+        self.assertIsNone(self.sliced_parts(0, []))
+        # The end of this file shows copies of three "Assembly" objects: one piece cannot be right.
+        self.assertIsNone(self.sliced_parts(0, [model_object("Assembly", [0])], head="snapmaker_u1_export_5h.head.txt",
+                                            tail="snapmaker_u1_export_5h.tail.txt"))
+
+    def test_a_host_without_objects_still_captures(self):
+        real = self.orca.host.model
+        self.orca.host.model = lambda: types.SimpleNamespace(current_plate_index=real().current_plate_index)
+        self.assertIsNone(self.sliced_parts(0, []))
+        self.assertEqual(self.events("plates")[-1]["plates"][0]["seconds"], 607)
 
     def test_export_error_no_update(self):
         self.slice(0, gcode_file(self.tmp) + "\nDisk full")

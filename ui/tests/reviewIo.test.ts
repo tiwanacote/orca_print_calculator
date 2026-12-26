@@ -5,7 +5,8 @@ vi.mock("../src/bridge", async (orig) => ({ ...(await orig<typeof import("../src
 import { BridgeError, call } from "../src/bridge";
 import { bytes, count, date, decimalString, duration, grams, moneyPlain, percent, perKwh, perUnit, quoteNo, slicedTime, currencySymbol } from "../src/format";
 import { buildQuoteListCsv } from "../src/quoteCsv";
-import { brandOf, sampleSheetModel, splitLargestRemainder } from "../src/quoteExport";
+import { brandOf, sampleSheetModel } from "../src/quoteExport";
+import { splitLargestRemainder } from "../src/engine/quoteCosts";
 import { refresh, refreshing } from "../src/components/plates/refresh";
 import { logoFromFile } from "../src/logoFile";
 import { store } from "../src/state/store";

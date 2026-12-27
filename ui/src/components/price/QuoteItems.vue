@@ -187,11 +187,11 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
       </table>
     </div>
     <div v-if="quoteItems.unquoted.length" class="out" role="group" aria-labelledby="items-out" data-testid="items-unquoted">
-      <p class="out-head"><span id="items-out" class="oui-label">{{ t("items.unquoted") }}</span><Button v-if="quoteItems.unquoted.length > 1" text severity="secondary" size="small" type="button" data-testid="items-add-all" @click="addAll">{{ t("items.addAll") }}</Button></p>
+      <p class="out-head"><span id="items-out" class="oui-label">{{ t("items.unquoted") }}</span><Button v-if="quoteItems.unquoted.length > 1" severity="secondary" size="small" type="button" data-testid="items-add-all" @click="addAll"><OuiIcon :icon="I.plus" :size="14" /><span>{{ t("items.addAll") }}</span></Button></p>
       <ul>
         <li v-for="p in quoteItems.unquoted" :key="p.key" :data-unquoted="p.key">
           <span class="mp">{{ partName(p) }} <span class="oui-meta num">{{ t("qty.pieces", { n: p.pieces }) }}</span></span>
-          <Button text severity="secondary" size="small" type="button" :aria-label="t('items.addNamed', { name: partName(p) })" @click="quotePart(p.key)"><OuiIcon :icon="I.plus" :size="14" /><span>{{ t("items.add") }}</span></Button>
+          <Button severity="secondary" size="small" type="button" :aria-label="t('items.addNamed', { name: partName(p) })" @click="quotePart(p.key)"><OuiIcon :icon="I.plus" :size="14" /><span>{{ t("items.add") }}</span></Button>
         </li>
       </ul>
     </div>
@@ -233,7 +233,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 .fig > .oui-meta { display: block; font-size: var(--oui-text-xs); }
 .out { padding: var(--oui-s2) var(--oui-s4) var(--oui-s3); border-top: 1px solid var(--oui-border); }
 .out-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-.out ul { margin: 0; padding: 0; list-style: none; }
+.out ul { display: grid; gap: var(--oui-s1); margin: 0; padding: 0; list-style: none; }
 .out li { display: flex; align-items: center; justify-content: space-between; gap: var(--oui-s2); }
 tfoot th, tfoot td { border-top: 1px solid var(--oui-border); background: var(--oui-inset); }
 tfoot th { text-align: start; }

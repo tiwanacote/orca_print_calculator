@@ -25,11 +25,14 @@ import ItemPhoto from "./ItemPhoto.vue";
 import ProductDialog from "./ProductDialog.vue";
 
 const labels = computed(() => itemLabels(quoteItems.value.rows, store.draft.title));
+/** The rows that show what is in their price. */
+const open = ref<Record<string, boolean>>({});
 const rows = computed(() => quoteItems.value.rows.map((r) => {
   const row = result.value.ok ? result.value.items?.find((x) => x.id === r.id) : undefined;
   const ch = row?.channels.find((c) => c.id === derived.value.selectedChannelId);
   const ok = ch?.ok ? ch : null;
-  return { ...r, shown: labels.value.get(r.id)!, row, ok, notes: notesOf(r, row, ok), missing: r.parts.filter((p) => p.missing).map((p) => p.name || "—") };
+  const opens = r.product || !!row?.others.length; // a loose part has something to tell when its price has more than its printing
+  return { ...r, shown: labels.value.get(r.id)!, row, ok, opens, opened: opens && !!open.value[r.id], notes: notesOf(r, row, ok), missing: r.parts.filter((p) => p.missing).map((p) => p.name || "—") };
 }));
 const plateList = (plates: readonly number[]): string => plates.map((i) => i + 1).join(", ");
 function notesOf(r: QuoteRow, row: ItemRow | undefined, ch: ChannelOk | null): string[] {
@@ -45,19 +48,18 @@ function notesOf(r: QuoteRow, row: ItemRow | undefined, ch: ChannelOk | null): s
   return out;
 }
 
-const open = ref<Record<string, boolean>>({});
 const looseKeys = computed(() => new Set(quoteItems.value.rows.filter((r) => !r.product).map((r) => r.parts[0]!.key)));
 const qty = (e3: number): string => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 3 }).format(e3 / 1000);
 /** The order's own costs keep the icon of their section under Costs. */
 const LOOK = { extras: { icon: extraIcon, tone: "violet" }, orderExtras: { icon: extraIcon, tone: "violet" }, setup: { icon: I.hand, tone: "sky" }, shipping: { icon: I.truck, tone: "cobalt" } } as const;
-/** What each part of a product costs and puts into its price, and then what is not a part: each extra it pays for and the order's own costs. */
+/** What each part of a row costs and puts into its price, and then what is not a part: each extra it pays for and the order's own costs. */
 function detailOf(r: (typeof rows.value)[number]) {
   const others = r.row?.others ?? [];
   const shares = r.row && r.ok ? splitLargestRemainder(r.ok.price, [...r.row.parts, ...others].map((x) => x.share)) : null;
   return {
     parts: r.parts.map((p, k) => {
       const c = r.row?.parts.find((x) => x.key === p.key);
-      return { ...p, shown: partName(p), cost: c ? m(c.cost) : "—", share: shares ? m(shares[k]!) : "—", loose: looseKeys.value.has(p.key) };
+      return { ...p, shown: partName(p), from: !p.plates.length ? t("product.gone") : p.plates.length > 1 ? `${t("plates.title")}: ${plateList(p.plates)}` : t("items.onPlate", { n: plateList(p.plates) }), cost: c ? m(c.cost) : "—", share: shares ? m(shares[k]!) : "—", loose: looseKeys.value.has(p.key) };
     }),
     others: others.map((o, k) => {
       const e = o.key === undefined ? undefined : derived.value.quoteInput.extras.find((x) => x.key === o.key);
@@ -126,7 +128,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
           </tr>
         </thead>
         <tbody v-for="p in rows" :key="p.id" role="rowgroup" :data-item="p.id">
-          <tr role="row" :class="{ opened: open[p.id] }">
+          <tr role="row" :class="{ opened: p.opened }">
             <td role="cell" class="who">
               <div class="line">
                 <OuiIcon class="kind" :icon="p.product ? productIcon : partIcon" :tone="p.product ? 'lime' : 'cobalt'" :data-kind="p.product ? 'product' : 'part'" />
@@ -135,9 +137,9 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
                   :model-value="typing?.id === p.id ? typing.text : p.name" @input="rename(p.id, $event)" @blur="typing = null"
                 />
                 <Button
-                  v-if="p.product" text severity="secondary" size="small" type="button" class="icon-btn-sm tw" data-testid="item-toggle" :aria-expanded="open[p.id] ? 'true' : 'false'" :aria-label="t('items.show', { name: p.shown })" :title="t('items.show', { name: p.shown })"
-                  @click="open = { ...open, [p.id]: !open[p.id] }"
-                ><OuiIcon :icon="open[p.id] ? I.chevronDown : I.chevronRight" :size="14" /></Button>
+                  v-if="p.opens" text severity="secondary" size="small" type="button" class="icon-btn-sm tw" data-testid="item-toggle" :aria-expanded="p.opened ? 'true' : 'false'"
+                  :aria-label="t(p.product ? 'items.show' : 'items.showPart', { name: p.shown })" :title="t(p.product ? 'items.show' : 'items.showPart', { name: p.shown })" @click="open = { ...open, [p.id]: !p.opened }"
+                ><OuiIcon :icon="p.opened ? I.chevronDown : I.chevronRight" :size="14" /></Button>
                 <Button v-if="p.product" text severity="secondary" size="small" type="button" class="icon-btn-sm" data-testid="item-edit" :aria-label="t('items.edit', { name: p.shown })" :title="t('items.edit', { name: p.shown })" @click="openProduct(p.id)"><OuiIcon :icon="I.edit" :size="14" /></Button>
                 <Button
                   text severity="secondary" size="small" type="button" class="icon-btn-sm" data-testid="item-drop" :aria-label="p.product ? t('items.split', { name: p.shown }) : t('common.removeNamed', { name: p.shown })"
@@ -154,11 +156,11 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
             <td role="cell" class="oui-num num" data-cell="totalProfit" :class="{ bad: p.ok && p.ok.orderProfit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.totalProfit") }}</span><span>{{ p.ok ? signed(p.ok.orderProfit) : "—" }}</span></td>
             <td role="cell" class="ph"><ItemPhoto :id="p.id" :name="p.shown" /></td>
           </tr>
-          <tr v-if="p.product && open[p.id]" role="row" class="more" data-testid="item-parts">
+          <tr v-if="p.opened" role="row" class="more" data-testid="item-parts">
             <td role="cell" colspan="7">
-              <ul class="made" :aria-label="t('parts.title')">
+              <ul class="made" :aria-label="p.product ? t('parts.title') : t('items.showPart', { name: p.shown })">
                 <li v-for="x in detailOf(p).parts" :key="x.key" :data-part="x.key">
-                  <span class="mp"><OuiIcon :icon="partIcon" tone="cobalt" /><span><strong>{{ count(x.units, locale) }} × {{ x.shown }}</strong><span class="oui-meta">{{ x.plates.length ? `${t("plates.title")}: ${plateList(x.plates)}` : t("product.gone") }}</span></span></span>
+                  <span class="mp"><OuiIcon :icon="partIcon" tone="cobalt" /><span><strong>{{ count(x.units, locale) }} × {{ x.shown }}</strong><span class="oui-meta">{{ x.from }}</span></span></span>
                   <span class="fig num"><span class="oui-meta">{{ t("items.costEach") }}</span>{{ x.cost }}</span>
                   <span class="fig num"><span class="oui-meta">{{ t("items.inPrice") }}</span>{{ x.share }}</span>
                   <span class="act"><Button v-if="!x.loose && !x.missing" text severity="secondary" size="small" type="button" data-testid="item-also-loose" @click="quotePart(x.key)">{{ t("items.alsoLoose") }}</Button></span>
@@ -169,7 +171,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
                   <span class="fig num"><span class="oui-meta">{{ t("items.inPrice") }}</span>{{ x.share }}</span><span class="act" />
                 </li>
               </ul>
-              <p class="oui-meta small">{{ t("items.internal") }}</p>
+              <p class="oui-meta small">{{ t(p.product ? "items.internal" : "items.internalPart") }}</p>
             </td>
           </tr>
         </tbody>

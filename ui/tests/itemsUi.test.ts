@@ -153,6 +153,30 @@ describe("the Quote table", () => {
     const amounts = [...el.querySelectorAll("[data-item='prod:org'] [data-testid=item-parts] li")].map((li) => Number([...li.querySelectorAll(".fig")][1]!.lastChild!.textContent!.replace(/\D/g, "")));
     expect(amounts.reduce((x, y) => x + y, 0)).toBe(sold("prod:org").price);
   });
+  test("a loose part opens the same way, once its price has more than its printing", async () => {
+    load("products", { settings: flat }); free();
+    const id = loose(SIDE), at = `[data-item="${id}"]`, el = await show(QuoteItems), toggle = () => el.querySelector(`${at} [data-testid=item-toggle]`);
+    expect(toggle()).toBeNull();
+    patchDraft({ extras: [{ key: "s", label: "Screw", unitMinor: 1000, qtyE3: 4000, per: "piece", item: id }] }); await nextTick();
+    expect(el.querySelector(`[data-item="${loose(BASE)}"] [data-testid=item-toggle]`)).toBeNull(); // the extra is not for this one
+    expect(toggle()!.getAttribute("aria-label")).toBe("What is in the price of Side");
+    await press(toggle());
+    const lines = [...el.querySelectorAll(`${at} [data-testid=item-parts] li`)].map((li) => [txt(li.querySelector("strong")), ...[...li.querySelectorAll(".fig")].map((f) => f.lastChild!.textContent!.trim())]);
+    expect(lines).toEqual([["1 × Side", m(10000), m(15000)], ["4 × Screw", m(1000), m(6000)]]); // markup 50%
+    expect(sold(id).price).toBe(21000);
+    expect(txt(el.querySelector(`${at} [data-testid=item-parts]`))).toContain("shows the part alone");
+    expect(el.querySelector(`${at} [data-testid=item-also-loose]`)).toBeNull();
+    patchDraft({ extras: [] }); await nextTick();
+    expect([toggle(), el.querySelector(`${at} [data-testid=item-parts]`)]).toEqual([null, null]);
+    patchDraft({ extras: [{ key: "b", label: "Box", unitMinor: 1000, qtyE3: 1000, per: "order" }] }); await nextTick();
+    expect(toggle()).not.toBeNull(); // the order's costs are in it too
+  });
+  test("says the plate a part is from, or the plates", async () => {
+    load("partsMany"); saveProduct({ id: "prod:kit", name: "Kit", quantity: 1, of: [{ key: SKU, name: "SKU 3-452", units: 1 }, { key: CLIP, name: "Clip", units: 2 }] });
+    const el = await show(QuoteItems);
+    await press(el.querySelector("[data-item='prod:kit'] [data-testid=item-toggle]"));
+    expect([SKU, CLIP].map((k) => txt(el.querySelector(`[data-item='prod:kit'] [data-part="${k}"] .mp .oui-meta`)))).toEqual(["Plates: 1, 3", "Plate: 2"]);
+  });
   const dlg = (what: "cancel" | "confirm") => document.querySelector(`button[data-dlg=${what}]`);
   test("breaking a product up asks first: Cancel leaves it as it was", async () => {
     load("products"); organizer();

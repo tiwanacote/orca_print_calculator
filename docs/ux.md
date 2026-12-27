@@ -610,7 +610,8 @@ quote, for a product. Under the name, small: what a product takes ("2 × Side + 
 discount when there is one. A product opens to its parts: units, plates, cost each and what they put into the price, for the shop
 only. After them, one line for each extra it pays for ("4 × Screw") and for each cost of the
 order (setup, each extra once per order, shipping you pay), with what it costs and what it puts into the price; all the lines add up to the price each. Each line has its icon: the jigsaw piece
-for a part, a violet screw for an extra, and for setup and shipping the one of their section under Costs. Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
+for a part, a violet screw for an extra, and for setup and shipping the one of their section under Costs.
+A loose part opens the same way, but only when its price has more than its printing (an extra, or a cost of the order). Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
 that no row takes are listed under the table as "Not quoted", each with Add. A product with a part missing from the plates says which one,
 and there is no price until it is fixed. Under 840 px of panel each row becomes a block with a caption over each figure.
 

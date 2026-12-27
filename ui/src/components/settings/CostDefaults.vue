@@ -5,10 +5,11 @@ import * as I from "@orca-plugins/ui-foundation/src/icons";
 import { t } from "../../i18n";
 import { liveCurrency as currency, liveDigits as digits, patchDefaults, store } from "../../state/store";
 import { taxCosts } from "../../state/tax";
-import type { Defaults } from "../../state/types";
+import type { Defaults, ShippingMode } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
 import PercentField from "../base/PercentField.vue";
+import Segmented from "../base/Segmented.vue";
 import { energyText, energyUnits, maxEnergyUnits, smallStep } from "../costs/shared";
 import CostGroup from "./CostGroup.vue";
 import { UNIT } from "./units";
@@ -17,6 +18,9 @@ const d = computed(() => store.settings.defaults);
 const step = computed(() => smallStep(digits.value));
 const major = computed(() => 10 ** digits.value);
 const set = <K extends keyof Defaults>(key: K) => (v: Defaults[K] | null): void => { if (v !== null) patchDefaults({ [key]: v } as Partial<Defaults>); };
+const SHIPPING = ["none", "customer", "absorbed"] as const;
+const shippingOptions = (): { value: ShippingMode; label: string }[] => SHIPPING.map((m) => ({ value: m, label: t(`shipping.${m}`) }));
+const setShipping = (mode: ShippingMode): void => patchDefaults({ shipping: { mode, minor: mode === "none" ? 0 : d.value.shipping.minor } });
 </script>
 
 <template>
@@ -52,10 +56,25 @@ const set = <K extends keyof Defaults>(key: K) => (v: Defaults[K] | null): void 
         <PercentField :model-value="d.failureBp" :label="t('field.failure')" :max="9500" @update:model-value="set('failureBp')($event)" />
       </div>
     </CostGroup>
+    <CostGroup :icon="I.truck" tone="cobalt" :title="t('section.shipping')" :help="t('settings.costs.shippingHelp')" data-cost="shipping">
+      <dl class="oui-meta opts">
+        <template v-for="m in SHIPPING" :key="m"><dt class="oui-strong">{{ t(`shipping.${m}`) }}</dt><dd>{{ t(`shipping.${m}Help`) }}</dd></template>
+      </dl>
+      <div class="ship">
+        <Segmented :options="shippingOptions()" :model-value="d.shipping.mode" :label="t('field.shipping')" @update:model-value="setShipping" />
+        <MoneyField
+          v-if="d.shipping.mode !== 'none'" :model-value="d.shipping.minor" :label="t('field.shippingAmount')" :digits="digits" :currency="currency" :step="major"
+          @update:model-value="(v) => v !== null && patchDefaults({ shipping: { mode: d.shipping.mode, minor: v } })"
+        />
+      </div>
+    </CostGroup>
   </div>
 </template>
 
 <style scoped>
 .form-grid { grid-template-columns: repeat(auto-fill, minmax(min(232px, 100%), 1fr)); } /* wide enough for the longest label on one line */
 .tax-note { margin-bottom: 12px; }
+.opts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--oui-s1) var(--oui-s3); max-width: 72ch; margin: 0 0 var(--oui-s3); }
+.opts dd { margin: 0; }
+.ship { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--oui-s3); }
 </style>

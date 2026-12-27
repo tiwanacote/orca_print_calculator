@@ -742,8 +742,8 @@ show; a footer text button "Save as defaults" appears only when the section has 
   Empty: only the `+ Extra` button and helper "Rings, magnets, boxes, inserts." Summary `{n} · {extras +
   orderExtras}` or "None".
 - **Shipping** (`ShippingControl` inside): Segmented "Not included" / "Customer pays" / "I pay" + MoneyField
-  Amount (hidden for Not included). Helper per mode: customer → "Added to the order total, outside your margin.";
-  absorbed → "Part of your cost, spread over the quantity." Summary per mode §2.3.
+  Amount (hidden for Not included). Helper per mode: `shipping.customerHelp`,
+  `shipping.absorbedHelp`. Summary per mode §2.3.
 - **Sales fee** (`SalesSection.vue`): the selected channel's own fees, editable in place — **Fee** (% of the
   sale price → `tiers[0].pctBp`), **Fixed fee per piece** (money → `tiers[0].fixedMinor`), **Tax** (% → `taxBp`).
   These are channel-scoped like printer fields (helper "Saved for {channel}", no override dot): editing them
@@ -899,8 +899,9 @@ Groups (anchor ids `settings-<id>`):
    must start with `http://` or `https://`; else inline error `spoolman.error.scheme`. Saving the URL triggers a
    fetch (host shows a one-time permission prompt; status "prompt").
 2. **costs** — same fields as Machine (non-printer), Labor sections; they write `defaults`. One group under the other (`CostGroup`: icon tile,
-   heading, a sentence or two on what the cost is and how to work it out, then its fields): Electricity (`zap`, orange), Maintenance (`wrench`, cobalt), Overhead (`home`, lime), Labor (`hand`, sky), Failures (`refresh`, magenta).
-3. **pricing** — Target margin, Pretty rounding, Minimum order, Default shipping (Segmented + amount), Customer tax, Default
+   heading, a sentence or two on what the cost is and how to work it out, then its fields): Electricity (`zap`, orange), Maintenance (`wrench`, cobalt), Overhead (`home`, lime), Labor (`hand`, sky), Failures (`refresh`, magenta),
+   Shipping (`truck`, cobalt: what each option does, one line each, then Segmented + amount, hidden for Not included).
+3. **pricing** — Target margin, Pretty rounding, Minimum order, Customer tax, Default
    discount tiers (DiscountTierEditor reused from T4.5 — import it, do not copy).
 4. **channels** — `ChannelEditor` (below).
 5. **printers** — table: Printer model, Average power (W, editable), Suggested (`{w} W` + Estimated badge),
@@ -1514,8 +1515,9 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | shipping.none | Not included | Não incluído |
 | shipping.customer | Customer pays | Cliente paga |
 | shipping.absorbed | I pay | Eu pago |
-| shipping.customerHelp | Added to the order total, outside your margin. | Somado ao total do pedido, fora da sua margem. |
-| shipping.absorbedHelp | Part of your cost, spread over the quantity. | Entra no seu custo e é dividido pela quantidade. |
+| shipping.noneHelp | The quote leaves shipping out. Use it when the customer picks the order up or shipping is arranged separately. | O orçamento não considera o frete. Use quando o cliente retira o pedido ou quando o frete é combinado à parte. |
+| shipping.customerHelp | The amount is added to the order total, on a line of its own and with no markup. | O valor é somado ao total do pedido, em uma linha própria e sem markup. |
+| shipping.absorbedHelp | The amount is part of your cost: it is shared among the pieces, carries markup, and the customer does not see it separately. | O valor faz parte do seu custo: é dividido entre as peças, leva markup e o cliente não o vê separado. |
 | summary.shipping.customer | Customer pays {amount} | Cliente paga {amount} |
 | summary.shipping.absorbed | Included in price {amount} | Incluído no preço {amount} |
 | field.shippingAmount | Amount | Valor |
@@ -1741,6 +1743,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | settings.costs.overheadHelp | What you pay every month even if you print nothing: rent, internet, software. Divide the total of a month by the hours all your printers print in a month. | O que você paga todo mês mesmo sem imprimir nada: aluguel, internet, software. Divida o total do mês pelas horas que todas as suas impressoras imprimem em um mês. |
 | settings.costs.laborHelp | Your own time, not the printer's: removing, cleaning and packing each plate, and preparing the order. It is charged at your hourly rate. | O seu tempo, não o da impressora: retirar, limpar e embalar cada placa, e preparar o pedido. É cobrado pelo valor da sua hora. |
 | settings.costs.failuresHelp | Prints that fail and have to be done again. This percentage is added to the filament, electricity, printer wear, maintenance and overhead. | Impressões que falham e precisam ser refeitas. Esta porcentagem é somada ao filamento, à eletricidade, ao desgaste da impressora, à manutenção e aos custos de estrutura. |
+| settings.costs.shippingHelp | What it costs to get the order to the customer. Every new quote starts with the option you choose here, and you can change it in that quote. | O que custa levar o pedido até o cliente. Todo orçamento novo começa com a opção escolhida aqui, e você pode mudá-la naquele orçamento. |
 | spoolman.url | Spoolman address | Endereço do Spoolman |
 | spoolman.test | Test connection | Testar conexão |
 | spoolman.testing | Testing… | Testando… |

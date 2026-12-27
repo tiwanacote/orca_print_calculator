@@ -84,6 +84,8 @@ describe("Pricing defaults", () => {
     await flush();
     const d = store.settings.defaults;
     expect([d.targetMarginBp, d.pretty, d.minOrderMinor]).toEqual([2857, "step5", 5000]); // 40% markup = 28.57% margin
+    const shipping = [...root!.querySelectorAll("[role=radiogroup]")].filter((g) => g.getAttribute("aria-label") === "Shipping");
+    expect(shipping.map((g) => g.closest(".grp")!.id)).toEqual(["settings-costs"]); // a cost, no longer a price
   });
 });
 

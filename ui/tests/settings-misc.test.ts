@@ -71,12 +71,31 @@ describe("costs", () => {
       ["Overhead", ["Fixed cost per print hour"]],
       ["Labor", ["Labor rate", "Hands-on time per plate", "Setup time per order"]],
       ["Failures", ["Failure rate"]],
+      ["Shipping", []], // the amount shows once somebody pays it
     ]);
     for (const g of groups) {
       expect(g.querySelector(".oui-tile svg"), g.dataset.cost).not.toBeNull();
       expect(g.querySelector("p")!.textContent!.length, g.dataset.cost).toBeGreaterThan(60);
     }
     expect(groups[0]!.textContent).toContain("on the Printers page");
+  });
+  test("shipping says what each option does and writes the default; Not included clears the amount", async () => {
+    installHost();
+    const root = mountComponent(CostDefaults);
+    const group = root.querySelector<HTMLElement>("[data-cost=shipping]")!;
+    const pick = async (label: string) => { byText(group, "[role=radio]", label)!.click(); await flush(); };
+    const names = [...group.querySelectorAll("[role=radio]")].map((b) => b.textContent!.trim());
+    expect(names).toEqual(["Not included", "Customer pays", "I pay"]);
+    expect([...group.querySelectorAll("dt")].map((e) => e.textContent)).toEqual(names);
+    expect([...group.querySelectorAll("dd")].map((e) => e.textContent)).toEqual([t("shipping.noneHelp"), t("shipping.customerHelp"), t("shipping.absorbedHelp")]);
+    expect(group.querySelector("input")).toBeNull();
+    await pick("Customer pays");
+    type(group.querySelector("input")!, "12"); await flush();
+    expect(store.settings.defaults.shipping).toEqual({ mode: "customer", minor: 1200 });
+    await pick("I pay");
+    expect(store.settings.defaults.shipping).toEqual({ mode: "absorbed", minor: 1200 });
+    await pick("Not included");
+    expect(store.settings.defaults.shipping).toEqual({ mode: "none", minor: 0 });
   });
   test("maintenance and overhead, both per print hour, write each its own default", async () => {
     installHost();

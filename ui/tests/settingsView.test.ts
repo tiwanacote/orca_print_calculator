@@ -68,15 +68,10 @@ describe("Cost defaults", () => {
     expect(d.energyPerKwh).toBe("0.8");
     expect([d.maintenancePerHourMinor, d.fixedPerPrintHourMinor, d.failureBp, d.laborPerHourMinor, d.laborMinutes, d.setupMinutes]).toEqual([150, 200, 700, 4000, 15, 20]);
   });
-  test("failure mode and its checkbox", async () => {
+  test("failures have only their rate, and no cost is behind a switch", async () => {
     await open("costs");
-    await choose(root!.querySelector("#settings-costs")!, "Add on top of cost");
-    expect(store.settings.defaults.failureMode).toBe("markup");
-    expect(root!.querySelectorAll('#settings-costs input[type="checkbox"]')).toHaveLength(1); // wear itself is not a choice
-    const box = input("Count printer wear in failures") as HTMLInputElement, before = box.checked;
-    box.click();
-    await flush();
-    expect(store.settings.defaults.failureIncludesMachine).toBe(!before);
+    expect(root!.querySelectorAll('#settings-costs input[type="checkbox"], #settings-costs [role=combobox]')).toHaveLength(0);
+    expect(root!.querySelectorAll("[data-cost=failures] input")).toHaveLength(1);
   });
 });
 

@@ -206,9 +206,10 @@ describe("labor and failures go by plate", () => {
     const labor = (items: QuoteItem[]) => ok(input({ plates: [plate(0, [A(12)]), plate9(1, [B(6)])], items })).lines.find((l) => l.id === "labor")!.perOrder;
     expect([labor([loose("a", 12)]), labor([loose("a", 6)]), labor([product(6, { a: 2, b: 1 })])]).toEqual([1_000, 500, 2_000]);
   });
-  test("losing a whole plate counts the pieces on it", () => {
-    const lost = input({ plates: [plate(0, [A(10), B(2)])], items: [loose("a", 1)], costs: { ...input().costs, failure: { bp: 500, mode: "plate_waste", includesMachine: false } } });
+  test("before calc 9, losing a whole plate counts the pieces on it", () => {
+    const lost = input({ calc: 8, plates: [plate(0, [A(10), B(2)])], items: [loose("a", 1)], costs: { ...input().costs, failure: { bp: 500, mode: "plate_waste", includesMachine: false } } });
     expect(plateRisk(lost)).toBe(plateFailBp(500, 12));
+    expect(plateRisk({ ...lost, calc: CALC_VERSION })).toBe(0);
   });
 });
 

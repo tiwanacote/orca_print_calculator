@@ -67,9 +67,8 @@ describe("Plates: each plate's share of one piece", () => {
   });
 });
 
-test("settings accept the whole-plate failure choice", () => {
+test("a settings file from when failures were a choice keeps its rate and loses the choice", () => {
   const base = defaultDefaults("BRL");
-  expect(base.failureMode).toBe("expected_waste"); // reprint only the failed part
-  expect(migrateDefaults({ ...base, failureMode: "plate_waste" }, base).value.failureMode).toBe("plate_waste");
-  expect(migrateDefaults({ ...base, failureMode: "bogus" }, base).value.failureMode).toBe("expected_waste");
+  const old = migrateDefaults({ ...base, failureBp: 800, failureMode: "plate_waste", failureIncludesMachine: true }, base);
+  expect(old).toEqual({ value: { ...base, failureBp: 800 }, reset: [] });
 });

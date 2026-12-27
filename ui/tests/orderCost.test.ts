@@ -10,7 +10,7 @@ import { CALC_VERSION, MARKUP_CALC, PIECE_CALC, computeQuote, type QuoteInput, t
 import { LOCALES, setLocale, t } from "../src/i18n";
 import { isDirty } from "../src/quoteFlow";
 import { hasOlderCalc, openQuote, repriceWithCurrentCalc, saveQuote } from "../src/state/quotes";
-import { derived, setOverride, store } from "../src/state/store";
+import { derived, store } from "../src/state/store";
 import { isSavedQuote } from "../src/state/validate";
 import { byPlates, load, mount, txt } from "./priceKit";
 
@@ -57,7 +57,7 @@ describe("F03: the round's cost is kept before it is divided", () => {
     i.costs = { machine: { wattsW10: 2_500, acquisitionCents: 345_000, lifetimeHours: 4_000 }, kwhE4: 9_500, failure: { bp: 700, mode: "markup", includesMachine: true }, depreciationEnabled: true, maintenancePerHourCents: 33, labor: { perHourCents: 2_500, minutes: 7 }, fixedCostPerPrintHourCents: 11 };
     const r = ok(i);
     // exact production cost of 3 runs, rounded once per line (the engine's own fractions, no piece in between)
-    const eng: EngineInput = { ...i.costs, materials: r.materials, printSeconds: r.printSeconds, unitsPerPrint: 3, extras: [], quantity: 1 };
+    const eng: EngineInput = { ...i.costs, failure: { ...i.costs.failure, includesFixed: true }, materials: r.materials, printSeconds: r.printSeconds, unitsPerPrint: 3, extras: [], quantity: 1 };
     const exact = computeRunsCost(eng, 3);
     expect(r.orderCost).toBe(exact.totalCents);
     expect(sum(r)).toBe(r.orderCost);
@@ -190,36 +190,30 @@ describe("H03: older quotes keep their numbers", () => {
     [...m.root.querySelectorAll("button")].find((b) => txt(b) === t("quote.repriceCalc"))!.click();
     await nextTick();
     expect(txt(m.root)).not.toContain(t("quote.olderCalcFees"));
-    expect(derived.value.quoteInput).toEqual({ ...input, calc: CALC_VERSION });
+    expect(derived.value.quoteInput).toEqual({ ...input, calc: CALC_VERSION, costs: { ...input.costs, failure: { ...input.costs.failure, mode: "markup", includesMachine: true } } });
     expect(derived.value.selected).toMatchObject({ id: "saved", price: 2101, net: 1780 });
     expect(isDirty()).toBe(true);
     expect(store.quotes[0]).toMatchObject({ input: { calc: 7 }, summary: { price: 2100 } });
     expect(await saveQuote()).toMatchObject({ id: "q7", input: { calc: CALC_VERSION }, summary: { price: 2101 } });
   });
-  test("reprice never moves the failure line: calc 1-3 keep expected_waste, calc 4's whole plate becomes expected_waste", async () => {
+  test("a reprice puts the failure rate on the cost, whatever the quote had chosen; opening it moves nothing", async () => {
     load("ok", { draft: (d) => ({ ...d, quantity: 1, unitsPerSet: 10 }) });
     store.quotes = [];
     const fresh = (await saveQuote())!;
-    const failure = () => (derived.value.result as QuoteOk).lines.find((l) => l.id === "failure")!.perOrder;
-    const at = (calc: number, mode: "expected_waste" | "plate_waste", id: string) => {
-      store.quotes = [{ ...fresh, id, input: { ...fresh.input, calc, costs: { ...fresh.input.costs, failure: { bp: 2000, mode, includesMachine: false } } } }];
-      openQuote(id);
-      const before = failure();
-      expect(before).toBeGreaterThan(0);
+    const lines = () => (derived.value.result as QuoteOk).lines;
+    const at = (calc: number, mode: "expected_waste" | "plate_waste" | "markup") => {
+      store.quotes = [{ ...fresh, id: `q-${calc}-${mode}`, input: { ...fresh.input, calc, costs: { ...fresh.input.costs, failure: { bp: 2000, mode, includesMachine: false } } } }];
+      openQuote(`q-${calc}-${mode}`);
+      expect(store.draft.frozenInput!.costs.failure).toEqual({ bp: 2000, mode, includesMachine: false });
+      expect(isDirty()).toBe(false);
       repriceWithCurrentCalc();
-      expect(failure()).toBe(before); // the same rate x the run's cost
-      return [store.draft.frozenInput!.costs.failure.mode, store.draft.frozenDefaults!.failureMode];
+      expect(store.draft.frozenInput!.costs.failure).toEqual({ bp: 2000, mode: "markup", includesMachine: true });
+      return lines().find((l) => l.id === "failure")!.perOrder;
     };
-    expect(at(MARKUP_CALC, "expected_waste", "q-3")).toEqual(["expected_waste", "expected_waste"]);
-    expect(at(PIECE_CALC, "plate_waste", "q-4")).toEqual(["expected_waste", "expected_waste"]);
-    // an override made on a calc 4 quote follows the same rule
-    store.quotes = [{ ...fresh, id: "q-m", input: { ...fresh.input, calc: PIECE_CALC, costs: { ...fresh.input.costs, failure: { bp: 2000, mode: "markup", includesMachine: false } } } }];
-    openQuote("q-m");
-    setOverride("failureMode", "plate_waste");
-    const before = failure();
-    repriceWithCurrentCalc();
-    expect(store.draft.overrides.failureMode).toBe("expected_waste");
-    expect(failure()).toBe(before);
+    const after = [at(MARKUP_CALC, "expected_waste"), at(PIECE_CALC, "plate_waste"), at(8, "plate_waste"), at(8, "markup")];
+    expect(new Set(after).size).toBe(1);
+    const base = lines().filter((l) => ["filament", "energy", "depreciation", "maintenance", "fixed"].includes(l.id)).reduce((sum, l) => sum + l.perOrder, 0);
+    expect(Math.abs(after[0]! - base * 0.2)).toBeLessThanOrEqual(2);
   });
   test("the list summary and a legacy quote's recomputation are untouched by the new engine", async () => {
     load("ok");

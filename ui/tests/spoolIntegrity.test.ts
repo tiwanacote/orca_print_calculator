@@ -203,7 +203,9 @@ describe("exact material rates through line rounding", () => {
     }
     if (split === "plates") store.plates.push({ ...plate, index: 1 });
     expect(result().orderCost).toBe(1699);
-    store.draft.overrides = { failureMode: "plate_waste", failureBp: 5000 };
+    store.draft.overrides = { failureBp: 5000 };
+    expect(result().orderCost).toBe(2549); // 16.99 and half again
+    store.draft.calculation = { calc: 8, failure: { mode: "plate_waste", includesMachine: false } };
     expect(result().orderCost).toBe(3398);
   });
 

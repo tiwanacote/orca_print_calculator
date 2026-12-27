@@ -6,7 +6,7 @@ import { pricedPlates } from "../engine/items";
 import { decimalString } from "../format";
 import { inventoryRate, matchSlot, type SpoolmanFilament } from "../engine/match";
 import { resolveWatts, type ResolvedWatts } from "../engine/printerMatch";
-import { CALC_VERSION, type ChannelQuote, type QuoteChannel, type QuoteInput, type QuotePlate, type QuoteResult, type QuoteSlot } from "../engine/quote";
+import { CALC_VERSION, FAILURE_RATE_CALC, LEGACY_CALC, RATE_ON_COST, type ChannelQuote, type FailureRule, type QuoteChannel, type QuoteInput, type QuotePlate, type QuoteResult, type QuoteSlot } from "../engine/quote";
 import { draftEstimate } from "./validate";
 import { snapshotGaps } from "./completeness";
 import { marginOf, markupTarget, presetFor } from "./markup";
@@ -44,7 +44,7 @@ export function defaultsFromInput(input: QuoteInput, digits: number): Defaults {
   const e4 = c.kwhE4 === 0 ? null : decimalString(c.kwhE4, digits + 2).replace(/\.?0+$/, "");
   const ship = input.shipping.mode === "customer" && input.shipping.minor === 0 ? { mode: "none" as const, minor: 0 } : input.shipping;
   return {
-    energyPerKwh: e4, failureBp: c.failure.bp, failureMode: c.failure.mode, failureIncludesMachine: c.failure.includesMachine,
+    energyPerKwh: e4, failureBp: c.failure.bp,
     maintenancePerHourMinor: c.maintenancePerHourCents, fixedPerPrintHourMinor: c.fixedCostPerPrintHourCents,
     laborPerHourMinor: c.labor.perHourCents === 0 ? null : c.labor.perHourCents, laborMinutes: c.labor.minutes, setupMinutes: input.setup.minutes,
     targetMarginBp: input.targetMarginBp, pretty: input.pretty, minOrderMinor: input.minOrderMinor,
@@ -203,7 +203,7 @@ function costsOf(i: DeriveInput, d: Defaults, digits: number, watts: number): Qu
   return {
     machine: { wattsW10: Math.round(watts * 10), acquisitionCents: m.acquisitionMinor ?? 0, lifetimeHours: Math.round(m.lifetimeHours ?? 0) },
     kwhE4: (d.energyPerKwh === null ? null : kwhE4(d.energyPerKwh, digits)) ?? 0,
-    failure: { bp: d.failureBp, mode: d.failureMode, includesMachine: d.failureIncludesMachine },
+    failure: { bp: d.failureBp, ...failureRuleOf(i.draft) },
     depreciationEnabled: true, // a printer with a price and a lifetime always charges its wear
     maintenancePerHourCents: d.maintenancePerHourMinor,
     labor: { perHourCents: d.laborPerHourMinor ?? 0, minutes: d.laborMinutes },
@@ -318,6 +318,14 @@ export function calculationOf(draft: Draft): NonNullable<Draft["calculation"]> {
   const { calc } = draft.frozenInput ?? draft.calculation ?? { calc: CALC_VERSION };
   return calc === undefined ? {} : { calc };
 }
+/** How this draft charges failures: a quote from before calc 9 keeps the choice it was saved with, until it is repriced. */
+export function failureRuleOf(draft: Draft): FailureRule {
+  if ((calculationOf(draft).calc ?? LEGACY_CALC) >= FAILURE_RATE_CALC) return { ...RATE_ON_COST };
+  const { mode, includesMachine } = draft.frozenInput?.costs.failure ?? draft.calculation?.failure ?? { mode: "expected_waste", includesMachine: false };
+  return { mode, includesMachine };
+}
+/** The calculation a draft goes on with once its saved input is let go. */
+export const keptCalculation = (draft: Draft): NonNullable<Draft["calculation"]> => ({ ...calculationOf(draft), failure: failureRuleOf(draft) });
 
 /** What the panels see when deriving the quote itself threw (a corrupted value somewhere): an error state, never a blank price. */
 export function failedDerive(currency: string, draft: Draft, defaults: Defaults): Derived {

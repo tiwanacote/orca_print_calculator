@@ -2,7 +2,7 @@
 import type { ChannelDef } from "../engine/channels";
 import type { Lang } from "../i18n";
 import type { MatchSource, SlotOverride, SpoolmanFilament, SpoolmanSpool } from "../engine/match";
-import type { ChannelQuote, DiscountTier, FailureMode, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax } from "../engine/quote";
+import type { ChannelQuote, DiscountTier, FailureRule, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax } from "../engine/quote";
 
 export type { ChannelDef, DiscountTier, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax, SlotOverride };
 
@@ -59,7 +59,7 @@ export type SheetBrand = { logo: string; taxId: string; phone: string; email: st
 export type SheetTemplate = { id: string; name: string };
 export type Defaults = {
   energyPerKwh: string | null; // canonical "0.95" (dot decimal, major units); null = not set
-  failureBp: number; failureMode: FailureMode; failureIncludesMachine: boolean;
+  failureBp: number;
   maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
   laborPerHourMinor: number | null; laborMinutes: number; setupMinutes: number;
   targetMarginBp: number; targetMarkupBp?: number; pretty: PrettyMode; minOrderMinor: number;
@@ -160,8 +160,8 @@ export type Draft = {
   /** The saved quote's whole engine input and the defaults read back from it: while set, they replace today's settings. */
   frozenInput?: QuoteInput | null;
   frozenDefaults?: Defaults | null;
-  /** Calculation retained after releasing frozenInput. An empty stamp preserves a pre-versioned quote. */
-  calculation?: Pick<QuoteInput, "calc">;
+  /** Calculation retained after releasing frozenInput, and how it charged failures (a choice before calc 9). An empty stamp preserves a pre-versioned quote. */
+  calculation?: Pick<QuoteInput, "calc"> & { failure?: FailureRule };
   /** Current settings explicitly applied to this saved quote. Calculator edits can still change this copy. */
   applied?: {
     currency: string;

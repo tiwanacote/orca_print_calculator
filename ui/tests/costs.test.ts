@@ -136,14 +136,12 @@ describe("overrides, reset and save as defaults", () => {
     expect(store.draft.overrides).toEqual({});
     expect(r.querySelector(".ovr-dot")).toBeNull();
   });
-  test("failure model select and wear checkbox are overrides too", async () => {
+  test("failures take a rate and nothing else: no way to reprint to pick, no switch", async () => {
     seed({ settings: openAll() });
     const r = mount(MachineSection);
-    await choose(r, t("field.failureMode.markup"));
-    expect(store.draft.overrides.failureMode).toBe("markup");
-    const box = r.querySelector<HTMLInputElement>(".cf input[type=checkbox]")!;
-    await click(box);
-    expect(Object.keys(store.draft.overrides)).toContain("failureIncludesMachine");
+    expect(r.querySelectorAll("[role=combobox], input[type=checkbox]")).toHaveLength(0);
+    await type(field(r, t("field.failure")), "8");
+    expect(store.draft.overrides).toEqual({ failureBp: 800 });
   });
 });
 

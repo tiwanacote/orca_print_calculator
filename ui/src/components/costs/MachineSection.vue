@@ -6,26 +6,21 @@ import { intlLocale, t } from "../../i18n";
 import { money } from "../../format";
 import { currency, derived, digits, pricingHost, pricingSettings, store } from "../../state/store";
 import { machineOf, savedMachine } from "../../state/derive";
-import { LEGACY_CALC, PIECE_CALC, type FailureMode } from "../../engine/quote";
 import type { OverridableKey } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
 import PercentField from "../base/PercentField.vue";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import Section from "../base/Section.vue";
-import CheckField from "./CheckField.vue";
 import FrozenNote from "./FrozenNote.vue";
 import { unknownLines } from "../price/unknownLines";
-import SelectField from "./SelectField.vue";
 import { foreignCurrency, energyText, energyUnits, maxEnergyUnits, hasOverride, hasProblem, patchPrinter, perPiece, sectionAmount, saveSectionDefaults, smallStep, useDefault, useOpen } from "./shared";
 
-const KEYS: OverridableKey[] = ["energyPerKwh", "maintenancePerHourMinor", "fixedPerPrintHourMinor", "failureBp", "failureMode", "failureIncludesMachine"];
+const KEYS: OverridableKey[] = ["energyPerKwh", "maintenancePerHourMinor", "fixedPerPrintHourMinor", "failureBp"];
 const energy = useDefault("energyPerKwh");
 const maint = useDefault("maintenancePerHourMinor");
 const fixed = useDefault("fixedPerPrintHourMinor");
 const failure = useDefault("failureBp");
-const mode = useDefault("failureMode");
-const inclMachine = useDefault("failureIncludesMachine");
 
 const { open, set: setOpen } = useOpen("machine", () => store.settings.onboarded && store.settings.defaults.energyPerKwh === null);
 const model = computed(() => pricingHost.value.printerModel);
@@ -59,11 +54,6 @@ const summary = computed(() => {
   if (fl) parts.push(t("summary.machine.failure", { failure: m(fl) }));
   return parts.length ? parts.join(" · ") : t("section.notCounted");
 });
-// A quote priced before calc 4 reprints the whole plate under "expected_waste": it says so, and offers no second whole-plate choice.
-const olderFailure = computed(() => (derived.value.quoteInput.calc ?? LEGACY_CALC) < PIECE_CALC);
-const modeLabel = (v: FailureMode): string => t(`field.failureMode.${v === "expected_waste" && olderFailure.value ? "plate_waste" : v}`);
-const modes = computed(() => (olderFailure.value && mode.value.value !== "plate_waste" ? (["markup", "expected_waste"] as const) : (["expected_waste", "plate_waste", "markup"] as const)).map((v) => ({ value: v, label: modeLabel(v) })));
-const onOff = (b: boolean) => t(b ? "common.on" : "common.off");
 const amount = computed(() => sectionAmount("energy", "depreciation", "maintenance", "fixed", "failure"));
 </script>
 
@@ -102,16 +92,6 @@ const amount = computed(() => sectionAmount("energy", "depreciation", "maintenan
         :model-value="failure.value.value" :label="t('field.failure')" :max="9500" :default-value="failure.base.value"
         @update:model-value="(v) => failure.set(v ?? 0)" @reset="failure.reset"
       />
-      <SelectField
-        :model-value="mode.value.value" :label="t('field.failureMode')" :options="modes" :overridden="mode.value.value !== mode.base.value"
-        :default-text="modeLabel(mode.base.value)" @update:model-value="(v) => mode.set(v as FailureMode)" @reset="mode.reset"
-      />
-    </div>
-    <div class="checks">
-      <CheckField
-        :model-value="inclMachine.value.value" :label="t('field.failureMachine')" :overridden="inclMachine.value.value !== inclMachine.base.value"
-        :default-text="onOff(inclMachine.base.value)" @update:model-value="inclMachine.set" @reset="inclMachine.reset"
-      />
     </div>
     <p v-if="!model" class="sm oui-muted nomodel">{{ t("header.noPrinter") }}</p>
     <div v-if="hasOverride(KEYS) && !foreignCurrency" class="foot hairline"><Button text type="button" @click="saveSectionDefaults(KEYS)">{{ t("section.saveDefaults") }}</Button></div>
@@ -119,7 +99,6 @@ const amount = computed(() => sectionAmount("energy", "depreciation", "maintenan
 </template>
 
 <style scoped>
-.checks { margin-top: var(--oui-s2); display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); grid-column-gap: var(--oui-s3); }
 .nomodel { margin-top: var(--oui-s2); }
 .wide { grid-column: 1 / -1; }
 .foot { margin-top: var(--oui-s3); padding-top: var(--oui-s2); }

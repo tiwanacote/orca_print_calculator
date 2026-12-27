@@ -13,7 +13,9 @@ import type { PricingContext } from "./quotePricing";
 export const PRECISE_CALC = 7;
 /** First version to check tier recovery through separate fee and tax rounding dips. */
 export const TIER_RECOVERY_CALC = 8;
-export const CALC_VERSION = TIER_RECOVERY_CALC;
+/** First version whose failure rate is a plain percentage on filament, energy, printer wear, maintenance and fixed costs. */
+export const FAILURE_RATE_CALC = 9;
+export const CALC_VERSION = FAILURE_RATE_CALC;
 export const LEGACY_CALC = 1;
 /** First version that rounds each cost line once on the whole order. */
 export const EXACT_COST_CALC = 2;
@@ -69,13 +71,17 @@ const partsOn = (i: QuoteInput, pl: QuotePlate) => i.mode === "items" && pl.part
 /** Highest failure probability on an included plate. The old estimator stopped at 95%. */
 export function plateRisk(i: QuoteInput): number {
   const calc = i.calc ?? LEGACY_CALC, f = i.costs?.failure;
-  if (f?.mode !== "plate_waste" || calc < PART_RATE_CALC || !Number.isSafeInteger(f.bp) || f.bp <= 0) return 0;
+  if (f?.mode !== "plate_waste" || calc < PART_RATE_CALC || calc >= FAILURE_RATE_CALC || !Number.isSafeInteger(f.bp) || f.bp <= 0) return 0;
   const parts = i.plates.reduce((n, p) => p.include ? Math.max(n, calc < PLATE_PARTS_CALC ? i.unitsPerSet ?? 1 : partsOn(i, p)) : n, 0);
   return Number.isSafeInteger(parts) && parts > 0 ? plateFailBp(Math.min(f.bp, 10000), parts) : 0;
 }
+/** How failures are charged from calc 9: there is nothing to choose, and the saved input says the same as what is charged. */
+export const RATE_ON_COST = { mode: "markup", includesMachine: true } as const;
 /** `plate`: costs for one print of that plate; none: the whole run. By items the labor minutes are for one plate, else for the run. */
 export const engineCosts = (i: QuoteInput, labor = true, plate?: QuotePlate): QuoteCosts => {
   const f = i.costs.failure, n = i.unitsPerSet ?? 1, calc = i.calc ?? LEGACY_CALC;
+  const costs = { ...i.costs, labor: { ...i.costs.labor, minutes: labor ? i.costs.labor.minutes : 0 } };
+  if (calc >= FAILURE_RATE_CALC) return { ...costs, failure: { bp: f.bp, ...RATE_ON_COST, includesFixed: true } };
   const parts = f.mode === "expected_waste" && calc === PIECE_CALC ? n : 1;
   const perPlate = f.mode === "plate_waste" && calc >= PLATE_PARTS_CALC;
   const rate = (p?: QuotePlate) => {
@@ -88,7 +94,7 @@ export const engineCosts = (i: QuoteInput, labor = true, plate?: QuotePlate): Qu
     materials: p.slots.map((s) => ({ pricePerKgCents: s.pricePerKgMinor, rate: s.rate, gramsMg: s.gramsMg * p.copies })),
   })) : null;
   return {
-    ...i.costs, labor: { ...i.costs.labor, minutes: labor ? i.costs.labor.minutes : 0 },
+    ...costs,
     failure: { ...rate(plate), mode: f.mode, includesMachine: f.includesMachine, ...(parts > 1 ? { partsPerPrint: parts } : {}), ...(groups ? { groups } : {}) },
   };
 };

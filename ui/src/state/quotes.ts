@@ -11,8 +11,8 @@ import { changeDraft } from "./draftUndo";
 import { ref, shallowReactive } from "vue";
 import { filesText } from "../files";
 import { newKey } from "../ids";
-import { CALC_VERSION, LEGACY_CALC, PIECE_CALC, type ChannelOk, type QuoteOk, type QuotePlate } from "../engine/quote";
-import { calculationOf, defaultsDiff, defaultsFromInput, safeDigits } from "./derive";
+import { CALC_VERSION, LEGACY_CALC, RATE_ON_COST, type ChannelOk, type QuoteOk, type QuotePlate } from "../engine/quote";
+import { calculationOf, defaultsDiff, defaultsFromInput, keptCalculation, safeDigits } from "./derive";
 import { RECOVER_CODES, acceptQuotes, canApplySettings, closePreview, currency, currencyConflict, seen, derived, flushSettings, patchSettings, quoteItems, recoverState, setPlates, setRow, setView, store } from "./store";
 import { dismissToast, showToast } from "@orca-plugins/ui-foundation/src/components";
 import { carryRows, isOwn, rowsFrom, settleRows } from "./items";
@@ -247,31 +247,18 @@ export function useCurrentSettings(): void {
     currency: currency.value, printer: { printerModel, printerVendor },
     settings: { printers: printerModel && printers[printerModel] ? { [printerModel]: printers[printerModel] } : {}, channels, defaultChannelId, comparedChannelIds },
   };
-  store.draft = { ...store.draft, calculation: calculationOf(store.draft), frozenInput: null, ...JSON.parse(JSON.stringify({ applied, frozenDefaults: defaults })) };
+  store.draft = { ...store.draft, calculation: keptCalculation(store.draft), frozenInput: null, ...JSON.parse(JSON.stringify({ applied, frozenDefaults: defaults })) };
 }
 /** The calculation in use, even after applying new settings or plates. */
 export const draftCalc = (): number => calculationOf(store.draft).calc ?? LEGACY_CALC;
 export const hasOlderCalc = (): boolean => draftCalc() < CALC_VERSION;
-/** Explicitly reprice the chosen inputs, whether frozen or live. */
+/** Explicitly reprice the chosen inputs, whether frozen or live. Failures follow today's rule too: the rate stays, the older choice goes. */
 export function repriceWithCurrentCalc(): void {
-  const calc = draftCalc();
-  if (calc >= CALC_VERSION) return;
-  const d = store.draft, fi = d.frozenInput, fd = d.frozenDefaults;
-  // Before calc 4 "expected_waste" charged rate × the whole run. Calc 5's "expected_waste" (rate per part, failed parts reprinted)
-  // charges exactly that, so it stays. Only calc 4 read it as one part per run; its "plate_waste" was rate × the run, which calc 5
-  // calls "expected_waste" too: the same failure cost, and the reprice changes no failure line from calc 1-3.
-  const plate = <T extends string>(mode: T): T | "expected_waste" => (calc === PIECE_CALC && mode === "plate_waste" ? "expected_waste" : mode);
-  // After taking the slice, the old mode can come from live defaults. Migrate it on this draft only.
-  const mode = d.overrides.failureMode ?? (fd ? undefined : store.settings.defaults.failureMode);
-  const migrated = mode && plate(mode);
-  store.draft = {
-    ...d,
-    ...(fi
-      ? { frozenInput: { ...fi, calc: CALC_VERSION, costs: { ...fi.costs, failure: { ...fi.costs.failure, mode: plate(fi.costs.failure.mode) } } } }
-      : { calculation: { ...calculationOf(d), calc: CALC_VERSION } }),
-    ...(fd ? { frozenDefaults: { ...fd, failureMode: plate(fd.failureMode) } } : {}),
-    ...(migrated !== mode ? { overrides: { ...d.overrides, failureMode: migrated } } : {}),
-  };
+  if (!hasOlderCalc()) return;
+  const d = store.draft, fi = d.frozenInput;
+  store.draft = fi
+    ? { ...d, frozenInput: { ...fi, calc: CALC_VERSION, costs: { ...fi.costs, failure: { bp: fi.costs.failure.bp, ...RATE_ON_COST } } } }
+    : { ...d, calculation: { calc: CALC_VERSION } };
 }
 /**
  * Settle one gap of the open (saved) quote as a real 0, on the user's say-so. Only a gap whose zero the saved data cannot
@@ -291,7 +278,7 @@ export function useCurrentSlice(): void {
     else store.draft = { ...store.draft, ...carryRows(store.draft, frozenPlates ?? [], store.plates) };
     // the quote's own cost defaults stay (as overrides of today's); its channels and printer profile give way to today's
     const kept = store.draft.frozenDefaults ? { ...defaultsDiff(store.draft.frozenDefaults, store.settings.defaults), ...store.draft.overrides } : store.draft.overrides;
-    store.draft = { ...store.draft, calculation: calculationOf(store.draft), frozenPlates: null, frozenInput: null, frozenDefaults: null, applied: undefined, sliceCurrency: currency.value, currency: null, overrides: kept, byPlates: undefined, quantity: 1, unitsPerSet: 1 };
+    store.draft = { ...store.draft, calculation: keptCalculation(store.draft), frozenPlates: null, frozenInput: null, frozenDefaults: null, applied: undefined, sliceCurrency: currency.value, currency: null, overrides: kept, byPlates: undefined, quantity: 1, unitsPerSet: 1 };
     // A quote from before items said how many were ordered of the whole: that still holds when the slice is one product or one part.
     const [only, more] = quoteItems.value.rows;
     if (byPlates && only && !more && (!only.product || unitsPerSet === 1)) setRow(only.id, { quantity });

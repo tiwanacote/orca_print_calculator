@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { nextTick } from "vue";
 import OrderControls from "../src/components/price/OrderControls.vue";
 import PriceFlags from "../src/components/price/PriceFlags.vue";
-import { computeQuote, type QuoteInput, type QuoteOk } from "../src/engine/quote";
+import { computeQuote, TIER_RECOVERY_CALC, type QuoteInput, type QuoteOk } from "../src/engine/quote";
 import { PRETTY_MODES, prettyUp, priceChannel, type PricingContext, type QuoteChannel } from "../src/engine/quotePricing";
 import { exportBlock, exportText, sheetFor } from "../src/quoteFlow";
 import { openQuote, saveQuote } from "../src/state/quotes";
@@ -54,11 +54,12 @@ describe("minimum order never undoes the settled profit", () => {
   });
 });
 
-describe("whole-plate failure", () => {
+describe("whole-plate failure, for quotes from before calc 9", () => {
   const job = (n: number): QuoteInput => {
     sale("USD", 100, true);
     store.draft.unitsPerSet = store.draft.quantity = n;
-    store.draft.overrides = { failureMode: "plate_waste", failureBp: 500 };
+    store.draft.calculation = { calc: TIER_RECOVERY_CALC, failure: { mode: "plate_waste", includesMachine: false } };
+    store.draft.overrides = { failureBp: 500 };
     return derived.value.quoteInput;
   };
   test.each([1, 58, 59, 80, 200])("uses the whole probability at %i parts", (n) => {

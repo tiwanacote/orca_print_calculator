@@ -2,7 +2,7 @@
 // run's cost over N; pieces an order forces beyond what was asked are their own cost, and a failed part reprints only
 // that part unless the quote says a failure ruins the whole plate.
 import { describe, expect, test } from "vitest";
-import { CALC_VERSION, MARKUP_CALC, PIECE_CALC, computeQuote, type QuoteInput, type QuoteOk } from "../src/engine/quote";
+import { CALC_VERSION, MARKUP_CALC, PIECE_CALC, TIER_RECOVERY_CALC, computeQuote, type QuoteInput, type QuoteOk } from "../src/engine/quote";
 
 const CH = { id: "d", name: "Direct", taxBp: 0, surchargeCents: 0, tiers: [{ minPriceCents: 0, pctBp: 0, fixedCents: 0, shippingCents: 0 }] };
 const PRICE = 8_259; // R$ 82,59/kg, the same PLA everywhere
@@ -128,7 +128,7 @@ describe("CSV: calc 4 plate rows plus the run's labor add up to the production c
 
 describe("calc 5: the failure rate is each part's chance to fail; a failed part is reprinted alone", () => {
   // one part = 1 g at R$ 100/kg (10 centavos), no time; N parts packed on one plate
-  const packed = (n: number, mode: "expected_waste" | "plate_waste" | "markup", calc = CALC_VERSION, bp = 5000) => ok(job({
+  const packed = (n: number, mode: "expected_waste" | "plate_waste" | "markup", calc = TIER_RECOVERY_CALC, bp = 5000) => ok(job({
     calc, quantity: n, unitsPerSet: n, pretty: "none",
     plates: [{ index: 0, include: true, copies: 1, seconds: 0, slots: [{ n: 1, key: "pla", label: "PLA", gramsMg: 1_000 * n, pricePerKgMinor: 10_000 }] }],
     costs: { machine: { wattsW10: 0, acquisitionCents: 0, lifetimeHours: 0 }, kwhE4: 0, failure: { bp, mode, includesMachine: false }, depreciationEnabled: false, maintenancePerHourCents: 0, labor: { perHourCents: 0, minutes: 0 }, fixedCostPerPrintHourCents: 0 },
@@ -143,9 +143,9 @@ describe("calc 5: the failure rate is each part's chance to fail; a failed part 
   test("a whole-plate failure: the plate is lost when any of its parts fails", () => {
     expect(failure(packed(1, "plate_waste")).perOrder).toBe(failure(packed(1, "expected_waste")).perOrder); // one part: the same
     // 11 parts at 5%: the plate fails with 1 - 0.95^11 = 43.12%; reprinting until it succeeds costs 0.4312 / 0.5688 of the plate
-    const r = packed(11, "plate_waste", CALC_VERSION, 500);
+    const r = packed(11, "plate_waste", TIER_RECOVERY_CALC, 500);
     expect(failure(r).perOrder).toBe(Math.round(110 * 4312 / (10000 - 4312)));
-    expect(failure(r).perOrder).toBeGreaterThan(failure(packed(11, "expected_waste", CALC_VERSION, 500)).perOrder);
+    expect(failure(r).perOrder).toBeGreaterThan(failure(packed(11, "expected_waste", TIER_RECOVERY_CALC, 500)).perOrder);
   });
   test("quotes priced with calc 4 keep their numbers", () => {
     expect(failure(packed(100, "expected_waste", PIECE_CALC)).perOrder).toBe(10); // 1000 / 100 parts, as saved
@@ -155,7 +155,7 @@ describe("calc 5: the failure rate is each part's chance to fail; a failed part 
 
 describe("calc 6: a whole-plate failure counts the parts on one print of that plate", () => {
   // 1 g a part at R$ 100/kg, 1 h a print at 100 W and R$ 1/kWh; a plate printed `copies` times a run holds N / copies parts
-  const plates = (n: number, copies: number, mode: "plate_waste" | "expected_waste" = "plate_waste", calc = CALC_VERSION) => ok(job({
+  const plates = (n: number, copies: number, mode: "plate_waste" | "expected_waste" = "plate_waste", calc = TIER_RECOVERY_CALC) => ok(job({
     calc, quantity: n, unitsPerSet: n, pretty: "none",
     plates: [{ index: 0, include: true, copies, seconds: 3600, slots: [{ n: 1, key: "pla", label: "PLA", gramsMg: (1_000 * n) / copies, pricePerKgMinor: 10_000 }] }],
     costs: { machine: { wattsW10: 1_000, acquisitionCents: 0, lifetimeHours: 0 }, kwhE4: 10_000, failure: { bp: 1_000, mode, includesMachine: false }, depreciationEnabled: false, maintenancePerHourCents: 0, labor: { perHourCents: 0, minutes: 0 }, fixedCostPerPrintHourCents: 0 },
@@ -170,7 +170,7 @@ describe("calc 6: a whole-plate failure counts the parts on one print of that pl
   });
   test("two plates with different copies each use their own part count", () => {
     const two = ok(job({
-      calc: CALC_VERSION, quantity: 6, unitsPerSet: 6, pretty: "none",
+      calc: TIER_RECOVERY_CALC, quantity: 6, unitsPerSet: 6, pretty: "none",
       plates: [
         { index: 0, include: true, copies: 1, seconds: 0, slots: [{ n: 1, key: "a", label: "a", gramsMg: 6_000, pricePerKgMinor: 10_000 }] },
         { index: 1, include: true, copies: 3, seconds: 0, slots: [{ n: 1, key: "b", label: "b", gramsMg: 2_000, pricePerKgMinor: 10_000 }] },
@@ -185,5 +185,32 @@ describe("calc 6: a whole-plate failure counts the parts on one print of that pl
     // run base 100 (10 g) + 20 (two hours): 120 x 6513 / 3487 with 1 - 0.9^10 = 65.13%, as if each print held all 10 parts
     expect(failure(plates(10, 2, "plate_waste", 5))).toBe(224);
     expect(failure(plates(10, 2))).toBe(83); // calc 6: 2 x 60 x 4095 / 5905, five parts a print
+  });
+});
+
+describe("calc 9: the failure rate is a percentage on filament, energy, printer wear, maintenance and fixed costs", () => {
+  // 100 g at 100/kg = 1000, 10 h: energy 1 kW x 1.00 = 1000, wear 20 000 / 100 h = 2000, maintenance 300, fixed costs 700: 5000 in all. Labor 600.
+  const nine = (over: Partial<QuoteInput["costs"]> = {}, n = 1, calc = CALC_VERSION) => ok(job({
+    calc, quantity: n, unitsPerSet: n, pretty: "none",
+    plates: [{ index: 0, include: true, copies: 1, seconds: 36_000, slots: [{ n: 1, key: "pla", label: "PLA", gramsMg: 100_000, pricePerKgMinor: 10_000 }] }],
+    costs: { machine: { wattsW10: 10_000, acquisitionCents: 20_000, lifetimeHours: 100 }, kwhE4: 10_000, failure: { bp: 500, mode: "markup", includesMachine: true }, depreciationEnabled: true, maintenancePerHourCents: 30, labor: { perHourCents: 3_600, minutes: 10 }, fixedCostPerPrintHourCents: 70, ...over },
+  }));
+  const each = (r: QuoteOk) => ["filament", "energy", "depreciation", "maintenance", "fixed", "labor", "failure"].map((id) => line(r, id).perOrder);
+  test("5% of the five costs, and nothing on labor", () => {
+    expect(each(nine())).toEqual([1_000, 1_000, 2_000, 300, 700, 600, 250]);
+    expect(line(nine({ labor: { perHourCents: 90_000, minutes: 60 } }), "failure").perOrder).toBe(250);
+    expect(line(nine({ failure: { bp: 0, mode: "markup", includesMachine: true } }), "failure").perOrder).toBe(0);
+  });
+  test("each of the five moves it", () => {
+    const without: Partial<QuoteInput["costs"]>[] = [{ kwhE4: 0 }, { machine: { wattsW10: 10_000, acquisitionCents: 0, lifetimeHours: 0 } }, { maintenancePerHourCents: 0 }, { fixedCostPerPrintHourCents: 0 }];
+    expect(without.map((x) => line(nine(x), "failure").perOrder)).toEqual([200, 150, 235, 215]);
+  });
+  test("the pieces on the plate and an older choice left in the input make no difference", () => {
+    expect(line(nine({}, 50), "failure").perOrder).toBe(250);
+    for (const mode of ["expected_waste", "plate_waste"] as const) expect(line(nine({ failure: { bp: 500, mode, includesMachine: false } }, 50), "failure").perOrder).toBe(250);
+  });
+  test("calc 8 keeps charging what it did: no fixed costs, and the reprint can fail too", () => {
+    expect(line(nine({ failure: { bp: 500, mode: "expected_waste", includesMachine: false } }, 1, TIER_RECOVERY_CALC), "failure").perOrder).toBe(105); // 2000 x 0.05 / 0.95
+    expect(line(nine({}, 1, TIER_RECOVERY_CALC), "failure").perOrder).toBe(215); // the same rate added on, without the 700
   });
 });

@@ -70,7 +70,7 @@ describe("costs", () => {
       ["Maintenance", ["Cost per print hour"]],
       ["Overhead", ["Fixed cost per print hour"]],
       ["Labor", ["Labor rate", "Hands-on time per plate", "Setup time per order"]],
-      ["Failures", ["Failure rate", "Failure cost", "Count printer wear in failures"]],
+      ["Failures", ["Failure rate"]],
     ]);
     for (const g of groups) {
       expect(g.querySelector(".oui-tile svg"), g.dataset.cost).not.toBeNull();

@@ -3,15 +3,17 @@ import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 // A saved calculation can outlive its frozen settings and plates.
 import { computed } from "vue";
 import { t } from "../../i18n";
-import { EXACT_COST_CALC, MARKUP_CALC, PRECISE_CALC } from "../../engine/quote";
+import { EXACT_COST_CALC, MARKUP_CALC, PRECISE_CALC, TIER_RECOVERY_CALC } from "../../engine/quote";
 import { draftCalc, hasOlderCalc, repriceWithCurrentCalc, useCurrentSettings } from "../../state/quotes";
 import { canApplySettings, liveCurrency, store } from "../../state/store";
 
 // Swapping in today's settings is only offered in the quote's own currency; otherwise the amounts would be misread.
 // Calc 1 rounded cost per piece; calc 2 already had the exact cost and differs only in how markup meets the channel fees;
-// calc 3-6 already had markup over cost and differ in how one piece and failed prints are priced.
+// calc 3-6 already had markup over cost and differ in how one piece and failed prints are priced; calc 7 in how fees are
+// rounded and failed prints are charged, calc 8 in failed prints alone.
 const olderText = computed(() => {
   const calc = draftCalc();
+  if (calc >= TIER_RECOVERY_CALC) return t("quote.olderCalcFailures");
   if (calc >= PRECISE_CALC) return t("quote.olderCalcFees");
   return t(calc >= MARKUP_CALC ? "quote.olderCalcPiece" : calc === EXACT_COST_CALC ? "quote.olderCalcMarkup" : "quote.olderCalc");
 });

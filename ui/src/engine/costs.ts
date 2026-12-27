@@ -17,7 +17,8 @@ export type EngineInput = {
   // that many parts, not the whole print (failure line / partsPerPrint). Omitted = 1.
   // groups: the failure is the sum over these parts of the run, each with its own rate (a plate's prints and its chance to be
   // lost); their materials and seconds replace the run's for the failure line only. Omitted = the whole run at bp.
-  failure: { bp: number; mode: "markup" | "expected_waste" | "plate_waste"; includesMachine: boolean; partsPerPrint?: number;
+  // includesFixed: the fixed cost per print hour counts among what a failure loses. Omitted = it does not.
+  failure: { bp: number; mode: "markup" | "expected_waste" | "plate_waste"; includesMachine: boolean; includesFixed?: boolean; partsPerPrint?: number;
     plateParts?: number;
     groups?: { bp: number; plateParts?: number; printSeconds: number; materials: Material[] }[] };
   depreciationEnabled: boolean;
@@ -105,10 +106,11 @@ function runFractions(i: EngineInput) {
   // ponytail: lifetimeHours = 0 means no depreciation
   const depreciation: Q = i.depreciationEnabled && lifetimeHours > 0 ? q(acquisitionCents, sec, 3600 * lifetimeHours) : [0n, 1n];
   const maintenance = q(i.maintenancePerHourCents, sec, 3600);
-  /** What a failure of these materials and seconds loses (filament, energy, and wear when it counts). */
+  /** What a failure of these materials and seconds loses (filament, energy, and wear and fixed costs when they count). */
   const baseOf = (mats: Material[], s: number): Q => {
     let b = add(mats.reduce<Q>((x, m) => add(x, materialCost(m)), [0n, 1n]), [big(wattsW10) * big(s) * big(i.kwhE4), 3_600_000_000n]);
     if (i.failure.includesMachine) b = add(add(b, i.depreciationEnabled && lifetimeHours > 0 ? q(acquisitionCents, s, 3600 * lifetimeHours) : [0n, 1n]), q(i.maintenancePerHourCents, s, 3600));
+    if (i.failure.includesFixed) b = add(b, q(i.fixedCostPerPrintHourCents, s, 3600));
     return b;
   };
   const failureOf = (base: Q, rawBp: number, plateParts?: number): Q => {

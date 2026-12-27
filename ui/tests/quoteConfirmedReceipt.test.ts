@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { clearToasts, toastList } from "@orca-plugins/ui-foundation/src/components/toast";
 import { BridgeError, call } from "../src/bridge";
 import { exportBlock, exportQuote, exportText, previewDraft, printQuote } from "../src/quoteFlow";
+import { CALC_VERSION } from "../src/engine/quote";
 import { draftConflict, draftSave, isDirty, stable } from "../src/state/dirty";
 import { openQuote, reloadQuotes, repriceWithCurrentCalc, saveQuote, useCurrentSlice } from "../src/state/quotes";
 import { acceptQuotes, closePreview, currency, derived, patchDraft, quoteItems, recoverState, resetDraft, setPlates, setRow, setView, store } from "../src/state/store";
@@ -157,7 +158,7 @@ test("explicit repricing after submission survives but a peer revision with the 
   await read(rows);
   openQuote(q.id);
   expect(store.draft.quoteRevision).toBe(stable(q));
-  expect([q.input.calc, derived.value.quoteInput.calc, isDirty()]).toEqual([7, 8, true]);
+  expect([q.input.calc, derived.value.quoteInput.calc, isDirty()]).toEqual([7, CALC_VERSION, true]);
   acceptQuotes([a, b, { ...q, note: "Peer" }]);
   expect(draftConflict.value).toBe(true);
   await previewDraft();

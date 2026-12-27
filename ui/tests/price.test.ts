@@ -166,7 +166,7 @@ describe("flags", () => {
     const el = await show(PriceFlags);
     const f = flagsOf(el);
     expect(f[0]).toMatchObject({ id: "belowBreakEven", tone: "bad" });
-    expect(f[0]!.text).toBe("Warning: Below break-even on Online store: each piece loses R$49.45.");
+    expect(f[0]!.text).toBe("Warning: Below break-even on Online store: each piece loses R$49.64.");
     expect(f.map((x) => x.id)).toEqual(["belowBreakEven", "discount", "stockUnverified"]);
     expect(f[1]).toMatchObject({ tone: "info" });
     expect(f[1]!.text).toBe("Note: 90% volume discount from 2 pieces.");

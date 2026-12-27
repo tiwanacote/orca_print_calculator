@@ -8,6 +8,7 @@ import { newDraft } from "../src/state/defaults";
 import { t } from "../src/i18n";
 import { derived, patchDefaults, setOverride, store } from "../src/state/store";
 import { toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
+import { CALC_VERSION } from "../src/engine/quote";
 import { click, mount, openAll, seed, unmount } from "./costsHarness";
 
 afterEach(() => unmount());
@@ -25,7 +26,13 @@ describe("older-calculation note on a saved quote", () => {
     const text = await note(7);
     expect(text).toContain(t("quote.olderCalcFees"));
     expect(text).not.toContain(t("quote.olderCalcPiece"));
-    expect(await note(8)).not.toContain(t("quote.olderCalcFees"));
+    expect(await note(CALC_VERSION)).not.toContain(t("quote.repriceCalc"));
+  });
+  test("a saved calculation 8 says that only failed prints are charged another way", async () => {
+    const text = await note(8);
+    expect(text).toContain(t("quote.olderCalcFailures"));
+    expect(text).not.toContain(t("quote.olderCalcFees"));
+    expect(text).toContain(t("quote.repriceCalc"));
   });
   test("calc 3-5 explain the piece and failure pricing, not the old markup", async () => {
     for (const calc of [3, 4, 5]) {

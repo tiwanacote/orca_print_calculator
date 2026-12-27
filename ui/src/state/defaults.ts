@@ -13,7 +13,7 @@ export const DEFAULT_PRETTY = "round" as const; // engine exports no PRETTY_DEFA
 
 /** `currency`: fill energy and labor with typical values for it (BRL, USD, EUR); other currencies start not set. */
 export const defaultDefaults = (currency?: string | null): Defaults => ({
-  energyPerKwh: presetFor(currency)?.energyPerKwh ?? null, failureBp: 500, failureMode: "expected_waste", failureIncludesMachine: false,
+  energyPerKwh: presetFor(currency)?.energyPerKwh ?? null, failureBp: 500,
   maintenancePerHourMinor: 0, fixedPerPrintHourMinor: 0,
   laborPerHourMinor: presetFor(currency)?.laborPerHourMinor ?? null, laborMinutes: 10, setupMinutes: 0,
   targetMarginBp: 5000 /* 100% markup */, pretty: DEFAULT_PRETTY, minOrderMinor: 0,
@@ -91,7 +91,7 @@ const int = (min: number, max: number) => (v: unknown): boolean => typeof v === 
 const bool = (v: unknown): boolean => typeof v === "boolean";
 const SHAPES: { [K in keyof Defaults]-?: (v: unknown) => boolean } = {
   energyPerKwh: (v) => v === null || (typeof v === "string" && /^\d{1,9}(\.\d{1,9})?$/.test(v)),
-  failureBp: int(0, 9500), failureMode: (v) => v === "markup" || v === "expected_waste" || v === "plate_waste", failureIncludesMachine: bool,
+  failureBp: int(0, 9500),
   maintenancePerHourMinor: int(0, BIG), fixedPerPrintHourMinor: int(0, BIG), laborPerHourMinor: (v) => v === null || int(0, BIG)(v),
   laborMinutes: int(0, 6000), setupMinutes: int(0, 6000), targetMarginBp: int(0, MAX_MARGIN_BP), targetMarkupBp: int(0, MAX_MARKUP_BP),
   pretty: (v) => (PRETTY_MODES as readonly unknown[]).includes(v), minOrderMinor: int(0, BIG),

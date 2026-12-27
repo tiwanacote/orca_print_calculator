@@ -76,7 +76,7 @@ calculator body with the sheet and a toolbar (Back, Itemized/Summary, Print or s
 
 **Scope of each input** (the full field table is in §7.6):
 
-- **Global default** (Settings): energy price, failure rate and mode, depreciation on/off, maintenance per hour,
+- **Global default** (Settings): energy price, failure rate, maintenance per hour,
   fixed cost per print hour, labor rate, labor minutes per run, setup minutes, markup, pretty rounding,
   minimum order, default channel, compared channels, default discount tiers, default shipping, quote validity.
 - **Per printer model** (`settings.printers[printer_model]`): average watts, printer price, lifetime hours. Edited
@@ -465,7 +465,7 @@ type PrinterProfile = { watts: number | null; acquisitionMinor: number | null; l
 type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order" };
 type Defaults = {
   energyPerKwh: string | null;      // canonical "0.95" (dot decimal, major units); null = not set
-  failureBp: number; failureMode: "markup" | "expected_waste" | "plate_waste"; failureIncludesMachine: boolean;
+  failureBp: number;
   maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
   laborPerHourMinor: number | null; laborMinutes: number; setupMinutes: number;
   targetMarginBp: number; targetMarkupBp?: number; pretty: PrettyMode; minOrderMinor: number;
@@ -513,8 +513,7 @@ type Draft = {
 };
 ```
 
-Initial `Defaults` (built-in, used until the user edits): `energyPerKwh null, failureBp 500, failureMode
-"expected_waste", failureIncludesMachine false, maintenancePerHourMinor 0,
+Initial `Defaults` (built-in, used until the user edits): `energyPerKwh null, failureBp 500, maintenancePerHourMinor 0,
 fixedPerPrintHourMinor 0, laborPerHourMinor null, laborMinutes 10, setupMinutes 0, targetMarginBp 3000, pretty
 (engine default, §12.13), minOrderMinor 0, shipping {none, 0}, discountTiers [], tax {name "", bp 0, included false, shipping true}`. Initial sheet: `shopName "", footer "",
 validityDays 15, nextNo 1`. Initial channels: one channel `{id: "direct", name: t("channel.directName"), taxBp 0,
@@ -726,8 +725,7 @@ show; a footer text button "Save as defaults" appears only when the section has 
 
 - **Machine and energy**: Average power (W, printer-scoped), Printer price (money, printer-scoped), Lifetime
   (h, printer-scoped), Price per kWh (money/kWh), Maintenance (money/h), Fixed cost per print hour (money/h),
-  Failure rate (%), Failure model (select: "Add on top of cost" = `markup`, "Reprint lost prints" =
-  `expected_waste`), checkbox "Count machine wear in failures". Printer wear is always
+  Failure rate (%), added to filament, energy, printer wear, maintenance and fixed cost; there is nothing else to choose. Printer wear is always
   counted from the printer's price and lifetime; only a quote saved with the old switch off stays without it. Printer-scoped fields show helper "Saved for {model}" and have no override dot.
   Summary: `Energy {energy} · Machine {depreciation+maintenance+fixed} · Failures {failure}` (zero parts omitted;
   all zero → "Not counted").
@@ -789,13 +787,18 @@ PriceSummary, top to bottom:
 
 **Pricing target.** The calculator stores typed markup as `targetMarkupBp` in hundredths of a percentage
 point. Older fields use `markupOf(targetMarginBp)`. From calculation 3, the minimum net on a unit is
-`ceil(cost × (1 + markup))`. Earlier versions use a target margin on gross price. New prices use calculation 8.
+`ceil(cost × (1 + markup))`. Earlier versions use a target margin on gross price. New prices use calculation 9.
 When a minimum raises the price into a higher fee band, the final profit must at least match the discounted,
 rounded offer immediately before the minimum. The price search checks the actual rounded fees and tax.
 It compares each tier against the highest net from earlier tiers, including a drop after an apparent recovery.
 
-For whole-plate reprints with per-part failure probability p and n parts per print, success probability is
-`(1 − p)^n`. Expected waste is the affected cost times `(1 / success − 1)`. From calculation 7 onward the engine uses the exact
+**Failures.** From calculation 9 the failure cost is `rate × (filament + energy + printer wear + maintenance + fixed cost)`.
+Labor, extras and shipping are outside it, and the pieces on a plate make no difference. A quote saved with calculation 8 or
+earlier keeps the choice it was saved with (`costs.failure.mode` and `includesMachine`), also after "Use current settings"
+or "Use current slice"; "Reprice with current calculation" keeps its rate and drops the choice.
+
+In those older quotes, for whole-plate reprints with per-part failure probability p and n parts per print, success probability is
+`(1 − p)^n`. Expected waste is the affected cost times `(1 / success − 1)`. Calculations 7 and 8 use the exact
 fraction. The UI warns when plate failure exceeds 95% and identifies older calculations that used the cap.
 An amount outside the safe integer range cannot be quoted. Reopening an older quote keeps its calculation
 until the user chooses "Reprice with current calculation".
@@ -1261,8 +1264,6 @@ Scope: D = default (overridable per quote), P = printer profile, S = preset, Q =
 | maintenancePerHourMinor | field.maintenance | money/h | minor | parseMoney | 0.10 | 0 | — | D |
 | fixedPerPrintHourMinor | field.fixedPerHour | money/h | minor | parseMoney | 0.10 | 0 | — | D |
 | failureBp | field.failure | % | bp | parseScaled ×100 | 100 | 0 | 9500 | D |
-| failureMode | field.failureMode | — | enum | select | — | — | — | D |
-| failureIncludesMachine | field.failureMachine | — | bool | checkbox | — | — | — | D |
 | laborPerHourMinor | field.laborRate | money/h | minor | parseMoney | 1 major | 0 | — | D, nullable |
 | laborMinutes | field.laborMinutesPlate | min | int | parseScaled ×1 | 5 | 0 | 6000 | D |
 | setupMinutes | field.setupMinutes | min | int | parseScaled ×1 | 5 | 0 | 6000 | D |
@@ -1492,10 +1493,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | field.fixedPerHour | Fixed cost per print hour | Custo fixo por hora de impressão |
 | field.fixedPerHourHelp | Rent, internet, software, split by printing hours. | Aluguel, internet e software divididos pelas horas de impressão. |
 | field.failure | Failure rate | Taxa de falha |
-| field.failureMode | Failure cost | Custo das falhas |
-| field.failureMode.markup | Add on top of cost | Acréscimo sobre o custo |
-| field.failureMode.expected_waste | Reprint lost prints | Reimpressão das peças perdidas |
-| field.failureMachine | Count machine wear in failures | Incluir desgaste da máquina nas falhas |
 | field.laborRate | Labor rate | Valor da hora |
 | field.laborMinutes | Hands-on time per run | Tempo de trabalho por rodada |
 | field.laborMinutesHelp | Removing, cleaning and packing one run of plates. | Retirar, limpar e embalar uma rodada de placas. |
@@ -1743,7 +1740,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | settings.costs.overhead | Overhead | Custos de estrutura |
 | settings.costs.overheadHelp | What you pay every month even if you print nothing: rent, internet, software. Divide the total of a month by the hours all your printers print in a month. | O que você paga todo mês mesmo sem imprimir nada: aluguel, internet, software. Divida o total do mês pelas horas que todas as suas impressoras imprimem em um mês. |
 | settings.costs.laborHelp | Your own time, not the printer's: removing, cleaning and packing each plate, and preparing the order. It is charged at your hourly rate. | O seu tempo, não o da impressora: retirar, limpar e embalar cada placa, e preparar o pedido. É cobrado pelo valor da sua hora. |
-| settings.costs.failuresHelp | How many of every 100 parts fail and are printed again. What they cost is spread over the parts you do sell. | Quantas de cada 100 peças falham e são impressas de novo. O custo delas é dividido entre as peças que você vende. |
+| settings.costs.failuresHelp | Prints that fail and have to be done again. This percentage is added to the filament, electricity, printer wear, maintenance and overhead. | Impressões que falham e precisam ser refeitas. Esta porcentagem é somada ao filamento, à eletricidade, ao desgaste da impressora, à manutenção e aos custos de estrutura. |
 | spoolman.url | Spoolman address | Endereço do Spoolman |
 | spoolman.test | Test connection | Testar conexão |
 | spoolman.testing | Testing… | Testando… |

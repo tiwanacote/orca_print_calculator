@@ -47,9 +47,9 @@ afterEach(() => {
   clearToasts();
 });
 
-function reopen(calc: number | undefined, implicitUnit = false): SavedQuote {
+function reopen(calc: number | undefined, implicitUnit = false, failure = derived.value.quoteInput.costs.failure): SavedQuote {
   const { quoteInput, snapshots } = derived.value;
-  const input = { ...quoteInput, calc };
+  const input = { ...quoteInput, calc, costs: { ...quoteInput.costs, failure } };
   if (implicitUnit) delete input.unitsPerSet;
   const result = computeQuote(input);
   const ch = result.ok && result.channels[0];
@@ -67,7 +67,7 @@ function reopen(calc: number | undefined, implicitUnit = false): SavedQuote {
   return saved;
 }
 
-describe.each([7, 8])("calc %i without unitsPerSet", (calc) => {
+describe.each([7, 8, 9])("calc %i without unitsPerSet", (calc) => {
   test("opening, cancelling preview and printing use the exact saved revision", async () => {
     const q = reopen(calc, true);
     const model = sheetFor(q)!;
@@ -175,32 +175,34 @@ test.each([
   await nextTick();
   expect(buttons(root, "quote.repriceCalc")).toHaveLength(0);
   expect(store.draft.frozenInput).toBeNull();
-  expect(derived.value.quoteInput).toEqual(input(8));
+  expect(derived.value.quoteInput).toEqual(input(CALC_VERSION));
   expect(derived.value.selected).toMatchObject({ price: 2101, net: 1780 });
   expect(isDirty()).toBe(true);
   expect(commands()).toEqual([]);
   expect(store.quotes).toEqual([q]);
-  expect(await saveQuote()).toMatchObject({ no: q.no, input: { calc: 8 }, summary: { price: 2101 } });
+  expect(await saveQuote()).toMatchObject({ no: q.no, input: { calc: CALC_VERSION }, summary: { price: 2101 } });
   expect(isDirty()).toBe(false);
 });
 
-test.each(["settings", "slice"])("calc 4 keeps the whole-plate failure cost when explicitly repriced after %s", (source) => {
-  Object.assign(store.settings.defaults, { failureMode: "plate_waste", failureBp: 2000 });
+test.each([4, 8].flatMap((calc) => ["settings", "slice"].map((source) => [calc, source] as const)))("calc %i keeps its whole-plate failures after today's %s, until it is repriced", (calc, source) => {
+  Object.assign(store.settings.defaults, { failureBp: 2000, fixedPerPrintHourMinor: 1000 });
   patchDraft({ unitsPerSet: 5 });
-  reopen(4);
-  if (source === "settings") useCurrentSettings();
-  else useCurrentSlice();
+  reopen(calc, false, { bp: 2000, mode: "plate_waste", includesMachine: false });
   const failure = () => {
     const r = derived.value.result;
-    return r.ok && r.lines.find((l) => l.id === "failure")!.perOrder;
+    if (!r.ok) throw new Error("Unpriced");
+    return r.lines.find((l) => l.id === "failure")!.perOrder;
   };
   const before = failure();
-  expect(before).toBeGreaterThan(0);
-  expect(derived.value.quoteInput.calc).toBe(4);
+  expect(before).toBeGreaterThan(889 * 0.2);
+  if (source === "settings") {
+    useCurrentSettings();
+    expect(failure()).toBe(before);
+  } else useCurrentSlice(); // it moves to products and loose parts
+  expect(derived.value.quoteInput).toMatchObject({ calc, costs: { failure: { bp: 2000, mode: "plate_waste", includesMachine: false } } });
   repriceWithCurrentCalc();
-  expect(derived.value.quoteInput.costs.failure.mode).toBe("expected_waste");
-  expect(failure()).toBe(before);
-  expect(store.settings.defaults.failureMode).toBe("plate_waste");
+  expect(derived.value.quoteInput).toMatchObject({ calc: CALC_VERSION, costs: { failure: { bp: 2000, mode: "markup", includesMachine: true } } });
+  expect(failure()).toBe(378); // 20% of 8.89 of filament and 10.00 of fixed costs
 });
 
 test("a save receipt for calc 7 does not discard a later explicit reprice or change its base", async () => {
@@ -213,15 +215,15 @@ test("a save receipt for calc 7 does not discard a later explicit reprice or cha
   expect(saved).toMatchObject({ no: q.no, input: { calc: 7 }, summary: { price: 2100 } });
   expect(call).toHaveBeenNthCalledWith(1, "save_quotes", { base: [q], quotes: [saved] });
   expect(store.draft.quoteRevision).toBe(stable(saved));
-  expect(derived.value.quoteInput.calc).toBe(8);
+  expect(derived.value.quoteInput.calc).toBe(CALC_VERSION);
   expect(isDirty()).toBe(true);
   const repriced = await saveQuote();
-  expect(repriced).toMatchObject({ no: q.no, input: { calc: 8 }, summary: { price: 2101 } });
+  expect(repriced).toMatchObject({ no: q.no, input: { calc: CALC_VERSION }, summary: { price: 2101 } });
   expect(call).toHaveBeenNthCalledWith(2, "save_quotes", { base: [saved], quotes: [repriced] });
   expect(isDirty()).toBe(false);
 });
 
-test.each([undefined, 1, 2, 3, 4, 5, 6, 7, 8])("calc %s survives settings, a pending slice, save and reopen", async (calc) => {
+test.each([undefined, 1, 2, 3, 4, 5, 6, 7, 8, 9])("calc %s survives settings, a pending slice, save and reopen", async (calc) => {
   const q = reopen(calc);
   store.settings.defaults.laborMinutes = 12;
   useCurrentSettings();

@@ -14,7 +14,8 @@
 // ceil(orderFixed / quantity). Pieces printed beyond the quantity are their own cost (spareCost), still in orderCost and
 // orderProfit, and channelsWithSpares prices the piece as calc 3 did (spares charged to the pieces sold). A failure
 // ("expected_waste") reprints one part of the plate (failure / pieces per run); "plate_waste" reprints the whole plate,
-// which is what expected_waste meant before calc 4. Plate rows leave labor out from calc 4: it is paid once per run.
+// which is what expected_waste meant before calc 4. From calc 9 (FAILURE_RATE_CALC) there is no choice: the rate is a
+// percentage on filament, energy, printer wear, maintenance and fixed costs. Plate rows leave labor out from calc 4: it is paid once per run.
 // orderFixed (setup labor, per-order extras, absorbed shipping) is charged once per order, not per run.
 //
 // Fees: channel fees apply to the item price only. Customer-paid shipping is passed through with no
@@ -26,11 +27,11 @@
 import { computeCost, computeRunsCost, type CostBreakdown, type EngineInput, type MaterialRate } from "./costs";
 import { MAX_MARKUP_BP } from "../state/markup";
 import { computeItems, pricedPlates, type ItemRow } from "./items";
-import { ceilDiv, engineCosts, engineExtras, EXACT_COST_CALC, isPiece, LEGACY_CALC, MARKUP_CALC, mergeMaterials, orderLines, overflow, PART_RATE_CALC, perPieceShares, PIECE_CALC, PLATE_PARTS_CALC,
+import { ceilDiv, engineCosts, engineExtras, EXACT_COST_CALC, FAILURE_RATE_CALC, isPiece, LEGACY_CALC, MARKUP_CALC, mergeMaterials, orderLines, overflow, PART_RATE_CALC, perPieceShares, PIECE_CALC, PLATE_PARTS_CALC,
   plateRow, PRECISE_CALC, pricingRules, safe, TIER_RECOVERY_CALC } from "./quoteCosts";
 import { duplicateThresholds, MAX_TAX_BP, PRETTY_MODES, priceChannel, type ChannelOk, type ChannelQuote, type DiscountTier, type PrettyMode, type QuoteChannel, type QuoteTax } from "./quotePricing";
 
-export { CALC_VERSION, EXACT_COST_CALC, LEGACY_CALC, MARKUP_CALC, PART_RATE_CALC, perPieceShares, PIECE_CALC, plateFailBp, PLATE_PARTS_CALC, plateRisk, PRECISE_CALC, TIER_RECOVERY_CALC } from "./quoteCosts";
+export { CALC_VERSION, EXACT_COST_CALC, FAILURE_RATE_CALC, LEGACY_CALC, MARKUP_CALC, PART_RATE_CALC, perPieceShares, PIECE_CALC, plateFailBp, PLATE_PARTS_CALC, plateRisk, PRECISE_CALC, RATE_ON_COST, TIER_RECOVERY_CALC } from "./quoteCosts";
 export type { ItemPartRow, ItemRow, PieceCost } from "./items";
 export type { ChannelOk, ChannelQuote, DiscountTier, PrettyMode, QuoteChannel, QuoteTax } from "./quotePricing";
 export type QuoteSlot = { n: number; gramsMg: number; pricePerKgMinor: number; rate?: MaterialRate; label: string; key: string };
@@ -43,7 +44,7 @@ export type QuoteItem = { id: string; name: string; quantity: number; of: { key:
 /** `catalogKey`: the catalog item this row came from (optional: rows saved without it are matched by name).
  *  `item`: by items, a "piece" extra is paid per unit of this row only. Absent: per unit of every row. */
 export type QuoteExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order"; catalogKey?: string; item?: string };
-export type FailureMode = EngineInput["failure"]["mode"];
+export type FailureRule = Pick<EngineInput["failure"], "mode" | "includesMachine">;
 export type QuoteCosts = Pick<EngineInput, "machine" | "kwhE4" | "failure" | "depreciationEnabled" | "maintenancePerHourCents" | "labor" | "fixedCostPerPrintHourCents">;
 export type QuoteInput = {
   /** Calculation version this input was priced with; absent = 1. New quotes are stamped with CALC_VERSION. */
@@ -142,7 +143,7 @@ function ruleProblems(i: QuoteInput): Problem[] {
     at(t.minQty < 1, "quantity_min", `discountTiers.${k}.minQty`);
     at(t.discountBp >= 10000, "discount_range", `discountTiers.${k}.discountBp`);
   });
-  at(i.calc !== undefined && ![LEGACY_CALC, EXACT_COST_CALC, MARKUP_CALC, PIECE_CALC, PART_RATE_CALC, PLATE_PARTS_CALC, PRECISE_CALC, TIER_RECOVERY_CALC].includes(i.calc), "invalid_option", "calc");
+  at(i.calc !== undefined && ![LEGACY_CALC, EXACT_COST_CALC, MARKUP_CALC, PIECE_CALC, PART_RATE_CALC, PLATE_PARTS_CALC, PRECISE_CALC, TIER_RECOVERY_CALC, FAILURE_RATE_CALC].includes(i.calc), "invalid_option", "calc");
   at(i.targetMarkupBp !== undefined && (!Number.isSafeInteger(i.targetMarkupBp) || i.targetMarkupBp > MAX_MARKUP_BP), "invalid_option", "targetMarkupBp");
   at(!PRETTY_MODES.includes(i.pretty), "invalid_option", "pretty");
   at(i.shipping.mode !== "absorbed" && i.shipping.mode !== "customer", "invalid_option", "shipping.mode");

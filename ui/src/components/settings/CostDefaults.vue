@@ -9,8 +9,6 @@ import type { Defaults } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
 import PercentField from "../base/PercentField.vue";
-import CheckField from "../costs/CheckField.vue";
-import SelectField from "../costs/SelectField.vue";
 import { energyText, energyUnits, maxEnergyUnits, smallStep } from "../costs/shared";
 import CostGroup from "./CostGroup.vue";
 import { UNIT } from "./units";
@@ -19,11 +17,6 @@ const d = computed(() => store.settings.defaults);
 const step = computed(() => smallStep(digits.value));
 const major = computed(() => 10 ** digits.value);
 const set = <K extends keyof Defaults>(key: K) => (v: Defaults[K] | null): void => { if (v !== null) patchDefaults({ [key]: v } as Partial<Defaults>); };
-const modes = (): { value: string; label: string }[] => [
-  { value: "expected_waste", label: t("field.failureMode.expected_waste") },
-  { value: "plate_waste", label: t("field.failureMode.plate_waste") },
-  { value: "markup", label: t("field.failureMode.markup") },
-];
 </script>
 
 <template>
@@ -57,15 +50,12 @@ const modes = (): { value: string; label: string }[] => [
     <CostGroup :icon="I.refresh" tone="magenta" :title="t('line.failure')" :help="t('settings.costs.failuresHelp')" data-cost="failures">
       <div class="form-grid">
         <PercentField :model-value="d.failureBp" :label="t('field.failure')" :max="9500" @update:model-value="set('failureBp')($event)" />
-        <SelectField :model-value="d.failureMode" :label="t('field.failureMode')" :options="modes()" @update:model-value="(v) => patchDefaults({ failureMode: v as Defaults['failureMode'] })" />
       </div>
-      <CheckField class="check" :model-value="d.failureIncludesMachine" :label="t('field.failureMachine')" @update:model-value="(v) => patchDefaults({ failureIncludesMachine: v })" />
     </CostGroup>
   </div>
 </template>
 
 <style scoped>
 .form-grid { grid-template-columns: repeat(auto-fill, minmax(min(232px, 100%), 1fr)); } /* wide enough for the longest label on one line */
-.check { margin-top: var(--oui-s2); }
 .tax-note { margin-bottom: 12px; }
 </style>

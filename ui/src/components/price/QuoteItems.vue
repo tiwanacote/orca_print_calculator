@@ -38,7 +38,7 @@ const plateList = (plates: readonly number[]): string => plates.map((i) => i + 1
 function notesOf(r: QuoteRow, row: ItemRow | undefined, ch: ChannelOk | null): string[] {
   const out: string[] = [];
   const p = row?.parts[0];
-  if (r.product) out.push(r.parts.map((x) => `${count(x.units, locale.value)} × ${partName(x)}`).join(" + "));
+  if (r.product) out.push(r.parts.map((x) => `${count(x.units, locale.value)}\u00a0×\u00a0${partName(x)}`).join(" + ")); // a line never ends between a number and its part
   else {
     const n = p ? count(p.perRun, locale.value) : "";
     out.push(t("items.loose"));
@@ -218,6 +218,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 .ph { width: 60px; text-align: center; }
 .small { margin-top: 2px; font-size: var(--oui-text-xs); white-space: normal; overflow-wrap: anywhere; }
 .small.bad { font-weight: 600; }
+.who > .small { margin: 6px 0 0 24px; } /* in line with the name field: the icon (16), its margin (6) and the gap (2) */
 .cap { display: none; }
 .bad { color: var(--oui-danger); }
 .pt tr.opened > td { border-bottom: 0; }

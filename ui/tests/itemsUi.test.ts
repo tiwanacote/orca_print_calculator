@@ -14,7 +14,7 @@ import PricingDefaults from "../src/components/settings/PricingDefaults.vue";
 import { m } from "../src/components/price/priceState";
 import type { QuoteOk } from "../src/engine/quote";
 import { clearToasts, toastList } from "@orca-plugins/ui-foundation/src/components/toast";
-import { countedPlates, plates as uncounted } from "../src/mock/fixtures";
+import { countedPlates, HOST, plates as uncounted } from "../src/mock/fixtures";
 import { createMockHost } from "../src/mock/host";
 import { exportBlock, exportText, sheetFor } from "../src/quoteFlow";
 import { buildQuoteListCsv } from "../src/quoteCsv";
@@ -30,6 +30,7 @@ import type { QuoteExtra, SavedQuote, Settings } from "../src/state/types";
 import SectionsArea from "../src/views/SectionsArea.vue";
 import { byPlates, en, load, mount, txt } from "./priceKit";
 import { choose, optionLabels, settle } from "./pv";
+import { noWear } from "./saleKit";
 
 let app: App | null = null;
 let root: HTMLElement | null = null;
@@ -52,8 +53,8 @@ const ids = () => quoteItems.value.rows.map((x) => x.id);
 const organizer = (over: Partial<Parameters<typeof saveProduct>[0]> = {}) => saveProduct({ id: "prod:org", name: "Desk organizer", quantity: 10, of: [{ key: SIDE, name: "Side", units: 2 }, { key: BASE, name: "Base", units: 1 }], ...over });
 /** Labor of R$ 1.000 an hour for 60 minutes, and nothing else to pay: every plate costs R$ 1.200 whatever its size. Markup 50%. */
 const flat = (s: Settings): Settings => ({
-  ...s, printers: {}, channels: [s.channels[0]!], comparedChannelIds: ["direct"], defaultChannelId: "direct",
-  defaults: { ...s.defaults, energyPerKwh: "0", laborPerHourMinor: 120000, laborMinutes: 60, setupMinutes: 0, failureBp: 0, depreciationEnabled: false, maintenancePerHourMinor: 0, fixedPerPrintHourMinor: 0, targetMarkupBp: 5000, pretty: "none", minOrderMinor: 0 },
+  ...s, printers: { [HOST.printerModel!]: noWear() }, channels: [s.channels[0]!], comparedChannelIds: ["direct"], defaultChannelId: "direct",
+  defaults: { ...s.defaults, energyPerKwh: "0", laborPerHourMinor: 120000, laborMinutes: 60, setupMinutes: 0, failureBp: 0, maintenancePerHourMinor: 0, fixedPerPrintHourMinor: 0, targetMarkupBp: 5000, pretty: "none", minOrderMinor: 0 },
 });
 const free = () => { store.draft.overrides = {}; for (const p of store.plates) p.slots = []; for (const p of store.plates) p.consumption = "zero"; };
 

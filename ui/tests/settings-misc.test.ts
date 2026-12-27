@@ -59,6 +59,34 @@ describe("extras catalog", () => {
   });
 });
 
+describe("costs", () => {
+  test("each kind of cost is a group of its own, with an icon, what it is and its fields", () => {
+    installHost();
+    const root = mountComponent(CostDefaults);
+    const groups = [...root.querySelectorAll<HTMLElement>("[data-cost]")];
+    const labels = (g: HTMLElement) => [...g.querySelectorAll("label")].map((l) => l.textContent!.trim());
+    expect(groups.map((g) => [document.getElementById(g.getAttribute("aria-labelledby")!)!.textContent, labels(g)])).toEqual([
+      ["Electricity", ["Price per kWh"]],
+      ["Maintenance", ["Cost per print hour"]],
+      ["Overhead", ["Fixed cost per print hour"]],
+      ["Labor", ["Labor rate", "Hands-on time per plate", "Setup time per order"]],
+      ["Failures", ["Failure rate", "Failure cost", "Count printer wear in failures"]],
+    ]);
+    for (const g of groups) {
+      expect(g.querySelector(".oui-tile svg"), g.dataset.cost).not.toBeNull();
+      expect(g.querySelector("p")!.textContent!.length, g.dataset.cost).toBeGreaterThan(60);
+    }
+    expect(groups[0]!.textContent).toContain("on the Printers page");
+  });
+  test("maintenance and overhead, both per print hour, write each its own default", async () => {
+    installHost();
+    const root = mountComponent(CostDefaults);
+    const box = (cost: string) => root.querySelector<HTMLInputElement>(`[data-cost=${cost}] input[type=text]`)!;
+    type(box("maintenance"), "2"); type(box("overhead"), "3"); await flush();
+    expect(store.settings.defaults).toMatchObject({ maintenancePerHourMinor: 200, fixedPerPrintHourMinor: 300 });
+  });
+});
+
 describe("auto-save", () => {
   test("a burst of edits calls save_settings once after 600 ms", async () => {
     vi.useFakeTimers();

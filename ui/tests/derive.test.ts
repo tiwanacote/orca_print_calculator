@@ -210,10 +210,13 @@ describe("price sources and not-counted items", () => {
     expect(d.quoteInput.costs.machine).toMatchObject({ acquisitionCents: 500000, lifetimeHours: 5000 });
     expect([s.defaults.energyPerKwh, s.defaults.laborPerHourMinor, d.quoteInput.targetMarginBp]).toEqual(["0.95", 3000, 5000]);
   });
-  test("depreciation off removes the wear item", () => {
-    const s = defaultSettings("BRL", "Direct");
-    const off = { ...s, defaults: { ...s.defaults, depreciationEnabled: false } };
-    expect(deriveQuote(input({ settings: off, draft: newDraft(off) })).notCounted.map((n) => n.kind)).toEqual(["energy", "labor"]);
+  test("wear is always counted: a settings file from when it could be switched off changes nothing", () => {
+    const s = defaultSettings(null, "Direct", "BRL");
+    const old = mergeSettings({ defaults: { ...s.defaults, depreciationEnabled: false } } as never, s);
+    expect("depreciationEnabled" in old.defaults).toBe(false);
+    const wear = (settings: typeof s) => { const r = deriveQuote(input({ settings, draft: newDraft(settings) })).result; return r.ok && r.lines.find((l) => l.id === "depreciation")!.perPiece; };
+    expect(wear(old)).toBeGreaterThan(0);
+    expect(wear(old)).toBe(wear(s));
   });
   test("unknown seconds and grams enter as 0 and are named, never silently zero", () => {
     const { state } = buildScenario("unknown");

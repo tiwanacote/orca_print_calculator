@@ -57,7 +57,7 @@ describe("F13 export block reasons", () => {
     expect(exportBlock()).toBe("quote.blockedIncomplete");
   });
   test("missing energy price, labor rate and printer wear do not block", () => {
-    load("ok", { settings: (s) => ({ ...s, defaults: { ...s.defaults, energyPerKwh: null, laborPerHourMinor: null, depreciationEnabled: true } }) });
+    load("ok", { settings: (s) => ({ ...s, defaults: { ...s.defaults, energyPerKwh: null, laborPerHourMinor: null } }) });
     expect(derived.value.notCounted.map((n) => n.kind)).toEqual(expect.arrayContaining(["energy", "labor"]));
     expect(exportBlock()).toBe("");
   });
@@ -300,7 +300,7 @@ describe("F14 invalid field flag", () => {
 
 describe("wear shortcut with no printer model", () => {
   test("the Set action is hidden when the host reports no printer", async () => {
-    load("ok", { settings: (s) => ({ ...s, defaults: { ...s.defaults, depreciationEnabled: true } }) });
+    load("ok");
     store.host = { ...store.host, printerModel: null, printerVendor: null };
     expect(derived.value.notCounted.map((n) => n.kind)).toContain("wear");
     const el = await show(PriceFlags);

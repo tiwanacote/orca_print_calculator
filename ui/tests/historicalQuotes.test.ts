@@ -12,7 +12,7 @@ import { acceptQuotes, derived, offerPlates, patchDraft, seen, setPlates, store 
 import type { SavedQuote } from "../src/state/types";
 import CalculatorView from "../src/views/CalculatorView.vue";
 import { mount, txt } from "./priceKit";
-import { plate, sale } from "./saleKit";
+import { noWear, plate, sale } from "./saleKit";
 
 vi.mock("../src/bridge", async (orig) => ({
   ...(await orig<typeof import("../src/bridge")>()),
@@ -144,6 +144,7 @@ test.each([
   { action: "quote.useCurrent", printer: "Test printer" },
 ])("$action with printer $printer retains 21.00 until the user reprices to 21.01", async ({ action, printer }) => {
   store.host.printerModel = printer;
+  if (printer) store.settings.printers[printer] = noWear();
   const q = reopen(7);
   const root = calculator();
   expect(derived.value.selected).toMatchObject({ price: 2100, net: 1779 });

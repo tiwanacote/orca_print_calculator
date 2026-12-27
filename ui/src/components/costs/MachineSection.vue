@@ -19,14 +19,13 @@ import { unknownLines } from "../price/unknownLines";
 import SelectField from "./SelectField.vue";
 import { foreignCurrency, energyText, energyUnits, maxEnergyUnits, hasOverride, hasProblem, patchPrinter, perPiece, sectionAmount, saveSectionDefaults, smallStep, useDefault, useOpen } from "./shared";
 
-const KEYS: OverridableKey[] = ["energyPerKwh", "maintenancePerHourMinor", "fixedPerPrintHourMinor", "failureBp", "failureMode", "failureIncludesMachine", "depreciationEnabled"];
+const KEYS: OverridableKey[] = ["energyPerKwh", "maintenancePerHourMinor", "fixedPerPrintHourMinor", "failureBp", "failureMode", "failureIncludesMachine"];
 const energy = useDefault("energyPerKwh");
 const maint = useDefault("maintenancePerHourMinor");
 const fixed = useDefault("fixedPerPrintHourMinor");
 const failure = useDefault("failureBp");
 const mode = useDefault("failureMode");
 const inclMachine = useDefault("failureIncludesMachine");
-const wear = useDefault("depreciationEnabled");
 
 const { open, set: setOpen } = useOpen("machine", () => store.settings.onboarded && store.settings.defaults.energyPerKwh === null);
 const model = computed(() => pricingHost.value.printerModel);
@@ -64,7 +63,7 @@ const summary = computed(() => {
 const olderFailure = computed(() => (derived.value.quoteInput.calc ?? LEGACY_CALC) < PIECE_CALC);
 const modeLabel = (v: FailureMode): string => t(`field.failureMode.${v === "expected_waste" && olderFailure.value ? "plate_waste" : v}`);
 const modes = computed(() => (olderFailure.value && mode.value.value !== "plate_waste" ? (["markup", "expected_waste"] as const) : (["expected_waste", "plate_waste", "markup"] as const)).map((v) => ({ value: v, label: modeLabel(v) })));
-const wearText = (b: boolean) => t(b ? "common.on" : "common.off");
+const onOff = (b: boolean) => t(b ? "common.on" : "common.off");
 const amount = computed(() => sectionAmount("energy", "depreciation", "maintenance", "fixed", "failure"));
 </script>
 
@@ -111,11 +110,7 @@ const amount = computed(() => sectionAmount("energy", "depreciation", "maintenan
     <div class="checks">
       <CheckField
         :model-value="inclMachine.value.value" :label="t('field.failureMachine')" :overridden="inclMachine.value.value !== inclMachine.base.value"
-        :default-text="wearText(inclMachine.base.value)" @update:model-value="inclMachine.set" @reset="inclMachine.reset"
-      />
-      <CheckField
-        :model-value="wear.value.value" :label="t('field.depreciation')" :overridden="wear.value.value !== wear.base.value"
-        :default-text="wearText(wear.base.value)" @update:model-value="wear.set" @reset="wear.reset"
+        :default-text="onOff(inclMachine.base.value)" @update:model-value="inclMachine.set" @reset="inclMachine.reset"
       />
     </div>
     <p v-if="!model" class="sm oui-muted nomodel">{{ t("header.noPrinter") }}</p>

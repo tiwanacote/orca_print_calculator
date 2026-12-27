@@ -143,7 +143,7 @@ test.each([["USD", 100], ["JPY", 1], ["KWD", 1000]] as const)("mixed basket of a
     store.draft.quantity = 4;
     store.draft.unitsPerSet = 2;
     store.draft.overrides = {
-      energyPerKwh: "2", depreciationEnabled: true, maintenancePerHourMinor: scale, fixedPerPrintHourMinor: scale,
+      energyPerKwh: "2", maintenancePerHourMinor: scale, fixedPerPrintHourMinor: scale,
       laborPerHourMinor: 12 * scale, laborMinutes: 10, setupMinutes: 15, shipping: { mode, minor: 3 * scale },
     };
     store.draft.extras = (["piece", "plate", "order"] as const).map((per, i) => ({

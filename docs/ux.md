@@ -142,8 +142,7 @@ Trigger: `settings.onboarded !== true` (no `settings.json`, or new install).
    (Fee %, Fixed fee per piece, Tax %) so the user sets what their platform or payment provider keeps. No channel
    select, no comparison until they add a second channel in Settings.
 5. No printer profile yet: watts come from `resolveWatts` (estimated badge). Printer price and lifetime are
-   empty → depreciation not counted → listed under "not counted: printer wear" until set or depreciation is
-   switched off in Settings.
+   empty → depreciation not counted → listed under "not counted: printer wear" until both are set.
 
 ---
 
@@ -467,7 +466,7 @@ type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE3: numb
 type Defaults = {
   energyPerKwh: string | null;      // canonical "0.95" (dot decimal, major units); null = not set
   failureBp: number; failureMode: "markup" | "expected_waste" | "plate_waste"; failureIncludesMachine: boolean;
-  depreciationEnabled: boolean; maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
+  maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
   laborPerHourMinor: number | null; laborMinutes: number; setupMinutes: number;
   targetMarginBp: number; targetMarkupBp?: number; pretty: PrettyMode; minOrderMinor: number;
   shipping: { mode: ShippingMode; minor: number }; discountTiers: DiscountTier[];
@@ -515,7 +514,7 @@ type Draft = {
 ```
 
 Initial `Defaults` (built-in, used until the user edits): `energyPerKwh null, failureBp 500, failureMode
-"expected_waste", failureIncludesMachine false, depreciationEnabled true, maintenancePerHourMinor 0,
+"expected_waste", failureIncludesMachine false, maintenancePerHourMinor 0,
 fixedPerPrintHourMinor 0, laborPerHourMinor null, laborMinutes 10, setupMinutes 0, targetMarginBp 3000, pretty
 (engine default, §12.13), minOrderMinor 0, shipping {none, 0}, discountTiers [], tax {name "", bp 0, included false, shipping true}`. Initial sheet: `shopName "", footer "",
 validityDays 15, nextNo 1`. Initial channels: one channel `{id: "direct", name: t("channel.directName"), taxBp 0,
@@ -728,8 +727,8 @@ show; a footer text button "Save as defaults" appears only when the section has 
 - **Machine and energy**: Average power (W, printer-scoped), Printer price (money, printer-scoped), Lifetime
   (h, printer-scoped), Price per kWh (money/kWh), Maintenance (money/h), Fixed cost per print hour (money/h),
   Failure rate (%), Failure model (select: "Add on top of cost" = `markup`, "Reprint lost prints" =
-  `expected_waste`), checkbox "Count machine wear in failures", checkbox "Count printer wear" (=
-  depreciationEnabled). Printer-scoped fields show helper "Saved for {model}" and have no override dot.
+  `expected_waste`), checkbox "Count machine wear in failures". Printer wear is always
+  counted from the printer's price and lifetime; only a quote saved with the old switch off stays without it. Printer-scoped fields show helper "Saved for {model}" and have no override dot.
   Summary: `Energy {energy} · Machine {depreciation+maintenance+fixed} · Failures {failure}` (zero parts omitted;
   all zero → "Not counted").
 - **Labor**: Labor rate (money/h), Hands-on time per plate (min; charged for every plate printed), Setup time per order (min). Helper under setup:
@@ -896,7 +895,8 @@ Groups (anchor ids `settings-<id>`):
    when `spooler.url` and URL differs: InlineAlert info "Spooler uses {url}." + action "Use it". URL validation:
    must start with `http://` or `https://`; else inline error `spoolman.error.scheme`. Saving the URL triggers a
    fetch (host shows a one-time permission prompt; status "prompt").
-2. **costs** — same fields as Machine (non-printer), Labor sections; they write `defaults`.
+2. **costs** — same fields as Machine (non-printer), Labor sections; they write `defaults`. One group under the other (`CostGroup`: icon tile,
+   heading, a sentence or two on what the cost is and how to work it out, then its fields): Electricity (`zap`, orange), Maintenance (`wrench`, cobalt), Overhead (`home`, lime), Labor (`hand`, sky), Failures (`refresh`, magenta).
 3. **pricing** — Target margin, Pretty rounding, Minimum order, Default shipping (Segmented + amount), Customer tax, Default
    discount tiers (DiscountTierEditor reused from T4.5 — import it, do not copy).
 4. **channels** — `ChannelEditor` (below).
@@ -1263,7 +1263,6 @@ Scope: D = default (overridable per quote), P = printer profile, S = preset, Q =
 | failureBp | field.failure | % | bp | parseScaled ×100 | 100 | 0 | 9500 | D |
 | failureMode | field.failureMode | — | enum | select | — | — | — | D |
 | failureIncludesMachine | field.failureMachine | — | bool | checkbox | — | — | — | D |
-| depreciationEnabled | field.depreciation | — | bool | checkbox | — | — | — | D |
 | laborPerHourMinor | field.laborRate | money/h | minor | parseMoney | 1 major | 0 | — | D, nullable |
 | laborMinutes | field.laborMinutesPlate | min | int | parseScaled ×1 | 5 | 0 | 6000 | D |
 | setupMinutes | field.setupMinutes | min | int | parseScaled ×1 | 5 | 0 | 6000 | D |
@@ -1497,7 +1496,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | field.failureMode.markup | Add on top of cost | Acréscimo sobre o custo |
 | field.failureMode.expected_waste | Reprint lost prints | Reimpressão das peças perdidas |
 | field.failureMachine | Count machine wear in failures | Incluir desgaste da máquina nas falhas |
-| field.depreciation | Count printer wear | Incluir desgaste da impressora |
 | field.laborRate | Labor rate | Valor da hora |
 | field.laborMinutes | Hands-on time per run | Tempo de trabalho por rodada |
 | field.laborMinutesHelp | Removing, cleaning and packing one run of plates. | Retirar, limpar e embalar uma rodada de placas. |
@@ -1738,6 +1736,14 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | settings.group.language | Language and currency | Idioma e moeda |
 | settings.group.about | About | Sobre |
 | settings.costsHelp | Every new quote starts from these values. | Todo orçamento novo começa com estes valores. |
+| settings.costs.power | Electricity | Eletricidade |
+| settings.costs.powerHelp | What the printer uses while it prints: its average power × print time × the price per kWh on your bill. Set the power of each printer on the {page} page. | O que a impressora consome enquanto imprime: potência média × tempo de impressão × o preço do kWh da sua conta de luz. A potência de cada impressora fica na página {page}. |
+| settings.costs.perHour | Cost per print hour | Custo por hora de impressão |
+| settings.costs.upkeepHelp | Spare parts and care: nozzles, belts, grease, bed surface. Divide what you spend in a year by the hours you print in a year. | Peças de reposição e cuidados: bicos, correias, graxa, superfície da mesa. Divida o que você gasta em um ano pelas horas que imprime em um ano. |
+| settings.costs.overhead | Overhead | Custos de estrutura |
+| settings.costs.overheadHelp | What you pay every month even if you print nothing: rent, internet, software. Divide the total of a month by the hours all your printers print in a month. | O que você paga todo mês mesmo sem imprimir nada: aluguel, internet, software. Divida o total do mês pelas horas que todas as suas impressoras imprimem em um mês. |
+| settings.costs.laborHelp | Your own time, not the printer's: removing, cleaning and packing each plate, and preparing the order. It is charged at your hourly rate. | O seu tempo, não o da impressora: retirar, limpar e embalar cada placa, e preparar o pedido. É cobrado pelo valor da sua hora. |
+| settings.costs.failuresHelp | How many of every 100 parts fail and are printed again. What they cost is spread over the parts you do sell. | Quantas de cada 100 peças falham e são impressas de novo. O custo delas é dividido entre as peças que você vende. |
 | spoolman.url | Spoolman address | Endereço do Spoolman |
 | spoolman.test | Test connection | Testar conexão |
 | spoolman.testing | Testing… | Testando… |

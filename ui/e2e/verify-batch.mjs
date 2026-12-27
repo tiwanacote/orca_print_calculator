@@ -49,7 +49,8 @@ try {
       if (msg.data?.host) {
         const { settings: s, plates } = msg.data;
         Object.assign(s, { currency: "USD", language: new URL(location.href).searchParams.get("lang"), channels: [s.channels[0]], defaultChannelId: "direct", comparedChannelIds: ["direct"] });
-        Object.assign(s.defaults, { targetMarginBp: 5000, pretty: "none", failureBp: 0, energyPerKwh: "0", laborMinutes: 0, laborPerHourMinor: 0, depreciationEnabled: false });
+        Object.assign(s.defaults, { targetMarginBp: 5000, pretty: "none", failureBp: 0, energyPerKwh: "0", laborMinutes: 0, laborPerHourMinor: 0 });
+        s.printers[msg.data.host.printerModel] = { watts: null, acquisitionMinor: 1, lifetimeHours: 200000 }; // wear that rounds to nothing
         msg.data.plates = [{ ...plates[0], seconds: 3600, slots: [{ ...plates[0].slots[0], grams: 100, costPerKg: 20 }] }];
       }
       dispatch(msg);

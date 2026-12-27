@@ -60,7 +60,7 @@ export type SheetTemplate = { id: string; name: string };
 export type Defaults = {
   energyPerKwh: string | null; // canonical "0.95" (dot decimal, major units); null = not set
   failureBp: number; failureMode: FailureMode; failureIncludesMachine: boolean;
-  depreciationEnabled: boolean; maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
+  maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
   laborPerHourMinor: number | null; laborMinutes: number; setupMinutes: number;
   targetMarginBp: number; targetMarkupBp?: number; pretty: PrettyMode; minOrderMinor: number;
   shipping: { mode: ShippingMode; minor: number }; discountTiers: DiscountTier[];

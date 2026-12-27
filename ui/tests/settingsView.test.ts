@@ -58,7 +58,7 @@ describe("Cost defaults", () => {
   test("every field writes its default", async () => {
     await open("costs");
     await type("Price per kWh", "0.80");
-    await type("Maintenance", "1.50");
+    await type("Cost per print hour", "1.50"); // under Maintenance
     await type("Fixed cost per print hour", "2.00");
     await type("Failure rate", "7");
     await type("Labor rate", "40");
@@ -68,16 +68,15 @@ describe("Cost defaults", () => {
     expect(d.energyPerKwh).toBe("0.8");
     expect([d.maintenancePerHourMinor, d.fixedPerPrintHourMinor, d.failureBp, d.laborPerHourMinor, d.laborMinutes, d.setupMinutes]).toEqual([150, 200, 700, 4000, 15, 20]);
   });
-  test("failure mode and the two checkboxes", async () => {
+  test("failure mode and its checkbox", async () => {
     await open("costs");
     await choose(root!.querySelector("#settings-costs")!, "Add on top of cost");
     expect(store.settings.defaults.failureMode).toBe("markup");
-    const boxes = [...root!.querySelectorAll<HTMLInputElement>('.checks input[type="checkbox"]')];
-    expect(boxes.length).toBe(2);
-    const before = boxes.map((b) => b.checked);
-    boxes.forEach((b) => b.click());
+    expect(root!.querySelectorAll('#settings-costs input[type="checkbox"]')).toHaveLength(1); // wear itself is not a choice
+    const box = input("Count printer wear in failures") as HTMLInputElement, before = box.checked;
+    box.click();
     await flush();
-    expect([store.settings.defaults.failureIncludesMachine, store.settings.defaults.depreciationEnabled]).toEqual(before.map((b) => !b));
+    expect(store.settings.defaults.failureIncludesMachine).toBe(!before);
   });
 });
 

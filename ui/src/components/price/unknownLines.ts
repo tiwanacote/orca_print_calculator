@@ -16,7 +16,7 @@ export function unknownLines(d: Derived): Unknown {
   const out: Unknown = {};
   if (has("energy")) out.energy = "unset";
   else if (time) out.energy = "time";
-  if (d.defaults.depreciationEnabled) {
+  if (d.quoteInput.costs.depreciationEnabled) {
     if (has("wear")) out.depreciation = "unset";
     else if (time) out.depreciation = "time";
   }

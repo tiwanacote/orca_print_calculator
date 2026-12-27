@@ -45,7 +45,7 @@ export function defaultsFromInput(input: QuoteInput, digits: number): Defaults {
   const ship = input.shipping.mode === "customer" && input.shipping.minor === 0 ? { mode: "none" as const, minor: 0 } : input.shipping;
   return {
     energyPerKwh: e4, failureBp: c.failure.bp, failureMode: c.failure.mode, failureIncludesMachine: c.failure.includesMachine,
-    depreciationEnabled: c.depreciationEnabled, maintenancePerHourMinor: c.maintenancePerHourCents, fixedPerPrintHourMinor: c.fixedCostPerPrintHourCents,
+    maintenancePerHourMinor: c.maintenancePerHourCents, fixedPerPrintHourMinor: c.fixedCostPerPrintHourCents,
     laborPerHourMinor: c.labor.perHourCents === 0 ? null : c.labor.perHourCents, laborMinutes: c.labor.minutes, setupMinutes: input.setup.minutes,
     targetMarginBp: input.targetMarginBp, pretty: input.pretty, minOrderMinor: input.minOrderMinor,
     ...(input.targetMarkupBp === undefined ? {} : { targetMarkupBp: input.targetMarkupBp }),
@@ -204,7 +204,7 @@ function costsOf(i: DeriveInput, d: Defaults, digits: number, watts: number): Qu
     machine: { wattsW10: Math.round(watts * 10), acquisitionCents: m.acquisitionMinor ?? 0, lifetimeHours: Math.round(m.lifetimeHours ?? 0) },
     kwhE4: (d.energyPerKwh === null ? null : kwhE4(d.energyPerKwh, digits)) ?? 0,
     failure: { bp: d.failureBp, mode: d.failureMode, includesMachine: d.failureIncludesMachine },
-    depreciationEnabled: d.depreciationEnabled,
+    depreciationEnabled: true, // a printer with a price and a lifetime always charges its wear
     maintenancePerHourCents: d.maintenancePerHourMinor,
     labor: { perHourCents: d.laborPerHourMinor ?? 0, minutes: d.laborMinutes },
     fixedCostPerPrintHourCents: d.fixedPerPrintHourMinor,
@@ -218,7 +218,7 @@ function notCountedOf(i: DeriveInput, d: Defaults, snapshots: readonly PlateSnap
   if (!fi && d.laborPerHourMinor === null) out.push({ kind: "labor" });
   const p = machineOf(i);
   const hasWear = fi ? !!fi.costs.machine.acquisitionCents && !!fi.costs.machine.lifetimeHours : !!p.acquisitionMinor && !!p.lifetimeHours;
-  if (d.depreciationEnabled && !hasWear) out.push({ kind: "wear" });
+  if (!hasWear && fi?.costs.depreciationEnabled !== false) out.push({ kind: "wear" });
   for (const sp of snapshots) {
     if (!charged.has(sp.index)) continue;
     for (const g of snapshotGaps(sp)) { // an unpriced slot is its own flag (slotsWithoutPrice)
@@ -295,7 +295,7 @@ export function deriveQuote(i: DeriveInput): Derived {
     ...calculationOf(i.draft),
     plates: qPlates,
     ...(items ? { mode: "items" as const, items: toItems(items.rows), unitsPerSet: 1, quantity: 1 } : { unitsPerSet: i.draft.unitsPerSet, quantity: i.draft.quantity }),
-    costs: fi ? { ...costsOf(i, defaults, digits, printer.watts), machine: fi.costs.machine } : costsOf(i, defaults, digits, printer.watts),
+    costs: fi ? { ...costsOf(i, defaults, digits, printer.watts), machine: fi.costs.machine, depreciationEnabled: fi.costs.depreciationEnabled /* one saved with wear switched off stays so */ } : costsOf(i, defaults, digits, printer.watts),
     setup: { ratePerHourMinor: labor, minutes: defaults.setupMinutes },
     extras: i.draft.extras, shipping: shippingOf(defaults.shipping),
     channels: list, targetMarginBp: defaults.targetMarkupBp === undefined ? defaults.targetMarginBp : marginOf(defaults.targetMarkupBp),

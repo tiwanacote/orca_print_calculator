@@ -66,8 +66,8 @@ test.each([
     expect(saved.currency).toBe(original);
     expect(saved.input).toEqual(input);
     expect(exportText(saved, "html")!.text).toContain(sheetFor(saved)!.total.value);
-    expect(saved.summary.grandTotal).toBe(44 * (original === "JPY" ? 1 : original === "KWD" ? 1000 : 100));
-    if (original === "USD") expect(sheetFor(saved)!.total.value).toBe("$44.00");
+    expect(saved.summary.grandTotal).toBe(44 * (original === "JPY" ? 1 : original === "KWD" ? 1000 : 100) + 20); // 20: the wear of the quote's own printer, 10 minor units an hour at 100% markup
+    if (original === "USD") expect(sheetFor(saved)!.total.value).toBe("$44.20");
     // Switching the code back does not acknowledge the settings or replace the applied snapshot.
     store.settings.currency = original;
     useCurrentSettings();

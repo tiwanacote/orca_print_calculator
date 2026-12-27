@@ -11,7 +11,7 @@ import { setLocale } from "../src/i18n";
 import { HOST, plates as fxPlates, savedQuotes, settings as fxSettings } from "../src/mock/fixtures";
 import { isDirty, exportText, sheetFor } from "../src/quoteFlow";
 import { defaultSettings, mergeSettings, migrateSettings, resetNames } from "../src/state/defaults";
-import { openQuote } from "../src/state/quotes";
+import { openQuote, useCurrentSlice } from "../src/state/quotes";
 import * as S from "../src/state/store";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import { parseQuotes } from "../src/state/validate";
@@ -228,7 +228,7 @@ describe("LOW: no silent zeroing, flags, unreadable files", () => {
   });
   test("a saved quote with energy and labor at an explicit 0 raises no not-counted flags; wear follows the frozen machine", () => {
     load("ok");
-    S.store.settings = { ...S.store.settings, printers: {}, defaults: { ...S.store.settings.defaults, depreciationEnabled: true } };
+    S.store.settings = { ...S.store.settings, printers: {} };
     const q = JSON.parse(JSON.stringify(savedQuotes()[0]));
     q.input.costs.kwhE4 = 0;
     q.input.costs.labor.perHourCents = 0;
@@ -240,9 +240,23 @@ describe("LOW: no silent zeroing, flags, unreadable files", () => {
     expect(kinds).not.toContain("labor");
     expect(kinds).not.toContain("wear"); // the frozen machine has a price and a lifetime, today's profile does not
   });
+  test("a quote saved with wear switched off keeps its numbers, also when edited; the current slice counts it", () => {
+    load("ok");
+    const q = JSON.parse(JSON.stringify(savedQuotes()[0]));
+    q.input.costs.depreciationEnabled = false;
+    S.store.quotes = [q];
+    openQuote(q.id);
+    const wear = () => { const r = S.derived.value.result; return r.ok ? r.lines.find((l) => l.id === "depreciation")?.perPiece ?? 0 : NaN; };
+    expect(wear()).toBe(0);
+    S.setOverride("maintenancePerHourMinor", 100);
+    expect(wear()).toBe(0);
+    expect(S.derived.value.notCounted.map((n) => n.kind)).not.toContain("wear"); // off on purpose is not missing
+    useCurrentSlice();
+    expect(wear()).toBeGreaterThan(0);
+  });
   test("a cleared printer price or lifetime stays cleared: no depreciation, the wear flag, an empty field (CALC-008)", async () => {
     load("ok");
-    S.store.settings = { ...S.store.settings, currency: "USD", printers: {}, defaults: { ...S.store.settings.defaults, depreciationEnabled: true } };
+    S.store.settings = { ...S.store.settings, currency: "USD", printers: {} };
     const model = S.store.host.printerModel!;
     expect(S.derived.value.notCounted.map((n) => n.kind)).not.toContain("wear"); // the USD starting value prices wear
     for (const key of ["acquisitionMinor", "lifetimeHours"] as const) {

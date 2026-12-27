@@ -195,7 +195,9 @@ describe("boot through get_state", () => {
   test("saved settings + quotes + Spooler round-trip; Spoolman data loads", async () => {
     const r = await boot(load("saved_spooler"), load("spoolman"));
     expect(S.store.status).toBe("ready");
-    expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: { ...inputSettings().defaults, tax: NO_TAX } }); // an older file without the customer's tax gets none
+    const { depreciationEnabled, ...defaults } = inputSettings().defaults as Settings["defaults"] & { depreciationEnabled?: boolean };
+    expect(depreciationEnabled).toBe(true); // an older file: its wear switch is dropped, and without the customer's tax it gets none
+    expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: { ...defaults, tax: NO_TAX } });
     expect(S.store.settings.sheet).toEqual({ ...EMPTY_BRAND, ...inputSettings().sheet }); // an older file without brand fields gets the empty brand
     expect(S.store.quotes).toEqual(inputQuotes());
     expect(S.store.spooler).toEqual({ url: "http://192.168.1.10:7912", presetToFilament: { "Generic PLA @U1": 3, "Generic PETG (#12)": 12 }, presetToSpool: {} });

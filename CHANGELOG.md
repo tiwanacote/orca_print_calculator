@@ -37,6 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - A new quote charges the pieces ordered and nothing else: it no longer plans the printing. The copies of each plate, "One run of these plates makes N pieces" and the notes about spare pieces are gone from it. Quotes already saved keep their numbers and show their copies as text; **Use current slice** moves them to products and loose parts.
 - Labor is charged for every plate printed, and no longer once for the whole set of plates: the field is now **Hands-on time per plate**. If your saved time was for several plates, correct it in **Settings › Pricing**. Quotes already saved keep the older rule.
+- **Settings › Costs** is in groups, one under the other: Electricity, Maintenance, Overhead, Labor and Failures. Each has its icon and says what the cost is and how to work it out.
+- Printer wear is always counted: a printer with a price and a lifetime adds its cost per hour, and the **Count printer wear** checkbox is gone from Costs and Settings. If yours was off, new quotes now include it. Quotes already saved keep their numbers.
 - Every undo arrow (a changed cost, price or default, and a filament match set by hand) is orange: #D34300 on light, #FF7B3D on dark.
 
 ## [0.18.0] - 2026-12-24

@@ -230,7 +230,7 @@ not at file open).
 Log: `export stashed` then `plate K captured` after you select a plate, or nothing.
 Confirms: Q3.
 
-Also check that plate cards show no thumbnails (C12: thumbnails are skipped, `thumb: null`) and that the plugin data folder is under `orca_plugins/plugin_data/` (C13; Spooler detection relies on it).
+Also check that the plugin data folder is under `orca_plugins/plugin_data/` (C13; Spooler detection relies on it).
 
 ### 18. Dark and light toggle
 
@@ -300,7 +300,7 @@ From the host author, verbatim. Fill the Result column (pass, fail, not seen) du
 | C9 | The page gets lifecycle events before its tab is first opened (spike step 2). If not, slices made before opening the tab are lost. | 3 | |
 | C10 | A network request denied on a background thread arrives as `PermissionError` (mapped to the `denied` code), and a prompt answered on the UI thread then covers the whole host. | 10, 11 | |
 | C11 | In a real `.gcode.3mf`, `project_settings.config` is JSON lists, and the `<filament id>` values in `slice_info` start at 1. | 16 | |
-| C12 | Thumbnails are skipped (`thumb: null`) because the spike never confirmed `plate_N.png` sits next to the G-code. | 17 | |
+| C12 | OrcaSlicer leaves no picture of a plate where the plugin can read one: two slices of 2.5.4 on Windows (Bambu Lab A1) had no `plate_N.png` beside the temp G-code and no `; thumbnail` block in it (a Snapmaker U1 one has the block). The page draws the pieces instead, from `ModelVolume.mesh()`. | "A picture of each plate" below | Read on disk, 2.5.4. The drawing was never run in Orca. |
 | C13 | A plugin's storage folder sits under `<datadir>/orca_plugins/...`. Spooler detection relies on that to find the Orca data folder. | 17 | Source, not a live run (v2.5.3): the storage folder is under `data_dir()/orca_plugins`, and `data_dir()` is a globally allowed read/write root for plugins (`PluginAuditManager::install_hook`), so Spooler's files there need no grant. Pass from source. |
 | C14 | Orca keeps one temp G-code path per plate for the plate's lifetime (spike §2), so a path seen before is paired with its own plate even when another plate is selected when the job completes. Neither export event carries a plate index (spike §2: `index` is -1), so a path not seen before goes to the plate that was selected when the job's `SliceStarted` fired (tracked on the UI thread from `PlateSelected`), never to the plate selected at completion; with no plate known, the slice is not recorded (log: `the sliced plate is unknown`). Check: start the first slice of plate 1, select plate 2 before it ends; the numbers land on plate 1. The path map is cleared on `PlateCreated` (a plate inserted before others may renumber them without `PlateDeleted`). | 4, 5 | Source, not a live run (v2.5.3): `PartPlate::get_tmp_gcode_path` makes the path once per plate (`.<pid>.<counter>.gcode`) and keeps it in `m_tmp_gcode_path`; the name carries a global counter, not the plate index. Pass from source. |
 | C15 | A user "Export G-code" fires `GCodeExportFinished` with a path outside the temp tree. It is never read (log: `export outside Orca's temp tree (user export?); not read`), and exports older than 120 s or beyond the last 8 are dropped before pairing. | 8 | |
@@ -347,6 +347,19 @@ two disagree the plate is sent without a count, never with a doubtful one. For e
 7. Import a `.gcode.3mf`: its pieces are listed, without volumes, so a mixed plate is split by number of pieces.
 8. Two plates with parts of one product: **New product**, 2 of one and 1 of the other, 10 ordered. Save, print and reopen it: the PDF has one row with the product's name.
 9. Slice again after building it: the product keeps its name, quantity and parts.
+
+## A picture of each plate (not yet run in Orca)
+
+At the end of a slice the host reads the pieces' triangles on the UI thread, one `vertex(i)` or `triangle(i)` call at a time (the
+bulk arrays need numpy), and places them with each volume's and instance's `offset()`, `rotation()`, `scaling_factor()` and
+`mirror()`. The order (mirror, scale, turn X, Y, Z, move) is Orca's `assemble_transform`, from its source. The limits are at the
+top of `host.py` (`SHAPE_*`).
+
+1. Slice a small plate. The card shows its pieces as Orca's 3D view does from the front. Log: `shape 1: <n> mesh(es), <n> kB, read in <n> ms`. Note the milliseconds.
+2. A plate of 100,000 to 200,000 triangles: note the milliseconds, and whether the window freezes when the slice ends. Over 200,000: `no picture: ...`, and the card keeps its icon.
+3. A piece turned on its side, one mirrored, one scaled on one axis, an object made of several parts, and 20 copies: each looks as it does in Orca.
+4. **Slice all** with three plates: each card shows its own pieces.
+5. `host call failed: ...` right before `plate K captured` means a call of the mesh API is not as documented: copy the line.
 
 ## Added by the corrections round (not yet run in Orca)
 

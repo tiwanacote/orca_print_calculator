@@ -42,7 +42,7 @@ const partKey = (prev?: HostPlate | PlateSnapshot): string => prev?.parts?.[0]?.
 export function manualPlate(index: number, e: ManualEntry, currency: string, prev?: HostPlate): HostPlate {
   const was = prev?.slots[0];
   return {
-    index, name: clean(e.name) || null, seconds: e.seconds, stale: false, thumb: null, consumption: e.grams > 0 ? "known" : "zero",
+    index, name: clean(e.name) || null, seconds: e.seconds, stale: false, shape: null, consumption: e.grams > 0 ? "known" : "zero",
     slicedAt: null, source: "manual", fileName: null, parts: [{ key: partKey(prev), name: clean(e.name), pieces: e.pieces, volumeMm3: null }],
     slots: e.grams > 0 ? [{
       n: 1, preset: "", grams: e.grams, color: e.color, costPerKg: null, notes: "", material: clean(e.material) || null,

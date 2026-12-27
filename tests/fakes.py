@@ -49,19 +49,35 @@ class Preset:
         return self.cfg.get(key)
 
 
-def model_object(name, plates, volume=1000.0, facets=12, scale=(1, 1, 1), scales=None, modifiers=0):
+BOX = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4),
+       (3, 4, 7)]
+
+
+def box_mesh(facets=12, size=10.0):
+    """A cube standing on z = 0, its triangles repeated up to `facets`. Like OrcaSlicer without numpy: one tuple a call."""
+    corners = [(x * size, y * size, z * size) for z in (0, 1) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]
+    return types.SimpleNamespace(vertex_count=lambda: len(corners), triangle_count=lambda: facets,
+                                 vertex=lambda i: corners[i], triangle=lambda i: BOX[i % len(BOX)])
+
+
+def model_object(name, plates, volume=1000.0, facets=12, scale=(1, 1, 1), scales=None, modifiers=0, at=None,
+                 rotation=(0, 0, 0), mirror=(1, 1, 1), mesh=box_mesh):
     """An object of the fake model. `plates`: one entry per instance, the plate it lies on (None: off every plate).
-    `scales`: one factor per instance. Like Orca, `instance.is_printable()` answers for the selected plate only."""
+    `scales`, `at`: one factor and one place per instance (a row along X when left out). `rotation`, `mirror`: its volumes'.
+    Like Orca, `instance.is_printable()` answers for the selected plate only."""
     def solid(is_part):
         return types.SimpleNamespace(is_model_part=lambda: is_part, volume=lambda: volume, facets_count=lambda: facets,
-                                     scaling_factor=lambda: scale)
+                                     scaling_factor=lambda: scale, rotation=lambda: rotation, mirror=lambda: mirror,
+                                     offset=lambda: (0, 0, 0), mesh=lambda: mesh(facets))
 
     volumes = [solid(True)] + [solid(False)] * modifiers
 
     def instances():
         orca = sys.modules["orca"]
         return [types.SimpleNamespace(is_printable=lambda plate=plate: plate is not None and plate == orca.state["plate"],
-                                      scaling_factor=lambda i=i: scales[i] if scales else (1, 1, 1))
+                                      scaling_factor=lambda i=i: scales[i] if scales else (1, 1, 1),
+                                      rotation=lambda: (0, 0, 0), mirror=lambda: (1, 1, 1),
+                                      offset=lambda i=i: at[i] if at else (15.0 * i, 0, 0))
                 for i, plate in enumerate(plates)]
     return types.SimpleNamespace(name=name, instances=instances, volumes=lambda: list(volumes))
 

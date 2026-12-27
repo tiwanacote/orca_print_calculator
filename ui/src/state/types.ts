@@ -20,7 +20,9 @@ export type HostSlot = {
 /** Filament use of a plate: `known` (a slot reported a weight), `zero` (the file states 0 g), `missing` (no usable data: never free). */
 export type Consumption = "known" | "zero" | "missing";
 export type HostPlate = {
-  index: number; name: string | null; seconds: number | null; stale: boolean; thumb: string | null /* data: URI */;
+  index: number; name: string | null; seconds: number | null; stale: boolean;
+  /** What to ask plate_shape for, to draw the pieces (plateShape.ts). null, or absent from an older host: no picture. */
+  shape?: string | null;
   /** Absent only from an older host: read as `known` with slots, `missing` without. */
   consumption?: Consumption;
   slicedAt: string | null /* ISO time the host captured it */; source: "slice" | "file" | "manual"; fileName: string | null; slots: HostSlot[];

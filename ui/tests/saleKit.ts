@@ -5,7 +5,7 @@ import type { HostPlate } from "../src/state/types";
 import { en, load } from "./priceKit";
 
 export const plate = (grams = 100, costPerKg = 20): HostPlate => ({
-  index: 0, name: null, seconds: 3600, stale: false, thumb: null, slicedAt: null, source: "slice", fileName: null,
+  index: 0, name: null, seconds: 3600, stale: false, slicedAt: null, source: "slice", fileName: null,
   consumption: "known", slots: [{ n: 1, preset: "PETG", grams, costPerKg, notes: "", color: null, material: "PETG" }],
 });
 /** `byPlates`: priced as a quote saved before products (one quantity, pieces per run, copies). */

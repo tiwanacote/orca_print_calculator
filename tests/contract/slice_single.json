@@ -66,6 +66,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -97,8 +98,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },

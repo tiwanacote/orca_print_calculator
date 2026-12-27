@@ -276,7 +276,7 @@ describe("helpers", () => {
 
 describe("Spoolman match without a Spoolman price", () => {
   const slot = (n: number, preset: string, costPerKg: number | null) => ({ n, preset, grams: 10, color: null, costPerKg, notes: "", material: "PLA" });
-  const plate = (index: number, slots: HostPlate["slots"]): HostPlate => ({ index, name: null, seconds: 600, stale: false, thumb: null, consumption: "known", slicedAt: null, source: "slice", fileName: null, slots });
+  const plate = (index: number, slots: HostPlate["slots"]): HostPlate => ({ index, name: null, seconds: 600, stale: false, consumption: "known", slicedAt: null, source: "slice", fileName: null, slots });
   const unpriced = { currency: null, filaments: [{ id: 9, name: "PLA", vendor: null, material: "PLA", price: null, weight: null, colorHex: null }], spools: [] };
   test("a typed price applies when the matched filament has no price", () => {
     const s = settings({ manualPrices: { "PLA (#9)": 8000 } });

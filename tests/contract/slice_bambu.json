@@ -66,6 +66,7 @@
        "name": null,
        "parts": null,
        "seconds": 4180,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -88,8 +89,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },
@@ -122,6 +122,7 @@
        "name": null,
        "parts": null,
        "seconds": 4180,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -144,8 +145,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "missing",
@@ -154,6 +154,7 @@
        "name": null,
        "parts": null,
        "seconds": null,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -167,8 +168,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },

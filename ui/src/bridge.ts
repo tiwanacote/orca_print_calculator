@@ -5,6 +5,7 @@
 // Real Orca 2.5 shape: window.orca.postMessage(obj) sends; window.orca.onMessage(cb) REGISTERS a callback (it is not a
 // property to assign); the host delivers through window.__orcaDispatch(msg), which calls every registered callback.
 // `msg` may arrive as an object or as a JSON string; dispatch() accepts both.
+import type { PlateShape } from "./plateShape";
 import type { HostInfo, HostPlate, HostState, SavedQuote, Settings, SpoolerInfo, SpoolmanData } from "./state/types";
 
 export interface OrcaHost {
@@ -26,6 +27,7 @@ export type Commands = {
   save_quotes: { args: { quotes: SavedQuote[]; base?: unknown }; data: { quotes?: unknown[] } }; // the list as saved, merged with other windows
   spoolman_fetch: { args: { url: string }; data: SpoolmanData };
   import_sliced: { args: { name: string; b64: string }; data: { plates: HostPlate[] } };
+  plate_shape: { args: { id: string }; data: PlateShape }; // HostPlate.shape; `missing` once the plate was sliced again or removed
   export_file: { args: { name: string; text: string }; data: { path: string } };
   /** Sheet designs and row photos: files of their own in the plugin's storage, named by kind and id only. */
   put_file: { args: { kind: KeptKind; id: string; text: string }; data: Record<string, never> };
@@ -95,7 +97,7 @@ function host(): OrcaHost {
 }
 
 /** Every command times out with the code `timeout` so no spinner can wait forever: get_state 10 s (docs/ux.md 6.2), importing a big file 120 s, spoolman_fetch 30 s (the host's worst case is 25 s), the rest 25 s. */
-const TIMEOUTS: Record<CommandName, number> = { get_state: 10_000, check_requirements: 10_000, import_sliced: 120_000, save_settings: 25_000, save_quotes: 25_000, spoolman_fetch: 30_000, export_file: 25_000, put_file: 25_000, get_file: 25_000, delete_file: 25_000 };
+const TIMEOUTS: Record<CommandName, number> = { get_state: 10_000, check_requirements: 10_000, import_sliced: 120_000, save_settings: 25_000, save_quotes: 25_000, spoolman_fetch: 30_000, plate_shape: 25_000, export_file: 25_000, put_file: 25_000, get_file: 25_000, delete_file: 25_000 };
 
 export function call<K extends CommandName>(cmd: K, args: Commands[K]["args"], timeoutMs: number = TIMEOUTS[cmd]): Promise<Commands[K]["data"]> {
   return new Promise((resolve, reject) => {

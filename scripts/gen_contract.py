@@ -256,13 +256,16 @@ def slice_all(r):
 
 
 def slice_parts(r):
-    """Pieces on each plate: one part repeated, a mixed plate, then a plate whose pieces could not be counted."""
+    """Pieces on each plate: one part repeated, a mixed plate, then a plate whose pieces could not be counted. The shape
+    of the mixed one, for its picture."""
     r.cmd("get_state")
     r.orca.state["objects"] = [model_object("Assembly", [0] * 12 + [1] * 4, volume=8200.0),
                                model_object("Lid.stl", [1, 1], volume=2050.0), model_object("Lid.stl 2", [1], volume=2050.0),
                                model_object("Unrelated", [2])]
     for plate in range(3):
         r.slice(plate, *U1_P1)
+    r.cmd("plate_shape", {"id": "2"})
+    r.cmd("plate_shape", {"id": "gone"})
 
 
 def slice_bambu(r):

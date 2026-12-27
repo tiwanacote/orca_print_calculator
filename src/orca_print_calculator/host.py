@@ -11,10 +11,12 @@ import binascii
 import json
 import logging
 import logging.handlers
+import math
 import os
 import re
 import threading
 import time
+from array import array
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -48,6 +50,12 @@ CLEAR_EVENTS = ("NewProject", "ProjectOpened", "ProjectClosed")
 HOST_EVENTS = ("PresetSelected", "ProjectOpened", "NewProject", "ProjectClosed")
 STASH_CAP = 8          # exports waiting for a SlicingJobComplete; a user "Export G-code" may never get one
 STASH_MAX_AGE = 120    # seconds; an older export is not this job's
+# The picture of a plate. The page draws it from the pieces' triangles, read one call at a time on OrcaSlicer's UI thread
+# (its bulk arrays need numpy, which this plugin does not install): a plate over any of these limits has no picture.
+SHAPE_READ = 200_000        # triangles read for one plate; copies of a piece are read once
+SHAPE_DRAWN = 1_000_000     # triangles drawn for one plate, copies included
+SHAPE_TIME = 1.0            # seconds the reading may hold the window
+SHAPES_CAP = 64 * 1024 * 1024  # characters kept for all plates; over it the oldest go
 EVENTS = STALE_EVENTS + CLEAR_EVENTS + ("GCodeExportFinished", "SlicingJobComplete", "PlateDeleted", "SliceStarted", "PlateSelected")
 _MISSING = object()
 _ASYNC = object()  # handler answers later from its own thread
@@ -184,11 +192,12 @@ def slots_from(fields, slots, presets=(), at_start=()):
     return rows
 
 
-def plate(index, seconds, slots, source, file_name=None, consumption=None, parts=None):
+def plate(index, seconds, slots, source, file_name=None, consumption=None, parts=None, shape=None):
     """`consumption`: "known" (a slot reported a weight), "zero" (the file states 0 g) or "missing" (no usable weight
     data: the UI must not price it as free filament). Left unset it follows `slots`.
-    `parts`: core.group_parts rows, or None when the pieces could not be counted (the user types them)."""
-    return {"index": index, "name": None, "seconds": seconds, "stale": False, "thumb": None,
+    `parts`: core.group_parts rows, or None when the pieces could not be counted (the user types them).
+    `shape`: the id the page asks plate_shape for, to draw the pieces; None = no picture."""
+    return {"index": index, "name": None, "seconds": seconds, "stale": False, "shape": shape,
             "slicedAt": _now() if source == "slice" else None, "source": source, "fileName": file_name,
             "slots": slots, "consumption": consumption or ("known" if slots else "missing"), "parts": parts}
 
@@ -198,32 +207,98 @@ def _scale(item):
     return abs(x * y * z)
 
 
-def plate_parts(index, tail):
-    """The pieces on the plate just sliced (UI thread), or None: a wrong count is worse than none.
+def _solids(obj):
+    return [vol for vol in obj.volumes() if vol.is_model_part()]
+
+
+def plate_objects(index, tail):
+    """[(object, its instances on the plate)] of the plate just sliced (UI thread), or None: a wrong answer is worse than
+    none.
 
     OrcaSlicer has no plate -> object call. An instance's is_printable() is true only inside the selected plate, so it
     answers for plate `index` while that plate is still the selected one. The objects the end of the G-code names must
-    all be among the ones found. Orca's objects are only borrowed: everything is copied here, nothing is kept."""
+    all be among the ones found. Orca's objects are only borrowed: use them in this same call, keep none."""
     model = orca.host.model()
     if model.current_plate_index() != index:
         return None
-    pieces = []
+    found, counted = [], {}
     for obj in model.objects():
         inside = [inst for inst in obj.instances() if inst.is_printable()]
-        if not inside:
-            continue
-        solids = [vol for vol in obj.volumes() if vol.is_model_part()]
+        if inside:
+            found.append((obj, inside))
+            counted[obj.name] = counted.get(obj.name, 0) + len(inside)
+    if any(counted.get(name, 0) < shown for name, shown in core.printed_objects(tail).items()):
+        log.info("plate %d: the G-code prints objects the model does not show on it; pieces not counted", index)
+        return None
+    return found
+
+
+def plate_parts(objects):
+    """The pieces of plate_objects, grouped by part; None without any."""
+    pieces = []
+    for obj, inside in objects:
+        solids = _solids(obj)
         volumes = [vol.volume() * _scale(vol) for vol in solids]
         volume = sum(volumes) if volumes and all(v > 0 for v in volumes) else None  # -1: never computed
         facets = sum(vol.facets_count() for vol in solids)
         pieces += [(obj.name, facets, volume * _scale(inst) if volume else None) for inst in inside]
-    counted = {}
-    for name, _, _ in pieces:
-        counted[name] = counted.get(name, 0) + 1
-    if any(counted.get(name, 0) < shown for name, shown in core.printed_objects(tail).items()):
-        log.info("plate %d: the G-code prints objects the model does not show on it; pieces not counted", index)
-        return None
     return core.group_parts(pieces) or None
+
+
+def _matrix(item):
+    """Where a volume or an instance goes, as 3 rows of 4: OrcaSlicer mirrors, scales, turns about X, Y and Z, then moves
+    (Geometry::assemble_transform). Its own matrix() needs numpy."""
+    (x, y, z), move = item.rotation(), item.offset()
+    size = [s * m for s, m in zip(item.scaling_factor(), item.mirror())]
+    (cx, cy, cz), (sx, sy, sz) = map(math.cos, (x, y, z)), map(math.sin, (x, y, z))
+    turn = ((cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx),
+            (sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx),
+            (-sy, cy * sx, cy * cx))
+    return [[t * s for t, s in zip(row, size)] + [m] for row, m in zip(turn, move)]
+
+
+def _compose(a, b):
+    """`b` first, then `a`."""
+    b = b + [[0, 0, 0, 1]]
+    return [[sum(row[k] * b[k][col] for k in range(4)) for col in range(4)] for row in a]
+
+
+def _read(count, item, kind, end):
+    """`count` tuples of three from OrcaSlicer, packed as little-endian 32-bit numbers in base64."""
+    out = array(kind)
+    for i in range(count):
+        if i % 4096 == 0 and clock() > end:
+            raise TimeoutError("the pieces took too long to read")
+        out.extend(item(i))
+    return base64.b64encode(out.tobytes()).decode("ascii")
+
+
+def plate_shape(objects):
+    """What the page needs to draw plate_objects, or None when that is nothing or too much. `meshes`: points `v` (x, y, z in
+    mm) and triangles `t` (three point numbers); `items`: a mesh and the 3x4 matrix (12 numbers) that puts it on the plate."""
+    volumes, items, drawn = {}, [], 0
+    for obj, inside in objects:
+        for n, vol in enumerate(_solids(obj)):
+            facets = vol.facets_count()
+            if not facets:
+                continue
+            key = (obj.name, n, facets, vol.volume())   # copies made in OrcaSlicer are objects of their own
+            mesh_no = volumes.setdefault(key, (len(volumes), vol))[0]
+            own = _matrix(vol)
+            items += [{"mesh": mesh_no, "at": [round(v, 5) for row in _compose(_matrix(inst), own) for v in row]}
+                      for inst in inside]
+            drawn += facets * len(inside)
+    read = sum(key[2] for key in volumes)
+    if not items or read > SHAPE_READ or drawn > SHAPE_DRAWN:
+        if items:
+            log.info("no picture: %d triangles to read, %d to draw", read, drawn)
+        return None
+    end, meshes = clock() + SHAPE_TIME, []
+    for _, vol in volumes.values():
+        solid = vol.mesh()   # an immutable snapshot
+        meshes.append({"v": _read(solid.vertex_count(), solid.vertex, "f", end),
+                       "t": _read(solid.triangle_count(), solid.triangle, "I", end)})
+    return {"meshes": meshes, "items": items}
 
 
 def spoolman_data(raw):
@@ -289,6 +364,8 @@ class Host:
         self.page_gen = 0        # bumped when a page loads, unloads or (re)starts: an answer for an older one is dropped
         self.plates = {}         # plate index -> HostPlate; UI thread only
         self.path_index = {}     # temp G-code path -> plate index (Orca keeps one path per plate); UI thread only
+        self.shapes = {}         # id -> plate_shape of a plate in self.plates, oldest first; UI thread only
+        self.shape_no = 0        # the last id given
         self.quote_undo = {}  # id -> (deletion token, revision digest) for this page's successful deletes
         self.quote_versions = {}  # last observed revisions for older pages without a base
         self.unreadable = set()  # store files that could neither be read nor set aside: never overwritten
@@ -690,12 +767,33 @@ class Host:
             return
         parsed = core.parse_gcode(head, tail)
         slots = slots_from(parsed, [(s["n"], s["grams"], None) for s in parsed["slots"]], self.presets, presets)
-        parts = _try(lambda: plate_parts(index, tail))
-        self.plates = {**self.plates, index: plate(index, parsed["seconds"], slots, "slice",
-                                                   consumption=parsed["consumption"], parts=parts)}
+        objects = _try(lambda: plate_objects(index, tail)) or []
+        parts = _try(lambda: plate_parts(objects))
+        self.drop_shape(index)
+        self.plates = {**self.plates, index: plate(index, parsed["seconds"], slots, "slice", consumption=parsed["consumption"],
+                                                   parts=parts, shape=self.keep_shape(objects))}
         log.info("plate %d captured: seconds=%s slots=%d parts=%s", index, parsed["seconds"], len(slots),
                  [p["pieces"] for p in parts] if parts else None)
         self.push_plates()
+
+    def keep_shape(self, objects):
+        """Read the shape of the pieces now, while the model is the one just sliced. Its id, or None: no picture."""
+        started = clock()
+        shape = _try(lambda: plate_shape(objects))
+        if shape is None:
+            return None
+        self.shape_no += 1
+        key = str(self.shape_no)
+        self.shapes[key] = shape
+        size = lambda kept: sum(len(m["v"]) + len(m["t"]) for m in kept["meshes"])  # noqa: E731
+        while len(self.shapes) > 1 and sum(map(size, self.shapes.values())) > SHAPES_CAP:
+            del self.shapes[next(iter(self.shapes))]
+        log.info("shape %s: %d mesh(es), %d kB, read in %d ms", key, len(shape["meshes"]), size(shape) // 1024,
+                 (clock() - started) * 1000)
+        return key
+
+    def drop_shape(self, index):
+        self.shapes.pop(self.plates.get(index, {}).get("shape"), None)
 
     def read_failed(self, index, code):
         """The page says the new slice wasn't read and flags the plate's old numbers as out of date, instead of keeping
@@ -714,6 +812,7 @@ class Host:
         if not isinstance(index, int) or index < 0:
             self.mark_stale()  # which plate is unknown: keep the data, flag all of it
             return
+        self.drop_shape(index)
         shift = lambda i: i - 1 if i > index else i  # noqa: E731
         self.plates = {shift(i): {**p, "index": shift(i)} for i, p in self.plates.items() if i != index}
         self.path_index = {p: shift(i) for p, i in self.path_index.items() if i != index}
@@ -727,6 +826,7 @@ class Host:
         had = bool(self.plates)
         self.plates = {}
         self.path_index = {}
+        self.shapes = {}
         if had:
             self.push_plates()
 
@@ -849,6 +949,14 @@ def cmd_import_sliced(host, args, rid):
     return {"plates": plates}
 
 
+def cmd_plate_shape(host, args, rid):
+    """What the page draws a plate's picture from; asked once for each `shape` id it sees."""
+    shape = host.shapes.get(_arg(args, "id", str))
+    if shape is None:   # the plate was sliced again or removed meanwhile
+        raise core.CoreError("missing")
+    return shape
+
+
 def cmd_export_file(host, args, rid):
     name, text = _arg(args, "name", str), _arg(args, "text", str)
     try:
@@ -879,6 +987,7 @@ COMMANDS = {
     "save_quotes": cmd_save_quotes,
     "spoolman_fetch": cmd_spoolman_fetch,
     "import_sliced": cmd_import_sliced,
+    "plate_shape": cmd_plate_shape,
     "export_file": cmd_export_file,
     "put_file": cmd_put_file,
     "get_file": cmd_get_file,

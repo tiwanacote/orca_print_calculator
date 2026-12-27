@@ -2,6 +2,7 @@
 import type { OrcaHost } from "../bridge";
 import type { HostPlate, Settings } from "../state/types";
 import { plates, spoolman } from "./fixtures";
+import { sampleShape } from "./shapes";
 import { buildScenario, type ScenarioName } from "./scenarios";
 
 const LATENCY = 120;
@@ -32,6 +33,7 @@ export function createMockHost(name: ScenarioName): OrcaHost {
         case "save_quotes": quotes = (m.args?.quotes as typeof quotes) ?? quotes; return ok({}, 30);
         case "spoolman_fetch": return behaviour.spoolman === "offline" ? fail("unreachable", 400) : ok(spoolman(), 250);
         case "import_sliced": return importSliced(String(m.args?.name ?? ""), ok, fail);
+        case "plate_shape": { const shape = sampleShape(String(m.args?.id)); return shape ? ok(shape) : fail("missing"); }
         case "export_file": return ok({ path: `/mock/exports/${String(m.args?.name)}` });
         case "put_file": kept.set(`${String(m.args?.kind)}/${String(m.args?.id)}`, String(m.args?.text)); return ok({}, 30);
         case "get_file": {
@@ -49,6 +51,6 @@ export function createMockHost(name: ScenarioName): OrcaHost {
 function importSliced(name: string, ok: (d: unknown, delay?: number) => void, fail: (e: string, delay?: number) => void): void {
   if (name === "plain.3mf") return fail("no_slice_info", 300);
   if (name === "x.zip") return fail("not_zip", 300);
-  const imported: HostPlate[] = plates().map((p) => ({ ...p, source: "file", fileName: name, slicedAt: null }));
+  const imported: HostPlate[] = plates().map((p) => ({ ...p, source: "file", fileName: name, slicedAt: null, shape: null }));
   ok({ plates: imported }, 400);
 }

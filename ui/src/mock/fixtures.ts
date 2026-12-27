@@ -14,12 +14,12 @@ const AT = (h: number, m: number): string => { const d = new Date(); d.setHours(
 const PLA = "Generic PLA @U1";
 const PETG = "Generic PETG (#12)";
 
-// The host never sends plate names or thumbnails (no Orca API for them yet): both stay null here too, as in
-// tests/contract/*.json, so the harness shows what Orca will show.
+// The host never sends plate names (no Orca API for them yet): they stay null here too, as in tests/contract/*.json, so the
+// harness shows what Orca will show. `shape`: a sample of mock/shapes.ts.
 export const plates = (): HostPlate[] => [
-  { index: 0, name: null, seconds: 8040, stale: false, thumb: null, slicedAt: AT(14, 32), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 88, "#E8E8E8", 24), slot(2, PETG, 41, "#2E6FBF", 30, "PETG")] },
-  { index: 1, name: null, seconds: 9300, stale: false, thumb: null, slicedAt: AT(14, 33), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 150, "#E8E8E8", 24)] },
-  { index: 2, name: null, seconds: 8700, stale: false, thumb: null, slicedAt: AT(14, 35), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 80, "#E8E8E8", 24), slot(2, PETG, 42, "#2E6FBF", 30, "PETG")] },
+  { index: 0, name: null, seconds: 8040, stale: false, shape: "vase", slicedAt: AT(14, 32), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 88, "#E8E8E8", 24), slot(2, PETG, 41, "#2E6FBF", 30, "PETG")] },
+  { index: 1, name: null, seconds: 9300, stale: false, shape: "bases", slicedAt: AT(14, 33), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 150, "#E8E8E8", 24)] },
+  { index: 2, name: null, seconds: 8700, stale: false, shape: "mixed", slicedAt: AT(14, 35), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 80, "#E8E8E8", 24), slot(2, PETG, 42, "#2E6FBF", 30, "PETG")] },
 ];
 
 /** Plates whose pieces were counted: 12 of one part, a second part on its own plate, and one that mixes it with a third; then the
@@ -30,7 +30,7 @@ export const countedPlates = (which: readonly ("sku" | "clip" | "mixed" | "sides
     sides: [{ key: "51de00000001", name: "Side", pieces: 12, volumeMm3: 24000 }], bases: [{ key: "ba5e00000001", name: "Base", pieces: 6, volumeMm3: 41000 }],
     lamp: [["1a0000000001", "Lamp foot", 1, 60000], ["1a0000000002", "Lamp arm", 2, 22000], ["1a0000000003", "Shade", 1, 75000], ["1a0000000004", "Hinge", 4, 1800]].map(([key, name, pieces, volumeMm3]) => ({ key, name, pieces, volumeMm3 }) as HostPart) };
   const grams = { sku: 142, clip: 45, mixed: 62, sides: 357, bases: 305, lamp: 232 }, seconds = { sku: 21600, clip: 7200, mixed: 9600, sides: 28800, bases: 25200, lamp: 31500 };
-  return which.map((k, index) => ({ ...plates()[0]!, index, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
+  return which.map((k, index) => ({ ...plates()[0]!, index, shape: k, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
 };
 
 export const spooler = (): SpoolerInfo => ({ url: "http://192.168.1.10:7912", presetToFilament: { [PLA]: 3 } });

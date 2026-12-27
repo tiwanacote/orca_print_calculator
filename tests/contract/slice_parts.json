@@ -73,6 +73,7 @@
         }
        ],
        "seconds": 607,
+       "shape": "1",
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -104,8 +105,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },
@@ -148,6 +148,7 @@
         }
        ],
        "seconds": 607,
+       "shape": "1",
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -179,8 +180,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -202,6 +202,7 @@
         }
        ],
        "seconds": 607,
+       "shape": "2",
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -233,8 +234,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },
@@ -277,6 +277,7 @@
         }
        ],
        "seconds": 607,
+       "shape": "1",
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -308,8 +309,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -331,6 +331,7 @@
         }
        ],
        "seconds": 607,
+       "shape": "2",
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -362,8 +363,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -372,6 +372,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -403,13 +404,184 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },
     "name": "plates",
     "type": "event"
+   }
+  ]
+ },
+ {
+  "in": {
+   "args": {
+    "id": "2"
+   },
+   "cmd": "plate_shape",
+   "id": 1,
+   "type": "cmd"
+  },
+  "out": [
+   {
+    "data": {
+     "items": [
+      {
+       "at": [
+        1.0,
+        0.0,
+        0.0,
+        180.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+       ],
+       "mesh": 0
+      },
+      {
+       "at": [
+        1.0,
+        0.0,
+        0.0,
+        195.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+       ],
+       "mesh": 0
+      },
+      {
+       "at": [
+        1.0,
+        0.0,
+        0.0,
+        210.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+       ],
+       "mesh": 0
+      },
+      {
+       "at": [
+        1.0,
+        0.0,
+        0.0,
+        225.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+       ],
+       "mesh": 0
+      },
+      {
+       "at": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+       ],
+       "mesh": 1
+      },
+      {
+       "at": [
+        1.0,
+        0.0,
+        0.0,
+        15.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+       ],
+       "mesh": 1
+      },
+      {
+       "at": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+       ],
+       "mesh": 2
+      }
+     ],
+     "meshes": [
+      {
+       "t": "AAAAAAIAAAABAAAAAAAAAAMAAAACAAAABAAAAAUAAAAGAAAABAAAAAYAAAAHAAAAAAAAAAEAAAAFAAAAAAAAAAUAAAAEAAAAAQAAAAIAAAAGAAAAAQAAAAYAAAAFAAAAAgAAAAMAAAAHAAAAAgAAAAcAAAAGAAAAAwAAAAAAAAAEAAAAAwAAAAQAAAAHAAAA",
+       "v": "AAAAAAAAAAAAAAAAAAAgQQAAAAAAAAAAAAAgQQAAIEEAAAAAAAAAAAAAIEEAAAAAAAAAAAAAAAAAACBBAAAgQQAAAAAAACBBAAAgQQAAIEEAACBBAAAAAAAAIEEAACBB"
+      },
+      {
+       "t": "AAAAAAIAAAABAAAAAAAAAAMAAAACAAAABAAAAAUAAAAGAAAABAAAAAYAAAAHAAAAAAAAAAEAAAAFAAAAAAAAAAUAAAAEAAAAAQAAAAIAAAAGAAAAAQAAAAYAAAAFAAAAAgAAAAMAAAAHAAAAAgAAAAcAAAAGAAAAAwAAAAAAAAAEAAAAAwAAAAQAAAAHAAAA",
+       "v": "AAAAAAAAAAAAAAAAAAAgQQAAAAAAAAAAAAAgQQAAIEEAAAAAAAAAAAAAIEEAAAAAAAAAAAAAAAAAACBBAAAgQQAAAAAAACBBAAAgQQAAIEEAACBBAAAAAAAAIEEAACBB"
+      },
+      {
+       "t": "AAAAAAIAAAABAAAAAAAAAAMAAAACAAAABAAAAAUAAAAGAAAABAAAAAYAAAAHAAAAAAAAAAEAAAAFAAAAAAAAAAUAAAAEAAAAAQAAAAIAAAAGAAAAAQAAAAYAAAAFAAAAAgAAAAMAAAAHAAAAAgAAAAcAAAAGAAAAAwAAAAAAAAAEAAAAAwAAAAQAAAAHAAAA",
+       "v": "AAAAAAAAAAAAAAAAAAAgQQAAAAAAAAAAAAAgQQAAIEEAAAAAAAAAAAAAIEEAAAAAAAAAAAAAAAAAACBBAAAgQQAAAAAAACBBAAAgQQAAIEEAACBBAAAAAAAAIEEAACBB"
+      }
+     ]
+    },
+    "id": 1,
+    "ok": true,
+    "type": "res"
+   }
+  ]
+ },
+ {
+  "in": {
+   "args": {
+    "id": "gone"
+   },
+   "cmd": "plate_shape",
+   "id": 1,
+   "type": "cmd"
+  },
+  "out": [
+   {
+    "error": "missing",
+    "id": 1,
+    "ok": false,
+    "type": "res"
    }
   ]
  }

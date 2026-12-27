@@ -14,6 +14,7 @@ import { SCENARIO_NAMES } from "../src/mock/scenarios";
 import { exportBlock, exportQuote } from "../src/quoteFlow";
 import { saveQuote } from "../src/state/quotes";
 import { EMPTY_BRAND } from "../src/state/sheet";
+import { drawShape, type PlateShape } from "../src/plateShape";
 import * as S from "../src/state/store";
 import { NO_TAX } from "../src/state/tax";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
@@ -57,7 +58,7 @@ const record = (c: Check): Check => (v, at, e) => { if (!isObj(v)) e.push(`${at}
 const HostInfo = obj({ projectName: nul(str), printerModel: nul(str), printerVendor: nul(str), printerPreset: opt(nul(str)), pluginVersion: str, appLanguage: opt(nul(str)) });
 const HostSlot = obj({ n: num, preset: str, grams: nul(num), color: nul(hex), costPerKg: nul(num), notes: str, material: nul(str) });
 const HostPlate = obj({
-  index: num, name: nul(str), seconds: nul(num), stale: bool, thumb: nul(str), slicedAt: nul(iso), consumption: oneOf("known", "zero", "missing"),
+  index: num, name: nul(str), seconds: nul(num), stale: bool, shape: nul(str), slicedAt: nul(iso), consumption: oneOf("known", "zero", "missing"),
   source: oneOf("slice", "file"), fileName: nul(str), slots: list(HostSlot),
   parts: nul(list(obj({ key: str, name: str, pieces: num, volumeMm3: nul(num) }))),
 });
@@ -72,6 +73,7 @@ const HostState = obj({ host: HostInfo, plates: list(HostPlate), settings: nul(r
 const DATA: Record<string, Check> = {
   get_state: HostState, save_settings: obj({ settings: opt(record(any)) }), save_quotes: obj({ quotes: opt(list(any)) }), spoolman_fetch: SpoolmanData,
   import_sliced: obj({ plates: list(HostPlate) }), export_file: obj({ path: str }),
+  plate_shape: obj({ meshes: list(obj({ v: str, t: str })), items: list(obj({ mesh: num, at: list(num) })) }),
 };
 const EVENTS: Record<string, Check> = {
   plates: obj({ plates: list(HostPlate), deleted: opt(num) }),
@@ -157,7 +159,7 @@ describe("every host message has the shape the UI types declare", () => {
       const host = createMockHost(name);
       const got: Msg[] = [];
       host.onMessage((m) => got.push(m as Msg));
-      for (const [id, cmd, args] of [[1, "get_state", {}], [2, "spoolman_fetch", { url: "http://h" }], [3, "export_file", { name: "quote-0001.csv", text: "a" }], [4, "import_sliced", { name: "a.gcode.3mf", b64: "UEs=" }]] as const) {
+      for (const [id, cmd, args] of [[1, "get_state", {}], [2, "spoolman_fetch", { url: "http://h" }], [3, "export_file", { name: "quote-0001.csv", text: "a" }], [4, "import_sliced", { name: "a.gcode.3mf", b64: "UEs=" }], [5, "plate_shape", { id: "lamp" }]] as const) {
         host.postMessage({ type: "cmd", id, cmd, args });
         await vi.advanceTimersByTimeAsync(1000);
         const res = got.find((m) => m.id === id)!;
@@ -165,6 +167,15 @@ describe("every host message has the shape the UI types declare", () => {
       }
     }
   });
+});
+
+test("the page draws the shape the host reads from OrcaSlicer's pieces", () => {
+  const answer = load("slice_parts").find((s) => s.in.cmd === "plate_shape")!.out[0]!;
+  const shape = answer.data as PlateShape, px = drawShape(shape, "#D62828")!;
+  expect(shape.items.map((i) => i.mesh)).toEqual([0, 0, 0, 0, 1, 1, 2]); // four of one part, two lids and the renamed one
+  let red = 0;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255 && px[i]! > px[i + 1]! + 20) red++;
+  expect(red).toBeGreaterThan(300);
 });
 
 describe("boot through get_state", () => {

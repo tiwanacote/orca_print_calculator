@@ -439,7 +439,7 @@ Bridge payloads the UI assumes (T3.4 / T5.1 must deliver these; see §12 for fla
 type HostInfo = { projectName: string | null; printerModel: string | null; printerVendor: string | null; pluginVersion: string };
 type HostSlot = { n: number; preset: string; grams: number | null; color: string | null; costPerKg: number | null; notes: string; material: string | null };
 type HostPlate = {
-  index: number; name: string | null; seconds: number | null; stale: boolean; thumb: string | null /* data: URI */;
+  index: number; name: string | null; seconds: number | null; stale: boolean; shape: string | null /* what to ask plate_shape for; null = no picture */;
   slicedAt: string | null /* ISO time the host captured it */; source: "slice" | "file"; fileName: string | null; slots: HostSlot[];
   parts: { key: string; name: string; pieces: number; volumeMm3: number | null }[] | null; // the pieces on it, equal ones grouped; null when they could not be counted
 };
@@ -637,10 +637,10 @@ include: boolean; copies: number; stale: boolean; frozen: boolean`. Emits `updat
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ [☑] ┌──────┐  Plate 1 — Bracket    [May be out of date]  $2.90│
-│     │thumb │  2h 14m · 129 g · sliced 14:32                    │
-│     │64×64 │  (●PLA Basic 88 g Spooler) (●PETG 41 g #12)       │
-│     └──────┘                                                  │
+│ [☑] [▱]  Plate 1 — Bracket  [May be out of date]  $2.90 ┌─────┐│
+│          2h 14m · 129 g · sliced 14:32                  │ 104 ││
+│          (●PLA Basic 88 g Spooler) (●PETG 41 g #12)     │×104 ││
+│          Bracket  2 pieces                              └─────┘│
 │ ─────────────────── (expanded material rows) ──────────────── │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -651,8 +651,10 @@ include: boolean; copies: number; stale: boolean; frozen: boolean`. Emits `updat
 - Include checkbox `aria-label` "Include plate {n}". Excluded: whole card text muted, cost replaced by
   "Not included", chips stay visible; card border dashed.
 - Copies: only on a quote saved before products with more than one, as text ("Copies per run: 2", cost × 2). They are not edited.
-- Thumb: `<img alt="">` 64×64 `object-fit: cover`, radius control, bg `--opc-track`; null → `empty-plate` art
-  scaled to 64×43 centered, muted.
+- Picture (`PlatePicture.vue`, `plateShape.ts`): the pieces in perspective at the card's right edge, 104×104 (72×72 in a panel
+  under 520px), on the inset background, dimmed when the plate is excluded. The host gives a plate a `shape` id when it is
+  sliced; the page asks `plate_shape {id}` once and draws the triangles on a canvas, in the color of the filament the plate uses
+  most of. `aria-hidden`: the card lists the pieces in words. No `shape`, or an answer that fails → no picture and no gap.
 - Meta line `.num .muted sm`: time · grams · provenance. Provenance = `plate.slicedAt` → "sliced {time}" (today:
   `Intl.DateTimeFormat(locale, {timeStyle: "short"})`; other days: `{dateStyle: "short", timeStyle: "short"}`);
   `source === "file"` → "from {fileName}"; `slicedAt === null` → omitted. Unknown time or grams → "—".
@@ -2063,7 +2065,7 @@ pt-BR, keyboard only for one full pass.
 3. **Stale is all-or-nothing**: the host cannot tell which plate changed (spike §6), so every plate goes stale
    together; unsaved setting edits fire nothing. Copy says "may be out of date" for that reason.
 4. **HostPlate shape** (§5.1) is assumed: per-slot `grams` (nullable), `color`, `preset`, `costPerKg`, `notes`,
-   `material`, plate `seconds` (nullable), `thumb` as a data URI, `stale`, `name`, `slicedAt` (ISO, set by the
+   `material`, plate `seconds` (nullable), `shape` (the id of its picture), `stale`, `name`, `slicedAt` (ISO, set by the
    host at capture), `source`, `fileName`. T3.4/T5.1 must emit it; for Bambu presets `printerModel` must come
    from presets on the UI thread (the config block is beyond the 4 KB head, spike §4).
 5. **Spoolman errors**: host returns a code (`scheme`, `bad_url`, `timeout`, `unreachable`, `http_<status>`,

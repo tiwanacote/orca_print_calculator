@@ -1,8 +1,10 @@
 """Host tests against a fake `orca` (tests/fakes.py). Run: python3 -m unittest discover tests"""
 import base64
 import io
+import itertools
 import json
 import logging
+import math
 import os
 import shutil
 import tempfile
@@ -12,6 +14,7 @@ import types
 import unittest
 import urllib.error
 import zipfile
+from array import array
 from pathlib import Path
 from unittest import mock
 
@@ -25,7 +28,7 @@ SRC = ROOT / "src"
 # and ui/src/engine/match.ts (SpoolmanFilament, SpoolmanSpool).
 STATE_KEYS = {"host", "plates", "settings", "quotes", "spooler", "spoolerState", "spoolerLooked", "unreadable", "unloaded", "restored", "reset", "busy", "noLock", "exportsDir"}
 HOST_KEYS = {"projectName", "printerModel", "printerVendor", "printerPreset", "pluginVersion", "appLanguage"}
-PLATE_KEYS = {"index", "name", "seconds", "stale", "thumb", "slicedAt", "source", "fileName", "slots", "consumption", "parts"}
+PLATE_KEYS = {"index", "name", "seconds", "stale", "shape", "slicedAt", "source", "fileName", "slots", "consumption", "parts"}
 SLOT_KEYS = {"n", "preset", "grams", "color", "costPerKg", "notes", "material"}
 SPOOLER_KEYS = {"url", "presetToFilament", "presetToSpool"}
 FILAMENT_KEYS = {"id", "name", "vendor", "material", "price", "weight", "colorHex", "orcaPreset"}
@@ -423,7 +426,7 @@ class Capture(HostCase):
         plates = self.events("plates")[-1]["plates"]
         self.assertEqual(len(plates), 1)
         p = plates[0]
-        self.assertEqual((p["index"], p["seconds"], p["stale"], p["source"], p["fileName"], p["thumb"], p["name"]),
+        self.assertEqual((p["index"], p["seconds"], p["stale"], p["source"], p["fileName"], p["shape"], p["name"]),
                          (1, 607, False, "slice", None, None, None))
         self.assertRegex(p["slicedAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual([s["n"] for s in p["slots"]], [1, 2, 3])
@@ -520,6 +523,84 @@ class Capture(HostCase):
         self.orca.host.model = lambda: types.SimpleNamespace(current_plate_index=real().current_plate_index)
         self.assertIsNone(self.sliced_parts(0, []))
         self.assertEqual(self.events("plates")[-1]["plates"][0]["seconds"], 607)
+
+    # the shape of the pieces, for the plate's picture
+    def shape(self, plate=0):
+        key = {p["index"]: p for p in self.events("plates")[-1]["plates"]}[plate]["shape"]
+        return None if key is None else self.cmd("plate_shape", {"id": key})["data"]
+
+    def placed(self, item, mesh):
+        """The corners of one item, moved by its matrix, as the page does."""
+        raw = array("f", base64.b64decode(mesh["v"]))
+        at, points = item["at"], [raw[i:i + 3] for i in range(0, len(raw), 3)]
+        return [tuple(round(sum(at[4 * r + c] * p[c] for c in range(3)) + at[4 * r + 3], 3) for r in range(3)) for p in points]
+
+    def test_shape_has_each_mesh_once_and_every_piece_in_place(self):
+        copies = [model_object("Assembly", [0, 0, 1], at=[(5, 6, 0), (30, 6, 0), (99, 0, 0)]), model_object("Lid", [0], facets=24)]
+        self.assertEqual(self.sliced_parts(0, copies + [model_object("Lid", [0], facets=24)]),
+                         [("Assembly", 2, 1000.0), ("Lid", 2, 1000.0)])
+        shape = self.shape()
+        self.assertEqual([i["mesh"] for i in shape["items"]], [0, 0, 1, 1])  # the two lids are one mesh, and plate 2 is out
+        self.assertEqual([len(array("I", base64.b64decode(m["t"]))) for m in shape["meshes"]], [36, 72])
+        first, second = (self.placed(i, shape["meshes"][0]) for i in shape["items"][:2])
+        self.assertEqual((first[0], second[0]), ((5, 6, 0), (30, 6, 0)))
+        self.assertEqual(self.orca.violations, [])
+
+    def test_shape_mirrors_scales_turns_and_moves_like_orcaslicer(self):
+        turned = model_object("Assembly", [0], scale=(2, 1, 1), mirror=(-1, 1, 1), rotation=(0, 0, math.pi / 2), at=[(100, 0, 3)])
+        self.sliced_parts(0, [turned])
+        shape = self.shape()
+        corners = self.placed(shape["items"][0], shape["meshes"][0])
+        self.assertEqual(corners[1], (100, -20, 3))   # (10, 0, 0): mirrored and doubled to x -20, turned onto -y, moved
+        self.assertEqual(corners[7], (90, 0, 13))     # (0, 10, 10)
+        tipped = model_object("Assembly", [0], rotation=(math.pi / 2, 0, math.pi / 2))
+        self.sliced_parts(0, [tipped])
+        shape = self.shape()
+        self.assertEqual(self.placed(shape["items"][0], shape["meshes"][0])[3], (0, 0, 10))   # (0, 10, 0): X first, then Z
+
+    def test_no_shape_without_the_pieces_or_with_too_many_triangles(self):
+        self.sliced_parts(0, [model_object("Other", [0])])   # the G-code prints another object
+        self.assertIsNone(self.shape())
+        never = lambda facets: self.fail("a mesh over the limit was read")  # noqa: E731
+        for objects in ([model_object("Assembly", [0], facets=self.host_mod.SHAPE_READ + 1, mesh=never)],
+                        [model_object("Assembly", [0] * 11, facets=self.host_mod.SHAPE_DRAWN // 10, mesh=never)]):
+            self.assertIsNotNone(self.sliced_parts(0, objects))
+            self.assertIsNone(self.shape())
+
+    def test_a_mesh_that_fails_or_takes_too_long_leaves_the_plate_without_a_picture(self):
+        def broken(facets):
+            raise RuntimeError("no mesh")
+        self.assertEqual(self.sliced_parts(0, [model_object("Assembly", [0], mesh=broken)]), [("Assembly", 1, 1000.0)])
+        self.assertIsNone(self.shape())
+        ticks = itertools.count()
+        self.host_mod.clock = lambda: next(ticks)   # a second goes by at each look
+        self.addCleanup(setattr, self.host_mod, "clock", time.monotonic)
+        self.assertEqual(self.sliced_parts(0, [model_object("Assembly", [0])]), [("Assembly", 1, 1000.0)])
+        self.assertIsNone(self.shape())
+
+    def test_shapes_go_with_their_plates(self):
+        objects = [model_object("Assembly", [0, 1, 2])]
+        for plate in range(3):
+            self.sliced_parts(plate, objects, name=".1.%d.gcode" % plate)
+        host = self.pkg.HOST
+        self.assertEqual([p["shape"] for p in self.events("plates")[-1]["plates"]], ["1", "2", "3"])
+        self.sliced_parts(2, objects, name=".1.2.gcode")   # sliced again: a new id, so the page draws it again
+        self.assertEqual(list(host.shapes), ["1", "2", "4"])
+        self.assertEqual(self.cmd("plate_shape", {"id": "3"})["error"], "missing")
+        self.page.on_lifecycle_event(LE.PlateDeleted, ctx(index=0))
+        self.assertEqual([(p["index"], p["shape"]) for p in self.events("plates")[-1]["plates"]], [(0, "2"), (1, "4")])
+        self.assertEqual(list(host.shapes), ["2", "4"])
+        self.page.on_lifecycle_event(LE.ObjectTransformed, ctx())
+        self.assertEqual(list(host.shapes), ["2", "4"])    # out of date, as its numbers: still the plate that was sliced
+        self.page.on_lifecycle_event(LE.NewProject, ctx())
+        self.assertEqual(host.shapes, {})
+
+    def test_the_oldest_shapes_go_when_they_take_too_much(self):
+        self.host_mod.SHAPES_CAP = 700   # one box is 128 + 192 characters
+        self.addCleanup(setattr, self.host_mod, "SHAPES_CAP", 64 * 1024 * 1024)
+        for plate in range(3):
+            self.sliced_parts(plate, [model_object("Assembly", [0, 1, 2])], name=".1.%d.gcode" % plate)
+        self.assertEqual(list(self.pkg.HOST.shapes), ["2", "3"])
 
     def test_export_error_no_update(self):
         self.slice(0, gcode_file(self.tmp) + "\nDisk full")

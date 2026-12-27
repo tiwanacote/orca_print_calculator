@@ -27,6 +27,7 @@
         }
        ],
        "seconds": 4180,
+       "shape": null,
        "slicedAt": null,
        "slots": [
         {
@@ -49,8 +50,7 @@
         }
        ],
        "source": "file",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -59,6 +59,7 @@
        "name": null,
        "parts": null,
        "seconds": 600,
+       "shape": null,
        "slicedAt": null,
        "slots": [
         {
@@ -72,8 +73,7 @@
         }
        ],
        "source": "file",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },

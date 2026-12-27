@@ -76,7 +76,7 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 
 | | Recurso | O que você tem |
 |---|---|---|
-| | Placas | Uma linha por mesa fatiada, com tempo, gramas por slot de filamento, custo e uma caixa para incluir. Cada mesa lista suas partes e peças, lidas do OrcaSlicer: para mudá-las, edite a mesa lá e fatie de novo. |
+| | Placas | Uma linha por mesa fatiada, com tempo, gramas por slot de filamento, custo e uma caixa para incluir. Cada mesa lista suas partes e peças, lidas do OrcaSlicer, com uma imagem delas em perspectiva: para mudá-las, edite a mesa lá e fatie de novo. |
 | | Produtos e partes avulsas | A tabela **Orçamento** tem uma linha para cada coisa que você vende, com preço, quantidade pedida, lucro e total. Um **produto** é um conjunto de partes, de uma ou de várias mesas, com quantas de cada ele leva: o cliente só vê o nome dele. Qualquer parte também pode ser vendida avulsa. Cada linha aceita uma foto, que sai na folha de orçamento. Uma mesa com várias partes começa como um produto; **Ajustes › Preço › Ao fatiar** muda isso ([como funciona](#-perguntas-frequentes)). |
 | | Fatiamento | O plugin lê o G-code que o OrcaSlicer gera quando você fatia. O "Fatiar tudo" preenche todas as mesas, uma depois da outra. |
 | | Aviso de desatualizado | Quando algo muda depois de um fatiamento, a aba marca o projeto como "pode estar desatualizado". |

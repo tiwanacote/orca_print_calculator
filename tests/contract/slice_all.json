@@ -66,6 +66,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -97,8 +98,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },
@@ -134,6 +134,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -165,8 +166,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -175,6 +175,7 @@
        "name": null,
        "parts": null,
        "seconds": 18315,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -215,8 +216,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },
@@ -252,6 +252,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -283,8 +284,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -293,6 +293,7 @@
        "name": null,
        "parts": null,
        "seconds": 18315,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -333,8 +334,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -343,6 +343,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -374,8 +375,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ]
     },
@@ -413,6 +413,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -444,8 +445,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -454,6 +454,7 @@
        "name": null,
        "parts": null,
        "seconds": 18315,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -494,8 +495,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -504,6 +504,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -535,8 +536,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       }
      ],
      "quotes": null,
@@ -573,6 +573,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -604,8 +605,7 @@
         }
        ],
        "source": "slice",
-       "stale": true,
-       "thumb": null
+       "stale": true
       },
       {
        "consumption": "known",
@@ -614,6 +614,7 @@
        "name": null,
        "parts": null,
        "seconds": 18315,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -654,8 +655,7 @@
         }
        ],
        "source": "slice",
-       "stale": true,
-       "thumb": null
+       "stale": true
       },
       {
        "consumption": "known",
@@ -664,6 +664,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -695,8 +696,7 @@
         }
        ],
        "source": "slice",
-       "stale": true,
-       "thumb": null
+       "stale": true
       }
      ]
     },
@@ -739,6 +739,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -770,8 +771,7 @@
         }
        ],
        "source": "slice",
-       "stale": true,
-       "thumb": null
+       "stale": true
       },
       {
        "consumption": "known",
@@ -780,6 +780,7 @@
        "name": null,
        "parts": null,
        "seconds": 18315,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -820,8 +821,7 @@
         }
        ],
        "source": "slice",
-       "stale": false,
-       "thumb": null
+       "stale": false
       },
       {
        "consumption": "known",
@@ -830,6 +830,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -861,8 +862,7 @@
         }
        ],
        "source": "slice",
-       "stale": true,
-       "thumb": null
+       "stale": true
       }
      ]
     },
@@ -888,6 +888,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -919,8 +920,7 @@
         }
        ],
        "source": "slice",
-       "stale": true,
-       "thumb": null
+       "stale": true
       },
       {
        "consumption": "known",
@@ -929,6 +929,7 @@
        "name": null,
        "parts": null,
        "seconds": 607,
+       "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
        "slots": [
         {
@@ -960,8 +961,7 @@
         }
        ],
        "source": "slice",
-       "stale": true,
-       "thumb": null
+       "stale": true
       }
      ]
     },

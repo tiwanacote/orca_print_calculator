@@ -14,7 +14,7 @@ import { SCENARIO_NAMES } from "../src/mock/scenarios";
 import { exportBlock, exportQuote } from "../src/quoteFlow";
 import { saveQuote } from "../src/state/quotes";
 import { EMPTY_BRAND } from "../src/state/sheet";
-import { drawShape, type PlateShape } from "../src/plateShape";
+import { draw, type PlateShape, solidsOf } from "../src/plateShape";
 import * as S from "../src/state/store";
 import { NO_TAX } from "../src/state/tax";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
@@ -73,7 +73,7 @@ const HostState = obj({ host: HostInfo, plates: list(HostPlate), settings: nul(r
 const DATA: Record<string, Check> = {
   get_state: HostState, save_settings: obj({ settings: opt(record(any)) }), save_quotes: obj({ quotes: opt(list(any)) }), spoolman_fetch: SpoolmanData,
   import_sliced: obj({ plates: list(HostPlate) }), export_file: obj({ path: str }),
-  plate_shape: obj({ meshes: list(obj({ v: str, t: str })), items: list(obj({ mesh: num, at: list(num) })) }),
+  plate_shape: obj({ meshes: list(obj({ v: str, t: str })), items: list(obj({ mesh: num, at: list(num), piece: num, part: str })) }),
 };
 const EVENTS: Record<string, Check> = {
   plates: obj({ plates: list(HostPlate), deleted: opt(num) }),
@@ -171,8 +171,10 @@ describe("every host message has the shape the UI types declare", () => {
 
 test("the page draws the shape the host reads from OrcaSlicer's pieces", () => {
   const answer = load("slice_parts").find((s) => s.in.cmd === "plate_shape")!.out[0]!;
-  const shape = answer.data as PlateShape, px = drawShape(shape, "#D62828")!;
+  const shape = answer.data as PlateShape, px = draw(solidsOf(shape).map((s) => ({ ...s, color: "#D62828" })), 208)!;
   expect(shape.items.map((i) => i.mesh)).toEqual([0, 0, 0, 0, 1, 1, 2]); // four of one part, two lids and the renamed one
+  const plates = load("slice_parts").flatMap((s) => s.out).flatMap((m) => (m.data as { plates?: HostPlate[] } | undefined)?.plates ?? []).filter((p) => p.shape === "2");
+  expect([...new Set(shape.items.map((i) => i.part))]).toEqual(last(plates).parts!.map((p) => p.key)); // each piece says which part it is
   let red = 0;
   for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255 && px[i]! > px[i + 1]! + 20) red++;
   expect(red).toBeGreaterThan(300);

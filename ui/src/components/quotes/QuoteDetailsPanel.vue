@@ -10,13 +10,14 @@ import { t } from "../../i18n";
 import { keepPhoto, PHOTO_TYPES } from "../../photoPick";
 import type { SheetModel } from "../../quoteExport";
 import { designName, fieldsOf } from "../../state/designs";
-import { ROW_TEXT_MAX } from "../../state/sheet";
+import { ROW_TEXT_MAX, shownPhoto } from "../../state/sheet";
 import { store } from "../../state/store";
 import { BUILTIN, designOf, ownTemplates, photoData, photoLost } from "../../state/templates";
 import type { QuoteDetails, RowDetails, SavedQuote } from "../../state/types";
 import { FIELD_TEXT_MAX } from "../../template/engine";
 import { fieldText } from "../../template/view";
 import SelectField from "../costs/SelectField.vue";
+import { partIcon } from "../price/itemIcons";
 import TextField from "../settings/TextField.vue";
 
 /** `plain`: the sheet without this quote's edits, for the names the rows have on their own. */
@@ -69,8 +70,9 @@ async function onPick(e: Event): Promise<void> {
   busy.value = key;
   const photo = await keepPhoto(f);
   busy.value = null;
-  if (photo) setRow(key, { photo });
+  if (photo) setRow(key, { photo, noPhoto: undefined });
 }
+const pictures = computed(() => new Map(props.plain.rows.map(({ key }) => { const r = rowOf(key), id = shownPhoto(r); return [key, { id, src: id ? photoData(id) : "", /** There is a drawing to go back to. */ drawing: !!r.drawing && id !== r.drawing }] as const; })));
 </script>
 
 <template>
@@ -89,11 +91,12 @@ async function onPick(e: Event): Promise<void> {
         <TextField :model-value="rowOf(r.key).color ?? ''" :label="t('sheet.color')" :maxlength="ROW_TEXT_MAX" @update:model-value="(v) => setRow(r.key, { color: v })" />
       </div>
       <div class="row qd-photo">
-        <img v-if="rowOf(r.key).photo && photoData(rowOf(r.key).photo!)" class="qd-thumb" :src="photoData(rowOf(r.key).photo!)" :alt="t('details.photo')">
-        <Button severity="secondary" size="small" type="button" :aria-busy="busy === r.key ? 'true' : undefined" @click="pick(r.key)"><OuiIcon :icon="I.upload" :size="14" /><span>{{ t(rowOf(r.key).photo ? "details.photoReplace" : "details.photoAdd") }}</span></Button>
-        <Button v-if="rowOf(r.key).photo" text size="small" type="button" @click="setRow(r.key, { photo: undefined })"><OuiIcon :icon="I.trash" :size="14" /><span>{{ t("details.photoRemove") }}</span></Button>
+        <img v-if="pictures.get(r.key)!.src" class="qd-thumb" :src="pictures.get(r.key)!.src" :alt="t('details.photo')">
+        <Button severity="secondary" size="small" type="button" :aria-busy="busy === r.key ? 'true' : undefined" @click="pick(r.key)"><OuiIcon :icon="I.upload" :size="14" /><span>{{ t(pictures.get(r.key)!.id ? "details.photoReplace" : "details.photoAdd") }}</span></Button>
+        <Button v-if="pictures.get(r.key)!.drawing" text size="small" type="button" @click="setRow(r.key, { photo: undefined, noPhoto: undefined })"><OuiIcon :icon="partIcon" :size="14" /><span>{{ t("photo.useDrawing") }}</span></Button>
+        <Button v-else-if="pictures.get(r.key)!.id" text size="small" type="button" @click="setRow(r.key, rowOf(r.key).photo ? { photo: undefined } : { noPhoto: true })"><OuiIcon :icon="I.trash" :size="14" /><span>{{ t("details.photoRemove") }}</span></Button>
       </div>
-      <p v-if="rowOf(r.key).photo && photoLost(rowOf(r.key).photo!)" class="sm gap" role="status">{{ t("details.photoLost") }}</p>
+      <p v-if="pictures.get(r.key)!.id && photoLost(pictures.get(r.key)!.id!)" class="sm gap" role="status">{{ t("details.photoLost") }}</p>
     </fieldset>
     <fieldset v-if="fields.length" class="qd-row">
       <legend class="sm">{{ t("design.fields") }}</legend>

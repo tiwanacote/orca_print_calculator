@@ -78,7 +78,7 @@ export function designOf(raw?: unknown): Design {
 function missing(raw?: unknown): [KeptKind, string][] {
   const d = cleanDetails(raw);
   const templates = [...new Set([d.templateId, store.settings.sheet.templateId])].filter((id): id is string => exists(id) && !isBuiltin(id) && !files.template.has(id));
-  const photos = Object.values(d.rows ?? {}).flatMap((r) => (r.photo && !files.photo.has(r.photo) ? [r.photo] : []));
+  const photos = Object.values(d.rows ?? {}).flatMap((r) => [r.photo, r.drawing]).filter((id): id is string => !!id && !files.photo.has(id));
   return [...templates.map((id): [KeptKind, string] => ["template", id]), ...[...new Set(photos)].map((id): [KeptKind, string] => ["photo", id])];
 }
 /** Everything the sheet of a quote needs was read (or found unreadable). Reactive. */

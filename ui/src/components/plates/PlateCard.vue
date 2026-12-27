@@ -11,13 +11,13 @@ import { isManual, openManualEntry } from "../../state/manual";
 import { MAX_PIECES, isOwn, ownKey } from "../../state/items";
 import { plateShares } from "../../engine/items";
 import { currency, derived, locale, quoteItems, setPlateControl, store } from "../../state/store";
+import { mainColor, plateImage, usePicture } from "../../plateShape";
 import type { HostPlate, PlateSnapshot, SlotMatchView } from "../../state/types";
 import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import Stepper from "../base/Stepper.vue";
 import FilamentChip from "./FilamentChip.vue";
 import MaterialRow from "./MaterialRow.vue";
-import PlatePicture from "./PlatePicture.vue";
 import { pickRequest } from "./pickRequest";
 import { UNKNOWN } from "./slots";
 
@@ -34,10 +34,10 @@ const title = computed(() => (props.plate.name ? t("plate.titleNamed", { n: n.va
 const seconds = computed(() => plateSeconds(props.plate));
 const totalGrams = computed(() => plateGrams(props.plate, props.matches.map((m) => m.slot.grams)));
 /** The pieces in perspective. A plate sliced here has them; a typed or imported one, or a saved quote, does not. */
-const lost = ref("");
-const shape = computed(() => (host.value?.shape && host.value.shape !== lost.value ? host.value.shape : null));
-/** OrcaSlicer does not say which filament a piece uses: all of them take the colour the plate uses most of. */
-const color = computed(() => [...props.matches].sort((a, b) => (b.slot.grams ?? 0) - (a.slot.grams ?? 0))[0]?.slot.color ?? null);
+const shape = computed(() => host.value?.shape ?? "");
+const color = computed(() => mainColor(host.value?.slots ?? []));
+const picture = usePicture(() => `${shape.value} ${color.value}`, () => (shape.value ? plateImage(shape.value, color.value) : Promise.resolve("")));
+const pictured = computed(() => !!shape.value && picture.value !== ""); // its place is kept while it is drawn
 const provenance = computed(() => {
   const h = host.value;
   if (!h) return "";
@@ -77,7 +77,7 @@ async function toggle(slotN: number): Promise<void> {
 </script>
 
 <template>
-  <article class="card" :class="{ off: !include, pictured: shape }" :aria-label="title">
+  <article class="card" :class="{ off: !include, pictured }" :aria-label="title">
     <Checkbox binary class="inc" :model-value="include" :aria-label="t('plate.include', { n })" @update:model-value="(v: boolean) => emit('update:include', v)" />
     <OuiIcon class="thumb" :icon="I.plate" :size="22" tile :tone="include ? 'cobalt' : 'neutral'" />
     <div class="main">
@@ -121,7 +121,8 @@ async function toggle(slotN: number): Promise<void> {
     <div v-if="open" :id="id" ref="list" class="rows">
       <MaterialRow v-for="m in matches" :key="m.slot.n" :match="m" />
     </div>
-    <PlatePicture v-if="shape" class="picture" :shape="shape" :color="color" @lost="lost = $event" />
+    <!-- it says nothing the card does not say in words: a screen reader skips it -->
+    <div v-if="pictured" class="picture" aria-hidden="true" data-testid="plate-picture"><img v-if="picture" :src="picture" alt=""></div>
   </article>
 </template>
 
@@ -138,7 +139,8 @@ async function toggle(slotN: number): Promise<void> {
 }
 /* the picture keeps the right edge, whatever the lines beside it */
 .card.pictured { --picture: 104px; position: relative; align-content: center; min-height: calc(var(--picture) + 2 * var(--oui-s3)); padding-inline-end: calc(var(--picture) + 2 * var(--oui-s4)); }
-.picture { position: absolute; inset-block-start: var(--oui-s3); inset-inline-end: var(--oui-s4); width: var(--picture); height: var(--picture); }
+.picture { position: absolute; inset-block-start: var(--oui-s3); inset-inline-end: var(--oui-s4); width: var(--picture); height: var(--picture); padding: 3px; background: var(--oui-inset); border: 1px solid var(--oui-border); border-radius: var(--oui-radius-lg); }
+.picture img { display: block; width: 100%; height: 100%; }
 .card.off .picture { opacity: 0.45; }
 @container plates (max-width: 519px) {
   .card.pictured { --picture: 72px; }

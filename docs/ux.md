@@ -615,10 +615,17 @@ A loose part opens the same way, but only when its price has more than its print
 that no row takes are listed under the table as "Not quoted", each with Add. A product with a part missing from the plates says which one,
 and there is no price until it is fixed. Under 840 px of panel each row becomes a block with a caption over each figure.
 
-**ItemPhoto** (`price/ItemPhoto.vue`, last column; beside the name in the narrow layout): a 44 px square. With no photo it is dashed, with a camera
-and a "+", and opens the file picker; with one it shows the photo with a pencil on it, and opens a window with the photo in full, **Remove
-photo** (with Undo), **Replace photo** and **Done**. It is the row's photo of the customer's sheet (`Draft.details.rows[id].photo`, §9.1), so either
-place changes both. Setting one keeps the row in `Draft.rows`; a new slice carries it with its part. A changed photo is unsaved work.
+**ItemPhoto** (`price/ItemPhoto.vue`, last column; beside the name in the narrow layout): a 44 px square. It shows the user's photo, else the drawing of the row's pieces, with a pencil on it, and opens a window with the
+picture in full, **Remove photo** (with Undo), **Replace photo** and **Done**. Under a photo of the user's there is the drawing: the first
+button is then **Use the drawing**. Removing the drawing leaves the row with no picture. With neither a photo nor a drawing the square is dashed,
+with a camera and a "+", and opens the file picker. It is the picture of the customer's sheet, so either place changes both.
+`Draft.details.rows[id]` says it (`state/sheet.ts` `shownPhoto`): `photo`, the user's; `drawing`, the one kept by the last save; `noPhoto`.
+Setting one keeps the row in `Draft.rows`; a new slice carries it with its part. A changed photo is unsaved work; a drawing is not.
+
+The drawing (`state/rowPictures.ts`, `plateShape.ts` `piecesImage`): one piece of a loose part, or the pieces one product takes, 360×360, each in the
+main color of its plate. A plate taken whole stays as it lies; other pieces go side by side. No drawing when a part is missing or its
+plate has no `shape`, nor over 600,000 triangles. While the plates are OrcaSlicer's it follows them. A save first writes each one to `photos/` as a PNG and
+its id to `details`; the sheet and a quote opened again show that file. If the write fails, the quote is saved without it and a toast says so.
 
 Rows nobody touched follow the plates and `Settings.quoteStart` (Settings › Pricing › **After slicing**): `product` (default: a plate with
 several parts is one product, quantity 1; other parts are loose, quantity = pieces on the plates), `parts` (all loose) or `empty`. A
@@ -651,9 +658,9 @@ include: boolean; copies: number; stale: boolean; frozen: boolean`. Emits `updat
 - Include checkbox `aria-label` "Include plate {n}". Excluded: whole card text muted, cost replaced by
   "Not included", chips stay visible; card border dashed.
 - Copies: only on a quote saved before products with more than one, as text ("Copies per run: 2", cost × 2). They are not edited.
-- Picture (`PlatePicture.vue`, `plateShape.ts`): the pieces in perspective at the card's right edge, 104×104 (72×72 in a panel
+- Picture (`PlateCard.vue`, `plateShape.ts`): the pieces in perspective at the card's right edge, 104×104 (72×72 in a panel
   under 520px), on the inset background, dimmed when the plate is excluded. The host gives a plate a `shape` id when it is
-  sliced; the page asks `plate_shape {id}` once and draws the triangles on a canvas, in the color of the filament the plate uses
+  sliced; the page asks `plate_shape {id}` (each solid says its piece and the key of its part), draws the triangles and keeps the image, in the color of the filament the plate uses
   most of. `aria-hidden`: the card lists the pieces in words. No `shape`, or an answer that fails → no picture and no gap.
 - Meta line `.num .muted sm`: time · grams · provenance. Provenance = `plate.slicedAt` → "sliced {time}" (today:
   `Intl.DateTimeFormat(locale, {timeStyle: "short"})`; other days: `{dateStyle: "short", timeStyle: "short"}`);
@@ -867,7 +874,7 @@ rule `#00675B`, total `#8A5800`). Stale or imported-plates warnings show above t
 
 **QuoteDetailsPanel** ("This quote", `.app-chrome`): beside the sheet from 1100 px, 320 px wide and sticky; above it when narrower, at
 most 44vh tall, so the sheet stays in sight. Fields: Design (Select: "Default ({name})", then every design), then per sheet row the
-name (placeholder: the name the row has on its own), material, color and photo, then the texts the design asks for. "Fill in material
+name (placeholder: the name the row has on its own), material, color and picture (the same choices as ItemPhoto), then the texts the design asks for. "Fill in material
 and color" takes the plate's materials and a plain word for each filament color, fills empty boxes only, and is hidden when there is
 nothing to fill. Edits show on the sheet at once. They are written by `saveDetails` on Print, Save HTML and on leaving the preview:
 only `SavedQuote.details` changes, never the price, the number or `updatedAt`. If the write fails nothing prints and the text stays.

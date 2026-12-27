@@ -358,8 +358,9 @@ top of `host.py` (`SHAPE_*`).
 1. Slice a small plate. The card shows its pieces as Orca's 3D view does from the front. Log: `shape 1: <n> mesh(es), <n> kB, read in <n> ms`. Note the milliseconds.
 2. A plate of 100,000 to 200,000 triangles: note the milliseconds, and whether the window freezes when the slice ends. Over 200,000: `no picture: ...`, and the card keeps its icon.
 3. A piece turned on its side, one mirrored, one scaled on one axis, an object made of several parts, and 20 copies: each looks as it does in Orca.
-4. **Slice all** with three plates: each card shows its own pieces.
-5. `host call failed: ...` right before `plate K captured` means a call of the mesh API is not as documented: copy the line.
+4. **Slice all** with three plates: each card shows its own pieces. In **Quote**, each loose part shows one piece of its own, and a product all of its parts, from every plate they are on.
+5. Print that quote: the PDF has the same drawings. `photos/` in the plugin's data folder has one file for each row.
+6. `host call failed: ...` right before `plate K captured` means a call of the mesh API is not as documented: copy the line.
 
 ## Added by the corrections round (not yet run in Orca)
 

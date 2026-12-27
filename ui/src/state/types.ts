@@ -115,8 +115,10 @@ export type PlateSnapshot = {
 };
 /** Frozen with a saved quote. The logo is not: it is large and belongs to the shop, so it always comes from settings. */
 export type SheetDetails = { shopName: string; footer: string; validityDays: number; fields?: Record<string, string> } & Partial<Omit<SheetBrand, "logo">>;
-/** What the customer reads on one row of the sheet, typed for this quote. `photo` is the id of a kept file. */
-export type RowDetails = { label?: string; material?: string; color?: string; photo?: string };
+/** What the customer reads on one row of the sheet, typed for this quote. `photo` and `drawing` are ids of kept files: the picture
+ *  the user gave the row, and the one drawn of its pieces when the quote was saved. The sheet shows the first there is, or, with
+ *  `noPhoto`, none (state/sheet.ts shownPhoto). */
+export type RowDetails = { label?: string; material?: string; color?: string; photo?: string; drawing?: string; noPhoto?: true };
 /** Sheet edits that belong to one quote. Row keys: the plate index (itemized sheet), "all" (the summary's single row) or the id of
  *  a product or loose part.
  *  Read it through cleanDetails: it comes from a file. */

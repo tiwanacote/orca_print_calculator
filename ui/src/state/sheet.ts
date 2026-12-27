@@ -42,7 +42,8 @@ export function cleanDetails(raw: unknown): QuoteDetails {
     if (!/^(\d{1,6}|all|(part|prod):[a-z0-9:]{1,80})$/.test(key) || !isRec(r)) continue;
     const row: RowDetails = {};
     for (const k of ["label", "material", "color"] as const) if (typeof r[k] === "string" && r[k].trim()) row[k] = r[k].slice(0, ROW_TEXT_MAX);
-    if (typeof r.photo === "string" && KEPT_ID.test(r.photo)) row.photo = r.photo;
+    for (const k of ["photo", "drawing"] as const) if (typeof r[k] === "string" && KEPT_ID.test(r[k])) row[k] = r[k];
+    if (r.noPhoto === true && !row.photo) row.noPhoto = true;
     if (Object.keys(row).length) rows[key] = row;
   }
   if (Object.keys(rows).length) out.rows = rows;
@@ -53,13 +54,19 @@ export function cleanDetails(raw: unknown): QuoteDetails {
 
 type Details = QuoteDetails | undefined;
 const orNone = (d: QuoteDetails): Details => (Object.keys(d).length ? d : undefined);
-/** The same sheet edits with another photo on one row; without `photo`, with none. */
-export const withPhoto = (d: Details, row: string, photo?: string): Details => orNone(cleanDetails({ ...d, rows: { ...d?.rows, [row]: { ...d?.rows?.[row], photo } } }));
+const withRow = (d: Details, row: string, patch: Partial<RowDetails>): Details => orNone(cleanDetails({ ...d, rows: { ...d?.rows, [row]: { ...d?.rows?.[row], ...patch } } }));
+/** The picture the sheet shows on a row: the user's, else the drawing of its pieces. */
+export const shownPhoto = (r?: RowDetails): string | undefined => (r?.noPhoto ? undefined : r?.photo ?? r?.drawing);
+/** The same sheet edits with another photo on one row. Without `photo` the row goes back to its drawing; with null it has no picture. */
+export const withPhoto = (d: Details, row: string, photo?: string | null): Details => withRow(d, row, { photo: photo ?? undefined, noPhoto: photo === null || undefined });
+/** The same sheet edits with these drawings (row -> id), and no other. */
+export const withDrawings = (d: Details, drawings: ReadonlyMap<string, string>): Details =>
+  [...new Set([...Object.keys(d?.rows ?? {}), ...drawings.keys()])].reduce((out, row) => withRow(out, row, { drawing: drawings.get(row) }), d);
 /** The same sheet edits without what they say of one row. */
 export const withoutRow = (d: Details, row: string): Details => orNone(cleanDetails({ ...d, rows: { ...d?.rows, [row]: undefined } }));
 /** Sheet edits just saved from the preview, for the working quote: a photo changed on it since `was` (the quote as it was saved) stays. */
 export function keepPhotos(was: Details, draft: Details, saved: Details): Details {
-  const photo = (d: Details, row: string): string | undefined => d?.rows?.[row]?.photo;
+  const now = ({ photo, drawing, noPhoto }: RowDetails = {}): Partial<RowDetails> => ({ photo, drawing, noPhoto });
   return [...new Set([...Object.keys(was?.rows ?? {}), ...Object.keys(draft?.rows ?? {})])]
-    .reduce((out, row) => (photo(was, row) === photo(draft, row) ? out : withPhoto(out, row, photo(draft, row))), saved);
+    .reduce((out, row) => (JSON.stringify(now(was?.rows?.[row])) === JSON.stringify(now(draft?.rows?.[row])) ? out : withRow(out, row, now(draft?.rows?.[row]))), saved);
 }

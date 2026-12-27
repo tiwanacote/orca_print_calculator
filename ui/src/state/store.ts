@@ -207,8 +207,8 @@ export const holdRow = (id: string): void => patchRows(keepRow(store.draft, quot
 export const saveProduct = (p: ProductEdit): void => patchRows(putProduct(store.draft, quoteItems.value, p));
 /** What the sheet said of the product goes with it. */
 export const breakProduct = (id: string): void => { patchRows(splitProduct(store.draft, quoteItems.value, id)); patchDraft({ details: withoutRow(store.draft.details, id) }); };
-/** The photo of a row, by the id of its kept file: the one the customer's sheet prints. None: taken off. */
-export function setRowPhoto(id: string, photo?: string): void { holdRow(id); patchDraft({ details: withPhoto(store.draft.details, id, photo) }); }
+/** The photo of a row, by the id of its kept file: the one the customer's sheet prints. None: the drawing of its pieces; null: no picture. */
+export function setRowPhoto(id: string, photo?: string | null): void { holdRow(id); patchDraft({ details: withPhoto(store.draft.details, id, photo) }); }
 export const quotePart = (key: string): void => patchRows(addLoose(store.draft, quoteItems.value, key));
 export const unquotePart = (id: string): void => patchRows(dropLoose(store.draft, id));
 /** An edit in the calculator is a per-quote override; editing back to the default removes the key (§7.2). */

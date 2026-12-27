@@ -291,8 +291,8 @@ def printed_objects(text):
     return {name: len(labels) for name, labels in seen.items()}
 
 
-def group_parts(pieces):
-    """One (object name, facets | None, volume in mm3 | None) per piece -> [{key, name, pieces, volumeMm3}], in order.
+def name_parts(pieces):
+    """One (object name, facets | None, volume in mm3 | None) per piece -> one (key, name, volume) per piece, in order.
 
     Pieces are the same part when both the name and the shape (facets and scaled volume) agree. "Fill bed with copies"
     names its objects "<name> <number>": such a name joins <name> only when <name> has the same shape on the plate, or
@@ -304,12 +304,20 @@ def group_parts(pieces):
         shape = (facets or 0, "%.5g" % volume if volume else "")
         rows.append((" ".join(str(name or "").split())[:PART_NAME_MAX], shape, volume))
     present = {(name, shape) for name, shape, _ in rows if shape != (0, "")}
-    groups = {}
+    out = []
     for name, shape, volume in rows:
         while (copy_of := _NUMBERED.match(name)) and (_MODEL_EXT.search(copy_of[1]) or (copy_of[1], shape) in present):
             name = copy_of[1]
         name = _MODEL_EXT.sub("", name) or name
         key = hashlib.sha256(repr((name, shape)).encode("utf-8", "replace")).hexdigest()[:12]
+        out.append((key, name, volume))
+    return out
+
+
+def group_parts(pieces):
+    """name_parts, counted: [{key, name, pieces, volumeMm3}], in order."""
+    groups = {}
+    for key, name, volume in name_parts(pieces):
         row = groups.setdefault(key, {"key": key, "name": name, "pieces": 0,
                                       "volumeMm3": round(volume, 3) or None if volume else None})
         row["pieces"] += 1

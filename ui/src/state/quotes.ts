@@ -16,6 +16,7 @@ import { calculationOf, defaultsDiff, defaultsFromInput, safeDigits } from "./de
 import { RECOVER_CODES, acceptQuotes, canApplySettings, closePreview, currency, currencyConflict, seen, derived, flushSettings, patchSettings, quoteItems, recoverState, setPlates, setRow, setView, store } from "./store";
 import { dismissToast, showToast } from "@orca-plugins/ui-foundation/src/components";
 import { carryRows, isOwn, rowsFrom, settleRows } from "./items";
+import { keepDrawings } from "./rowPictures";
 import { cleanDetails, keepPhotos } from "./sheet";
 import type { Draft, QuoteDetails, SavedQuote, SheetDetails } from "./types";
 
@@ -320,6 +321,8 @@ function queueSave(asNew: boolean, failed?: DraftSave): Promise<SavedQuote | nul
   if (last && last.gen === gen && last.asNew === asNew) return last.p;
   const run = async (): Promise<SavedQuote | null> => {
     if (failed && failed.retryToast !== notice) return null;
+    const drawings = store.draft.gen === gen ? keepDrawings() : null;
+    if (drawings) await drawings;
     if (store.draft.gen === gen) return !failed || pendingSave.value === failed ? doSave(asNew) : null;
     if (failed?.resume) { failed.retryToast = undefined; await failed.resume(); return failed.saved ?? null; }
     return null;

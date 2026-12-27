@@ -8,7 +8,7 @@ import type { ItemRow } from "./engine/items";
 import { itemLabels } from "./itemLabels";
 import { splitLargestRemainder } from "./engine/quoteCosts";
 import { taxOn } from "./engine/quotePricing";
-import { DEFAULT_ACCENT, cleanDetails, validAccent, validLogo } from "./state/sheet";
+import { DEFAULT_ACCENT, cleanDetails, shownPhoto, validAccent, validLogo } from "./state/sheet";
 import { taxLabel } from "./state/tax";
 import type { QuoteDetails, SheetBrand } from "./state/types";
 
@@ -101,7 +101,7 @@ export function buildSheetModel(s: SheetSource): SheetModel {
   const own = cleanDetails(s.details);
   const row = (key: string, r: Pick<SheetRow, "label" | "qty" | "unit" | "amount">): SheetRow => {
     const d = own.rows?.[key] ?? {};
-    const photo = d.photo ? s.photo?.(d.photo) ?? "" : "";
+    const shown = shownPhoto(d), photo = shown ? s.photo?.(shown) ?? "" : "";
     return { key, ...r, label: d.label ?? r.label, material: d.material ?? "", color: d.color ?? "", photo: validLogo(photo) ? photo : "" };
   };
   const labels = itemLabels(items ?? [], title);

@@ -441,7 +441,9 @@
         1.0,
         0.0
        ],
-       "mesh": 0
+       "mesh": 0,
+       "part": "4e99ccc55edf",
+       "piece": 0
       },
       {
        "at": [
@@ -458,7 +460,9 @@
         1.0,
         0.0
        ],
-       "mesh": 0
+       "mesh": 0,
+       "part": "4e99ccc55edf",
+       "piece": 1
       },
       {
        "at": [
@@ -475,7 +479,9 @@
         1.0,
         0.0
        ],
-       "mesh": 0
+       "mesh": 0,
+       "part": "4e99ccc55edf",
+       "piece": 2
       },
       {
        "at": [
@@ -492,7 +498,9 @@
         1.0,
         0.0
        ],
-       "mesh": 0
+       "mesh": 0,
+       "part": "4e99ccc55edf",
+       "piece": 3
       },
       {
        "at": [
@@ -509,7 +517,9 @@
         1.0,
         0.0
        ],
-       "mesh": 1
+       "mesh": 1,
+       "part": "9df9d96ee80d",
+       "piece": 4
       },
       {
        "at": [
@@ -526,7 +536,9 @@
         1.0,
         0.0
        ],
-       "mesh": 1
+       "mesh": 1,
+       "part": "9df9d96ee80d",
+       "piece": 5
       },
       {
        "at": [
@@ -543,7 +555,9 @@
         1.0,
         0.0
        ],
-       "mesh": 2
+       "mesh": 2,
+       "part": "9df9d96ee80d",
+       "piece": 6
       }
      ],
      "meshes": [

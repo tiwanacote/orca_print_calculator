@@ -16,6 +16,7 @@ import { currentQuote, openQuote, saveQuote } from "./state/quotes";
 import { safeDigits } from "./state/derive";
 import { currencyConflict, derived, store } from "./state/store";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
+import { shownPhoto } from "./state/sheet";
 import { assetsReady, designOf, loadAssets, photoData } from "./state/templates";
 import { sheetPainted } from "./template/mount";
 import { drawFile } from "./template/view";
@@ -160,4 +161,4 @@ export function printQuote(q: SavedQuote): void {
 }
 
 /** The classic sheet with no photo: on screen as soon as it is drawn, with nothing to read or decode first. */
-export const plainSheet = (details?: QuoteDetails): boolean => assetsReady(details) && designOf(details).html === null && !Object.values(details?.rows ?? {}).some((r) => r?.photo);
+export const plainSheet = (details?: QuoteDetails): boolean => assetsReady(details) && designOf(details).html === null && !Object.values(details?.rows ?? {}).some(shownPhoto);

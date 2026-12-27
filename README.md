@@ -77,7 +77,7 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 | | Feature | What you get |
 |---|---|---|
 | | Plates | One row per sliced plate with its time, grams per filament slot, cost and an include checkbox. Each plate lists its parts and pieces, read from OrcaSlicer, with a picture of them in perspective: to change them, edit the plate there and slice again. |
-| | Products and loose parts | The **Quote** table has one row per thing you sell, with its price, quantity ordered, profit and total. A **product** is a set of parts, from one plate or several, with how many of each it takes: the customer sees only its name. Any part can also be sold loose. Each row takes a photo, which the quote sheet prints. A plate with several parts starts as one product; **Settings › Pricing › After slicing** changes that ([how it works](#-faq)). |
+| | Products and loose parts | The **Quote** table has one row per thing you sell, with its price, quantity ordered, profit and total. A **product** is a set of parts, from one plate or several, with how many of each it takes: the customer sees only its name. Any part can also be sold loose. Each row starts with a drawing of its pieces, which the quote sheet prints; you can put a photo of yours in its place. A plate with several parts starts as one product; **Settings › Pricing › After slicing** changes that ([how it works](#-faq)). |
 | | Slicing | The plugin reads the G-code OrcaSlicer writes when you slice. "Slice all" fills every plate, one after another. |
 | | Out-of-date warning | When something changes after a slice, the tab marks the project "may be out of date". |
 | | Sliced file import | **Import sliced file** reads plates from a `.gcode.3mf` exported with File, Export, Export all sliced file (up to 100 MB). Imported plates stay on screen when you slice; a "New slice" notice offers "Use it". |
@@ -326,7 +326,7 @@ Its data folder is under `orca_plugins/plugin_data/` inside OrcaSlicer's data fo
 | `settings.json`, `quotes.json` | Your settings and saved quotes. Each file is capped at 16 MiB when saved; if quotes grow past that, delete old ones. |
 | `quote-number.json` and its `.bak` copy | The next available quote number. Deleting a quote or resetting settings keeps this counter. An interrupted save may skip a number. |
 | `quote-deletions.json` | A hash of each deleted quote ID and a random marker. This keeps another window from bringing back a deleted quote. Only the window that deleted that revision can undo it. Keep this file with your saved quotes when moving or restoring them. |
-| `templates/`, `photos/` | The quote designs you uploaded and the photos added to quotes. Keep them with `settings.json` and `quotes.json` when moving them. A photo older than 30 days that no quote uses is deleted. |
+| `templates/`, `photos/` | The quote designs you uploaded, and the photos and drawings of quotes. Keep them with `settings.json` and `quotes.json` when moving them. A photo older than 30 days that no quote uses is deleted. |
 | `exports/` | CSV and HTML exports. If a name is taken, the next file gets `-2`, `-3` and so on. **Copy path** uses the new name. |
 | `plugin.log` | A rotating log of 512 kB with one backup. It records plate captures and errors, and never your Spoolman address. |
 

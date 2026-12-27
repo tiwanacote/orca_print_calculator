@@ -541,6 +541,8 @@ class Capture(HostCase):
                          [("Assembly", 2, 1000.0), ("Lid", 2, 1000.0)])
         shape = self.shape()
         self.assertEqual([i["mesh"] for i in shape["items"]], [0, 0, 1, 1])  # the two lids are one mesh, and plate 2 is out
+        assembly, lid = (p["key"] for p in self.events("plates")[-1]["plates"][0]["parts"])   # so that one piece can be drawn alone
+        self.assertEqual([(i["piece"], i["part"]) for i in shape["items"]], [(0, assembly), (1, assembly), (2, lid), (3, lid)])
         self.assertEqual([len(array("I", base64.b64decode(m["t"]))) for m in shape["meshes"]], [36, 72])
         first, second = (self.placed(i, shape["meshes"][0]) for i in shape["items"][:2])
         self.assertEqual((first[0], second[0]), ((5, 6, 0), (30, 6, 0)))
@@ -557,6 +559,13 @@ class Capture(HostCase):
         self.sliced_parts(0, [tipped])
         shape = self.shape()
         self.assertEqual(self.placed(shape["items"][0], shape["meshes"][0])[3], (0, 0, 10))   # (0, 10, 0): X first, then Z
+
+    def test_the_solids_of_one_piece_go_together(self):
+        two = model_object("Assembly", [0, 0])
+        both = two.volumes() * 2   # an object made of two solids
+        two.volumes = lambda: both
+        self.sliced_parts(0, [two, model_object("Lid", [0])])
+        self.assertEqual([i["piece"] for i in self.shape()["items"]], [0, 1, 0, 1, 2])
 
     def test_no_shape_without_the_pieces_or_with_too_many_triangles(self):
         self.sliced_parts(0, [model_object("Other", [0])])   # the G-code prints another object

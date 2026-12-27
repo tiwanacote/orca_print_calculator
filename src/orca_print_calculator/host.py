@@ -233,8 +233,8 @@ def plate_objects(index, tail):
     return found
 
 
-def plate_parts(objects):
-    """The pieces of plate_objects, grouped by part; None without any."""
+def plate_pieces(objects):
+    """What core.name_parts needs to know of each piece of plate_objects, in order."""
     pieces = []
     for obj, inside in objects:
         solids = _solids(obj)
@@ -242,7 +242,7 @@ def plate_parts(objects):
         volume = sum(volumes) if volumes and all(v > 0 for v in volumes) else None  # -1: never computed
         facets = sum(vol.facets_count() for vol in solids)
         pieces += [(obj.name, facets, volume * _scale(inst) if volume else None) for inst in inside]
-    return core.group_parts(pieces) or None
+    return pieces
 
 
 def _matrix(item):
@@ -275,8 +275,10 @@ def _read(count, item, kind, end):
 
 def plate_shape(objects):
     """What the page needs to draw plate_objects, or None when that is nothing or too much. `meshes`: points `v` (x, y, z in
-    mm) and triangles `t` (three point numbers); `items`: a mesh and the 3x4 matrix (12 numbers) that puts it on the plate."""
-    volumes, items, drawn = {}, [], 0
+    mm) and triangles `t` (three point numbers); `items`: a mesh, the 3x4 matrix (12 numbers) that puts it on the plate, the
+    number of the piece it belongs to and the key of its part (HostPlate.parts), so that one piece can be drawn alone."""
+    volumes, items, drawn, first = {}, [], 0, 0
+    parts = [key for key, _, _ in core.name_parts(plate_pieces(objects))]
     for obj, inside in objects:
         for n, vol in enumerate(_solids(obj)):
             facets = vol.facets_count()
@@ -285,9 +287,10 @@ def plate_shape(objects):
             key = (obj.name, n, facets, vol.volume())   # copies made in OrcaSlicer are objects of their own
             mesh_no = volumes.setdefault(key, (len(volumes), vol))[0]
             own = _matrix(vol)
-            items += [{"mesh": mesh_no, "at": [round(v, 5) for row in _compose(_matrix(inst), own) for v in row]}
-                      for inst in inside]
+            items += [{"mesh": mesh_no, "at": [round(v, 5) for row in _compose(_matrix(inst), own) for v in row],
+                       "piece": piece, "part": parts[piece]} for piece, inst in enumerate(inside, first)]
             drawn += facets * len(inside)
+        first += len(inside)
     read = sum(key[2] for key in volumes)
     if not items or read > SHAPE_READ or drawn > SHAPE_DRAWN:
         if items:
@@ -768,7 +771,7 @@ class Host:
         parsed = core.parse_gcode(head, tail)
         slots = slots_from(parsed, [(s["n"], s["grams"], None) for s in parsed["slots"]], self.presets, presets)
         objects = _try(lambda: plate_objects(index, tail)) or []
-        parts = _try(lambda: plate_parts(objects))
+        parts = _try(lambda: core.group_parts(plate_pieces(objects))) or None
         self.drop_shape(index)
         self.plates = {**self.plates, index: plate(index, parsed["seconds"], slots, "slice", consumption=parsed["consumption"],
                                                    parts=parts, shape=self.keep_shape(objects))}

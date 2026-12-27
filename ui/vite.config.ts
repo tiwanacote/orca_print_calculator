@@ -13,6 +13,18 @@ const compactCatalog: Plugin = {
   },
 };
 
+// The shared components are imported through their index, which also names the ones this page never uses: their styles are side
+// effects, so without this every shared component's CSS (46 kB) would ship. A plugin says it, because the build option for it
+// (treeshake.moduleSideEffects) is never asked with Vite 8.
+const usedOnly: Plugin = {
+  name: "opc-used-only",
+  apply: "build",
+  transform: {
+    order: "post",
+    handler: (code, id) => (/\/ui-foundation\/src\/components\/[^/?]+\.vue$/.test(id) ? { code, map: null, moduleSideEffects: false } : null),
+  },
+};
+
 // The shipped single file may run only its own inline script and style, show data: images, load its embedded data: font and talk to nothing.
 // Build only: the dev server needs /@vite/client and a websocket, which this policy forbids.
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'";
@@ -31,13 +43,11 @@ const csp = (): Plugin => ({
 
 export default defineConfig({
   // tailwindcss() compiles the foundation's base.css, in the unit tests too (Vitest shares this file). It goes before vue().
-  plugins: [tailwindcss(), compactCatalog, vue(), viteSingleFile(), csp()],
+  plugins: [tailwindcss(), compactCatalog, vue(), usedOnly, viteSingleFile(), csp()],
   // The foundation's primitives are <script setup> components and this app has no Options API of its own: that path of Vue is left out. No devtools in the single file.
   define: { __VUE_OPTIONS_API__: false, __VUE_PROD_DEVTOOLS__: false, __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false },
-  // The shared components are imported through their index, which also names the ones this page never uses: their styles are
-  // side effects, so without this every shared component's CSS (and the spool images) would ship. Unused ones are dropped.
   // cssTarget is Tailwind CSS 4's floor: with safari14 for CSS, logical properties would be rewritten into :lang() pairs.
-  build: { target: "safari14", cssTarget: ["chrome111", "safari16.4"], rollupOptions: { treeshake: { moduleSideEffects: (id) => !/\/ui-foundation\/src\/components\/[^/?]+\.vue$/.test(id) } } },
+  build: { target: "safari14", cssTarget: ["chrome111", "safari16.4"] },
   // The page tests boot the whole app in jsdom (~2-3 s each on an idle machine). Under heavy load the 5 s default timed them out, and
   // a timed-out test keeps running in the background: its setLanguage() then landed in the next test ("expected 'es' to be 'de'").
   test: { environment: "jsdom", include: ["tests/**/*.test.ts"], setupFiles: ["tests/setup.ts"], testTimeout: 30_000, hookTimeout: 30_000, coverage: {

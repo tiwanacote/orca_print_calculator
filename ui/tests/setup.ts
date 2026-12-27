@@ -10,6 +10,8 @@ if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
 }
 // jsdom has no scrollIntoView; reka-ui's lists call it when they move the highlight.
 if (typeof Element !== "undefined" && typeof Element.prototype.scrollIntoView !== "function") Element.prototype.scrollIntoView = () => undefined;
+// jsdom has no canvas, and says so on every call. Pictures are then not drawn; a test that needs them stands in for it.
+if (typeof HTMLCanvasElement !== "undefined") HTMLCanvasElement.prototype.getContext = (() => null) as never;
 // A closed banner is remembered for the session (OuiBanner dismissKey, sessionStorage): every test starts with none closed.
 import { beforeEach } from "vitest";
 beforeEach(() => { try { sessionStorage.clear(); } catch { /* no storage in this environment */ } });

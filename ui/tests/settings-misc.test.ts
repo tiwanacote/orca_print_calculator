@@ -5,6 +5,7 @@ import ExtrasCatalog from "../src/components/settings/ExtrasCatalog.vue";
 import LanguageCurrency from "../src/components/settings/LanguageCurrency.vue";
 import PrinterProfiles from "../src/components/settings/PrinterProfiles.vue";
 import CostDefaults from "../src/components/settings/CostDefaults.vue";
+import PricingDefaults from "../src/components/settings/PricingDefaults.vue";
 import FirstRunChecklist from "../src/components/FirstRunChecklist.vue";
 import SettingsView from "../src/views/SettingsView.vue";
 import { t } from "../src/i18n";
@@ -78,6 +79,46 @@ describe("costs", () => {
       expect(g.querySelector("p")!.textContent!.length, g.dataset.cost).toBeGreaterThan(60);
     }
     expect(groups[0]!.textContent).toContain("on the Printers page");
+  });
+  test("Pricing has the same groups: an icon, what it does and its fields", () => {
+    installHost();
+    const root = mountComponent(PricingDefaults);
+    const groups = [...root.querySelectorAll<HTMLElement>("[data-price]")];
+    const labels = (g: HTMLElement) => [...g.querySelectorAll("label")].map((l) => l.textContent!.trim());
+    expect(groups.map((g) => [document.getElementById(g.getAttribute("aria-labelledby")!)!.textContent, labels(g)])).toEqual([
+      ["After slicing", ["After slicing"]], // the two lists keep their label for screen readers only: it is the title
+      ["Profit", ["Markup"]],
+      ["Price rounding", ["Price rounding"]],
+      ["Minimum order", ["Minimum amount"]],
+      ["Customer tax", ["Tax name", "Tax rate"]],
+      ["Discount tiers", []],
+    ]);
+    for (const g of groups) {
+      expect(g.querySelector(".oui-tile svg"), g.dataset.price).not.toBeNull();
+      expect(g.querySelector("p")!.textContent!.length, g.dataset.price).toBeGreaterThan(60);
+    }
+    for (const id of ["start", "rounding"]) expect(root.querySelector(`[data-price=${id}] label`)!.closest(".oui-sr"), id).not.toBeNull();
+    expect(root.querySelector("[data-price=tax]")!.textContent).toContain("on the Sales channels page");
+  });
+  test("After slicing says what each of its three choices does, with the quote's own name for what is left out", () => {
+    installHost();
+    const group = mountComponent(PricingDefaults).querySelector<HTMLElement>("[data-price=start]")!;
+    expect([...group.querySelectorAll("dt")].map((e) => e.textContent)).toEqual(["A plate with several parts is one product", "Every part is quoted on its own", "Nothing until I choose"]);
+    const helps = [...group.querySelectorAll("dd")].map((e) => e.textContent!);
+    expect(helps).toHaveLength(3);
+    for (const h of helps) expect(h.length).toBeGreaterThan(60);
+    expect(helps[2]).toContain(`"${t("items.unquoted")}"`);
+  });
+  test("Price rounding says what each choice does, with an example in the shop's currency", async () => {
+    installHost();
+    store.settings = { ...store.settings, currency: "USD" };
+    const root = mountComponent(PricingDefaults);
+    const read = (tag: string) => [...root.querySelectorAll(`[data-price=rounding] ${tag}`)].map((e) => e.textContent!);
+    expect(read("dt")).toEqual(["Exact", "Round to 3 significant digits", "Ends in 9", "Ends in 0 or 5"]);
+    const examples = () => read("dd").map((x) => x.match(/[\d.,]*\d/g)!.filter((n) => n.length > 1)); // the amounts, not the 9 or the 0 and 5 of the text
+    expect(examples()).toEqual([["123.41"], ["123.41", "124.00"], ["123.41", "129.99"], ["123.41", "125.00"]]);
+    store.settings = { ...store.settings, currency: "CLP" }; await flush();
+    expect(examples()).toEqual([["12,341"], ["12,341", "12,400"], ["12,341", "12,999"], ["12,341", "12,500"]]);
   });
   test("shipping says what each option does and writes the default; Not included clears the amount", async () => {
     installHost();

@@ -25,7 +25,7 @@ const LOOK: Record<SettingsTab, { icon: OuiIconData; tone: OuiTone }> = {
   spoolman: { icon: I.spoolman, tone: "magenta" }, costs: { icon: I.coins, tone: "orange" }, pricing: { icon: I.tag, tone: "accent" }, channels: { icon: I.store, tone: "teal" },
   printers: { icon: I.printer, tone: "cobalt" }, sheet: { icon: I.receipt, tone: "accent" }, general: { icon: I.settings, tone: "neutral" },
 };
-const HELP: Partial<Record<SettingsTab, string>> = { spoolman: "settings.connectionsHelp", costs: "settings.costsHelp" };
+const HELP: Partial<Record<SettingsTab, string>> = { spoolman: "settings.connectionsHelp", costs: "settings.costsHelp", pricing: "settings.costsHelp" };
 const sections = computed(() => SETTINGS_TABS.map((id) => ({ id: `settings-${id}`, label: t(`settings.group.${id}`), icon: LOOK[id].icon })));
 // the two reading columns; the quote sheet has its live sample beside the form, so it takes the full width under them
 const COLUMNS: SettingsTab[][] = [["spoolman", "costs", "pricing"], ["channels", "printers", "general"]];

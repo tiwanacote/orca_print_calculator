@@ -80,7 +80,7 @@ describe("Pricing defaults", () => {
     await open("pricing");
     await type("Markup", "40");
     await choose(root!.querySelector("#settings-pricing")!, "Ends in 0 or 5", 1);
-    await type("Minimum order", "50");
+    await type("Minimum amount", "50");
     await flush();
     const d = store.settings.defaults;
     expect([d.targetMarginBp, d.pretty, d.minOrderMinor]).toEqual([2857, "step5", 5000]); // 40% markup = 28.57% margin

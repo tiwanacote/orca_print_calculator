@@ -128,6 +128,13 @@ describe("the setting", () => {
     expect(migrateDefaults({ ...older, tax: IVA }, defaultDefaults()).value.tax).toEqual(IVA);
     for (const tax of [null, "IVA", { ...IVA, bp: 10001 }, { ...IVA, bp: -1 }, { ...IVA, name: "x".repeat(31) }, { name: "IVA", bp: 2100 }]) expect(resetNames({ defaults: { tax } }), JSON.stringify(tax)).toEqual(["tax"]);
   });
+  test.each(LOCALES)("%s: an empty name shows the taxes of several countries, IVA among them, and the help says what is printed", (lang) => {
+    setLocale(lang);
+    const el = view(PricingDefaults), name = byLabel(el, t("field.taxName"));
+    expect(name.placeholder.split(/[,、] ?/).length).toBeGreaterThanOrEqual(3);
+    expect(name.placeholder).toContain("IVA");
+    expect(document.getElementById(name.getAttribute("aria-describedby")!)!.textContent).toBe(t("field.taxNameHelp", { tax: t("field.tax") }));
+  });
   test("Settings › Pricing: name, rate and the two choices, with what it means for the costs", async () => {
     const el = view(PricingDefaults);
     expect(el.querySelector("[data-tax-costs]")).toBeNull();

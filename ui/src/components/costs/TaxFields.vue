@@ -17,7 +17,7 @@ const patch = (p: Partial<QuoteTax>): void => emit("update:modelValue", { ...pro
 <template>
   <div data-tax-fields>
     <div class="form-grid">
-      <TextField :model-value="modelValue.name" :label="t('field.taxName')" :maxlength="TAX_NAME_MAX" :placeholder="t('field.tax')" :helper="t('field.taxNameHelp')" @update:model-value="(v) => patch({ name: v })" />
+      <TextField :model-value="modelValue.name" :label="t('field.taxName')" :maxlength="TAX_NAME_MAX" :placeholder="t('field.taxNameExamples')" :helper="t('field.taxNameHelp', { tax: t('field.tax') })" @update:model-value="(v) => patch({ name: v })" />
       <PercentField :model-value="modelValue.bp" :label="t('field.taxRate')" :max="MAX_TAX_BP" :step="50" :helper="t('field.taxRateHelp')" @update:model-value="(v) => v !== null && patch({ bp: v })" />
     </div>
     <div v-if="modelValue.bp > 0" class="checks">

@@ -898,11 +898,12 @@ Groups (anchor ids `settings-<id>`):
    when `spooler.url` and URL differs: InlineAlert info "Spooler uses {url}." + action "Use it". URL validation:
    must start with `http://` or `https://`; else inline error `spoolman.error.scheme`. Saving the URL triggers a
    fetch (host shows a one-time permission prompt; status "prompt").
-2. **costs** — same fields as Machine (non-printer), Labor sections; they write `defaults`. One group under the other (`CostGroup`: icon tile,
+2. **costs** — same fields as Machine (non-printer), Labor sections; they write `defaults`. One group under the other (`SettingGroup`: icon tile,
    heading, a sentence or two on what the cost is and how to work it out, then its fields): Electricity (`zap`, orange), Maintenance (`wrench`, cobalt), Overhead (`home`, lime), Labor (`hand`, sky), Failures (`refresh`, magenta),
    Shipping (`truck`, cobalt: what each option does, one line each, then Segmented + amount, hidden for Not included).
-3. **pricing** — Target margin, Pretty rounding, Minimum order, Customer tax, Default
-   discount tiers (DiscountTierEditor reused from T4.5 — import it, do not copy).
+3. **pricing** — the same groups as Costs (`SettingGroup`), each with a sentence or two on what it does: After slicing (`plate`, cobalt: `quoteStart`, and what each choice does),
+   Profit (`wallet`, lime: markup with its slider), Price rounding (`ruler`, sky; each choice with an example worked out by the engine, in the user's currency), Minimum order (`target`, orange), Customer tax (`percent`, neutral), Discount
+   tiers (`chart`, violet; DiscountTierEditor reused from T4.5 — import it, do not copy). What the group explains has no (i) on its field.
 4. **channels** — `ChannelEditor` (below).
 5. **printers** — table: Printer model, Average power (W, editable), Suggested (`{w} W` + Estimated badge),
    Printer price, Lifetime (h), remove (`trash`, undo). Current printer row first with Badge neutral "Current".
@@ -1506,6 +1507,10 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | pretty.end9 | End in 9 | Terminar em 9 |
 | pretty.step5 | Steps of 5 | De 5 em 5 |
 | pretty.help | Always rounds up. The step grows with the price and suits the currency. | Sempre arredonda para cima. O passo cresce com o preço e se ajusta à moeda. |
+| pretty.noneHelp | No rounding: the price is charged as it comes out. {from} stays the same. | Sem arredondar: cobra o preço como sai da conta. {from} continua igual. |
+| pretty.roundHelp | Rounds up at the third digit and turns the rest into zeros: {from} becomes {to}. | Arredonda no terceiro dígito e zera o resto: {from} vira {to}. |
+| pretty.ending9Help | Goes up to a price that ends in 9, as shops do: {from} becomes {to}. | Sobe até um preço que termina em 9, como nas lojas: {from} vira {to}. |
+| pretty.step5Help | Goes up to a number that ends in 0 or 5, easy to pay in cash: {from} becomes {to}. | Sobe até um número que termina em 0 ou 5, fácil de pagar em dinheiro: {from} vira {to}. |
 | pretty.x90 | Ends in .90 (legacy id, only if the engine still exports it) | Final ,90 |
 | pretty.x99 | Ends in .99 (legacy id, only if the engine still exports it) | Final ,99 |
 | pretty.rounded | Rounded: {mode} | Arredondado: {mode} |
@@ -1760,7 +1765,15 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | spoolman.error.bad_json | That address answered, but it isn't Spoolman. | O endereço respondeu, mas não é o Spoolman. |
 | spoolman.error.denied | OrcaSlicer didn't allow access to this address. Try again and choose Yes when OrcaSlicer asks. | O OrcaSlicer não permitiu o acesso a este endereço. Tente de novo e escolha Sim quando o OrcaSlicer perguntar. |
 | spoolman.error.unknown | Spoolman failed: {detail} | Falha no Spoolman: {detail} |
-| pricing.defaultTiers | Default discount tiers | Faixas de desconto padrão |
+| start.productHelp | Everything on the plate enters as one product, with one price. A plate with a single part, even in several copies, enters as a loose part. | Tudo o que está na placa entra como um só produto, com um só preço. Uma placa com uma única parte, mesmo em várias cópias, entra como parte avulsa. |
+| start.partsHelp | Each part enters on its own row, with its price and the number of pieces on the plates. You can join them into a product later. | Cada parte entra em sua própria linha, com seu preço e a quantidade de peças que há nas placas. Depois você pode juntá-las em um produto. |
+| start.emptyHelp | The quote starts empty. The parts are listed below it, under "{list}", and you add the ones you want or build products with them. | O orçamento começa vazio. As partes aparecem abaixo dele, em "{list}", e você adiciona as que quiser ou monta produtos com elas. |
+| settings.pricing.profitHelp | What you earn over the cost of each order: with a 100% markup you sell for twice what it costs you, with 50% for one and a half times. The channel's fees and tax are added on top, so they do not lower your profit. | O que você ganha sobre o custo de cada pedido: com markup de 100% você vende pelo dobro do que custa, com 50% por uma vez e meia. As taxas e o imposto do canal entram por cima, então não reduzem o seu lucro. |
+| settings.pricing.roundingHelp | Turns each price into a number that is easier to read and to charge. It always rounds up, so you lose no profit, and the step grows with the price. | Deixa cada preço em um número mais fácil de ler e de cobrar. Sempre arredonda para cima, então você não perde lucro, e o passo cresce com o preço. |
+| settings.pricing.minimum | Minimum amount | Valor mínimo |
+| settings.pricing.minimumHelp | The least you charge for an order. If the products and parts add up to less, their prices go up in the same proportion until they reach it. With 0 there is no minimum. | O mínimo que você cobra por um pedido. Se a soma dos produtos e partes ficar abaixo, os preços sobem na mesma proporção até chegar a ele. Com 0 não há mínimo. |
+| settings.pricing.taxHelp | The tax the customer pays, such as VAT or GST. It is added after the subtotal, on a line of its own; if your prices already include it, the total stays the same and the sheet says how much of it is tax. The tax you pay for selling goes on the {page} page. | O imposto que o cliente paga. É somado depois do subtotal, em uma linha própria; se os seus preços já o incluem, o total não muda e a folha diz quanto dele é imposto. O imposto que você paga pela venda fica na página {page}. |
+| settings.pricing.tiersHelp | The more units of the same product or part a customer orders, the less they pay for each one. Each tier says from what quantity it applies and how much the price goes down; the discount comes out of your profit. | Quanto mais unidades do mesmo produto ou parte o cliente pede, menos paga por cada uma. Cada faixa diz a partir de que quantidade vale e quanto o preço baixa; o desconto sai do seu lucro. |
 | channel.compare | Compare {name} | Comparar {name} |
 | channel.default | Default channel | Canal padrão |
 | channel.feeSummary | {pct} + {fixed} | {pct} + {fixed} |

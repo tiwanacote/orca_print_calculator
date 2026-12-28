@@ -46,7 +46,7 @@ class ReleaseNotes(unittest.TestCase):
 
 class SourceSizes(unittest.TestCase):
     """Orca Cloud's review reads each Python source and refuses one over 150 kB (Spooler's i18n.py hit it). The page
-    (app.html, one file of ~1.4 MB) is not under that rule: 0.14.2 shipped it and passed review. CALC-002"""
+    (app.html, one file of over 1 MB) is not under that rule: 0.14.2 shipped it and passed review. CALC-002"""
 
     def test_every_module_is_under_the_review_limit(self):
         import build
@@ -122,6 +122,30 @@ class WheelPackaging(unittest.TestCase):
         self.assertEqual(self.zip.read("orca_print_calculator/app.html").decode("utf-8"), built)
         self.assertEqual(load_plugin(folder).CalculatorPage().get_ui(), built)
         self.assertNotIn("APP_HTML", self.zip.read("orca_print_calculator/_assets.py").decode("utf-8"))
+
+    def test_every_language_the_page_offers_ships_and_the_installed_plugin_sends_it(self):
+        import json
+        import tempfile
+        from fakes import install_orca, load_plugin
+        source = (ROOT / "ui" / "src" / "i18n.ts").read_text("utf-8")
+        offered = re.findall(r'"([^"]+)"', re.search(r"export const LOCALES = \[(.*?)\]", source).group(1))
+        self.assertGreater(len(offered), 7)
+        shipped = [n for n in self.zip.namelist() if n.startswith("orca_print_calculator/i18n/")]
+        self.assertEqual(sorted(shipped), sorted("orca_print_calculator/i18n/%s.json" % c for c in offered if c != "en"))  # en is in the page
+        folder = tempfile.mkdtemp()
+        self.zip.extractall(folder)
+        install_orca()
+        page = load_plugin(folder).CalculatorPage()
+        page.on_load()
+        texts = {}
+        for code in offered[1:]:
+            page.on_message({"type": "cmd", "id": code, "cmd": "get_language", "args": {"language": code}})
+            res = page.posted[-1]
+            self.assertTrue(res["ok"], code)
+            self.assertEqual(res["data"]["texts"], json.loads(self.zip.read("orca_print_calculator/i18n/%s.json" % code)))
+            texts[code] = res["data"]["texts"]["nav.quotes"]
+        self.assertEqual(texts["es"], "Presupuestos")
+        self.assertEqual(len(set(texts.values())), len(offered) - 1, texts)  # each file holds its own language
 
     def test_page_is_offline(self):
         page = self.zip.read("orca_print_calculator/app.html").decode("utf-8")

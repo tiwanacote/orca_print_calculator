@@ -33,6 +33,7 @@ export const zhCN: Record<MessageKey, string> = {
   "header.currencyFromSpoolman": "来自 Spoolman",
   "header.currencyFromSettings": "在设置中指定",
   "header.language": "语言",
+  "language.failed": "无法加载该语言的文本。",
   "lang.auto": "自动",
   "lang.en": "English",
   "lang.pt": "Português (Brasil)",

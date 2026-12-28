@@ -240,6 +240,9 @@ whose primitives are built on Reka UI 2.12.0 and Tailwind CSS 4.3.5, with tailwi
   opener is gone, `components/base/dialogFocus.ts`). In the header tabs, arrows and Home/End move focus and select the tab.
   Settings shows one page beside its list; under 700 px the list and the page take turns, with a Back button.
 - **Language**: the foundation's own texts (dialog close, labels) follow the plugin language, switched at runtime from `App.vue`.
+  The page carries English only; the host sends the texts of another language from the package (`get_language`, `state/language.ts`)
+  once per session. At the start the page waits for them and holds its English texts back (one second at most), so it opens in the
+  chosen language. If they cannot be read it works in English and says so, with **Try again**.
 - **Bundle and browser floor**: one file, at most 1,410,000 B (see docs/release.md "Size limits"). The JavaScript target stays
   `safari14`, but the CSS targets Tailwind CSS 4's floor, so the page needs Chrome 111, Safari 16.4 or newer. This replaces the
   Safari 14 `color-mix` fallback of §4.1.
@@ -1385,6 +1388,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | header.currencyFromSpoolman | From Spoolman | Do Spoolman |
 | header.currencyFromSettings | Set in settings | Definida nos ajustes |
 | header.language | Language | Idioma |
+| language.failed | Couldn't load the texts of that language. | Não foi possível carregar os textos desse idioma. |
 | lang.auto | Auto | Automático |
 | lang.en | English | English |
 | lang.pt | Português (Brasil) | Português (Brasil) |

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import catalog from "../src/i18n/catalog.ts";
+import { column } from "../src/i18n/messages.ts";
 import { launch, problemsSince, waitFor } from "./cdp.mjs";
 
 const [, , html, mock] = process.argv;
@@ -52,7 +52,7 @@ async function fill(page, selector, text) {
 const click = (page, selector) => page.evaluate(`(() => { document.querySelector(${JSON.stringify(selector)}).click(); return true; })()`);
 
 async function check(browser, [lang, labels]) {
-  const L = (k) => labels[catalog.keys.indexOf(k)];
+  const L = (k) => labels[k];
   const comma = lang === "pt-BR";
   // 1. Empty state: add an entry and price it.
   let page = await open(browser, lang, []);
@@ -122,5 +122,5 @@ async function check(browser, [lang, labels]) {
 
 const browser = await launch({ args: ["--hide-scrollbars"] });
 try {
-  for (const locale of catalog.columns.filter(([lang]) => lang === "en" || lang === "pt-BR")) await check(browser, locale);
+  for (const locale of [["en", column(0)], ["pt-BR", column(1)]]) await check(browser, locale);
 } finally { await browser.close(); }

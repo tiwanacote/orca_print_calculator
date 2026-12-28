@@ -27,9 +27,13 @@ The other plugins of this family publish the same way.
 - **Each Python module under 150,000 B.** Orca Cloud's review reads every Python source and refuses one over
   150 kB (Spooler's `i18n.py` hit it). `scripts/build.py` stops when a `.py` in the wheel reaches
   `PY_FILE_CAP` (150,000 B), and `tests/test_release.py` checks the sources and the shipped wheel.
-- **The page under 1,410,000 B.** `app.html` is one file of about 1.18 MB and is not under the 150 kB rule (0.14.2
+- **The page under 1,410,000 B.** `app.html` is one file of about 1.11 MB and is not under the 150 kB rule (0.14.2
   shipped a 1.39 MB page and passed review). The limit is WebView2's: keep it under 90% of its 1.5 MiB page
   (`ui/tests/build.test.ts`, the "Bundle size gate" step in both workflows).
+- **Languages are not in the page.** It carries English only. `vite build` writes each of the others to
+  `ui/dist/i18n/<code>.json`, `scripts/build.py` ships them in the wheel as `orca_print_calculator/i18n/<code>.json`, and
+  the host sends the chosen one (`get_language`). No download and no extra permission. A new language does not count
+  towards the page's limit.
 
 ## Prerequisites (outside the repository)
 

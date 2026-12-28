@@ -29,3 +29,8 @@ beforeAll(async () => {
   app.unmount();
   host.remove();
 });
+// The host sends every language but English when it is chosen (src/state/language.ts). Tests that only look at texts start with all of
+// them here, so setLocale() shows one at once. How they arrive is tested in languageLoading.test.ts, which starts without them.
+import { addLanguage, type Locale } from "../src/i18n";
+import { languages } from "../src/i18n/languages";
+for (const [locale, texts] of Object.entries(languages)) addLanguage(locale as Locale, texts);

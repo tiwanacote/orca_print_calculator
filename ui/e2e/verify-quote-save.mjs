@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import catalog from "../src/i18n/catalog.ts";
+import english from "../src/i18n/catalog.ts";
+import { languages } from "../src/i18n/languages.ts";
 import { launch, problemsSince, waitFor } from "./cdp.mjs";
 
 const [, , html, mock] = process.argv;
@@ -74,7 +75,7 @@ async function check(page, [lang, labels], width, height, scale) {
     await call("Input.insertText", { text: title });
     await tabTo("#qa-save");
     const button = await evaluate(`(${inspect})()`);
-    assert.equal(button.label, labels[catalog.keys.indexOf(again ? "quote.saveChanges" : "quote.save")]);
+    assert.equal(button.label, labels[again ? "quote.saveChanges" : "quote.save"]);
     return button;
   };
   // Enter can still submit a covered button. Check both positions once the edit exists.
@@ -108,7 +109,7 @@ async function check(page, [lang, labels], width, height, scale) {
 const browser = await launch({ args: ["--hide-scrollbars"] });
 try {
   for (const size of [[320, 225, 4], [320, 284, 2], [320, 568, 1], [1440, 900, 1]]) {
-    for (const locale of catalog.columns) {
+    for (const locale of Object.entries({ en: english, ...languages })) {
       const page = await browser.newPage();
       try { await check(page, locale, ...size); } finally { await page.close(); }
     }

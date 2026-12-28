@@ -37,6 +37,7 @@ export const pl: Record<MessageKey | PluralExtraKey, string> = {
   "header.currencyFromSpoolman": "Źródło: Spoolman",
   "header.currencyFromSettings": "Z ustawień",
   "header.language": "Język",
+  "language.failed": "Nie udało się wczytać tekstów tego języka.",
   "lang.auto": "Automatycznie",
   "lang.en": "English",
   "lang.pt": "Português (Brasil)",

@@ -48,7 +48,8 @@ until you enable it in the Plugins dialog (spike.md, "Installed copy"). Reinstal
 Orca, running the script again, and relaunching.
 
 Before moving on: `unzip -l dist/orca_print_calculator_any.whl` lists `orca_print_calculator/{__init__,_assets,core,host,mesh}.py`,
-`orca_print_calculator/app.html`, the icon and a `.dist-info/`. Check `ls -l` on `ui/dist/index.html`: expect about 1.39 MB (limit 1,410,000 B).
+`orca_print_calculator/app.html`, `orca_print_calculator/i18n/` with one `.json` for each language but English, the icon and a `.dist-info/`.
+Check `ls -l` on `ui/dist/index.html`: expect about 1.11 MB (limit 1,410,000 B).
 
 ## Steps
 
@@ -80,13 +81,13 @@ Confirms: tab and icon registration (Q7 context).
 
 Do: with the tab never opened, open the 3-plate project. Then open the tab and start a stopwatch.
 
-See: the page (about 1.39 MB, one file with a module script) shows state within 10 s. A blank page or the host-error
+See: the page (about 1.11 MB, one file with a module script) shows state within 10 s. A blank page or the host-error
 screen means `SetPage` or the bridge failed: collect per "If something fails" and stop.
 Log: there is no dedicated line for events before the tab opened. Read the order: `loaded 0.2.0` is written when the
 tab loads. A capture line (`export stashed ...` or `plate K captured ...`) before the first `loaded` line means events
 arrive before the tab exists. If you sliced before opening the tab and there are no such lines, those plates are
 missing from the tab. Also check `debug_*.log` has no `[AUDIT] block`.
-Confirms: Q7 (`SetPage` accepts ~1.39 MB with a module script); checklist C9; C4 and C5 (project name, printer vendor
+Confirms: Q7 (`SetPage` accepts ~1.11 MB with a module script); checklist C9; C4 and C5 (project name, printer vendor
 in the header).
 
 ### 4. Single slice
@@ -240,9 +241,13 @@ See: the tab follows without a reload. Check both themes on the quote view.
 
 ### 19. Language switch
 
-Do: in Settings > Language, switch through all seven languages: English, Português (Brasil), Español, Deutsch, 简体中文, Polski, Русский.
+Do: in Settings > Language, switch through all eight languages: English, Português (Brasil), Español, Deutsch, 简体中文, Polski, Русский, Italiano.
 
-See: all visible text changes without a reload, in each one; numbers, money, dates and print times follow that language (for example 1.234,56 € and 2 h 14 min in German, 2小时14分钟 in Chinese). Nothing is left in English outside your own data.
+See: all visible text changes without a reload, in each one, and OrcaSlicer asks for no permission (the texts are files of the plugin, sent by the host). "Couldn't load the texts of that language." means the file could not be read: the log has a line `language <code>: <error>`; numbers, money, dates and print times follow that language (for example 1.234,56 € and 2 h 14 min in German, 2小时14分钟 in Chinese). Nothing is left in English outside your own data.
+
+Do: with Language set to one that is not English, close the plugin tab and open it again.
+
+See: the page opens in that language; English does not show first.
 
 Do: open a saved quote in German.
 

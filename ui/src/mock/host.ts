@@ -1,5 +1,6 @@
 // Fake window.orca for the dev harness: answers the bridge commands from a scenario, in memory.
 import type { OrcaHost } from "../bridge";
+import { languages } from "../i18n/languages";
 import type { HostPlate, Settings } from "../state/types";
 import { plates, spoolman } from "./fixtures";
 import { sampleShape } from "./shapes";
@@ -28,6 +29,10 @@ export function createMockHost(name: ScenarioName): OrcaHost {
         case "get_state":
           if (behaviour.hang) return;
           return behaviour.fail ? fail("host_error") : ok({ ...state, settings, quotes });
+        case "get_language": {
+          const texts = Object.entries(languages).find(([code]) => code === m.args?.language)?.[1];
+          return texts ? ok({ texts }, 30) : fail("missing", 30);
+        }
         case "check_requirements": return ok({ spooler: state.spooler, spoolerLooked: state.spoolerLooked, spoolerState: state.spoolerState ?? (state.spooler ? "running" : "absent") });
         case "save_settings": settings = (m.args?.settings as Settings) ?? settings; return ok({}, 30);
         case "save_quotes": quotes = (m.args?.quotes as typeof quotes) ?? quotes; return ok({}, 30);

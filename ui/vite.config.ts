@@ -2,14 +2,19 @@ import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vitest/config";
 import { viteSingleFile } from "vite-plugin-singlefile";
-import catalog from "./src/i18n/catalog.ts";
+import english from "./src/i18n/catalog.ts";
+import { languages } from "./src/i18n/languages.ts";
 
-// Evaluate the typed translations at build time. Ship only the compact data, never seven copies of the keys.
-const compactCatalog: Plugin = {
-  name: "opc-catalog",
+// The page carries English as plain data; every other language is a file next to it, i18n/<code>.json, which scripts/build.py
+// ships in the package and the host sends when it is chosen. The page has a size limit (docs/release.md "Size limits").
+const languageFiles: Plugin = {
+  name: "opc-languages",
   apply: "build",
   load(id) {
-    if (id.endsWith("/src/i18n/catalog.ts")) return `export default ${JSON.stringify(catalog)}`;
+    if (id.endsWith("/src/i18n/catalog.ts")) return `export default ${JSON.stringify(english)}`;
+  },
+  generateBundle() {
+    for (const [code, texts] of Object.entries(languages)) this.emitFile({ type: "asset", fileName: `i18n/${code}.json`, source: JSON.stringify(texts) });
   },
 };
 
@@ -43,7 +48,7 @@ const csp = (): Plugin => ({
 
 export default defineConfig({
   // tailwindcss() compiles the foundation's base.css, in the unit tests too (Vitest shares this file). It goes before vue().
-  plugins: [tailwindcss(), compactCatalog, vue(), usedOnly, viteSingleFile(), csp()],
+  plugins: [tailwindcss(), languageFiles, vue(), usedOnly, viteSingleFile(), csp()],
   // The foundation's primitives are <script setup> components and this app has no Options API of its own: that path of Vue is left out. No devtools in the single file.
   define: { __VUE_OPTIONS_API__: false, __VUE_PROD_DEVTOOLS__: false, __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false },
   // cssTarget is Tailwind CSS 4's floor: with safari14 for CSS, logical properties would be rewritten into :lang() pairs.

@@ -22,7 +22,7 @@ A few rules the checks enforce or assume:
 
 - The shared Orca UI foundation is the `@orca-plugins/ui-foundation` dependency, pinned to a tag of [bloodf/orca-ui-foundation](https://github.com/bloodf/orca-ui-foundation); change it there, and Renovate brings the new tag here.
 - No colour literals in `ui/src`; use the `--oui-*` tokens ([brand/BRAND.md](brand/BRAND.md)).
-- Every string in the page exists in English and Brazilian Portuguese.
+- Every string in the page exists in all eight languages (`ui/src/i18n/`). The page carries English; the others ship as files next to it, and the host sends the chosen one.
 - The built page stays under 1,410,000 bytes and runs under its Content-Security-Policy with no network access.
 - Tests are mock-only. Do not add a test that needs OrcaSlicer, a printer or a real Spoolman server.
 

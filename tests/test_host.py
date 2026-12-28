@@ -137,6 +137,29 @@ class Loading(HostCase):
         require_built(SRC / "orca_print_calculator" / "app.html", "src/orca_print_calculator/app.html")
         self.assertEqual(self.page.get_ui(), (Path(self.pkg.__file__).parent / "app.html").read_text("utf-8"))
 
+    def test_get_language_answers_the_texts_of_a_file_of_the_package(self):
+        asked = []
+
+        def get_data(package, name):
+            asked.append((package, name))
+            return '{"nav.calc": "Калькулятор"}'.encode("utf-8")
+        with mock.patch.object(self.host_mod.pkgutil, "get_data", get_data):
+            res = self.cmd("get_language", {"language": "ru"}, id=7)
+            self.assertEqual(self.cmd("get_language", {"language": "pt-BR"})["ok"], True)
+        self.assertEqual(res, {"type": "res", "id": 7, "ok": True, "data": {"texts": {"nav.calc": "Калькулятор"}}})
+        self.assertEqual(asked, [("orca_print_calculator", "i18n/ru.json"), ("orca_print_calculator", "i18n/pt-BR.json")])
+
+    def test_get_language_without_a_file_says_missing(self):
+        self.assertEqual(self.cmd("get_language", {"language": "xx"}), {"type": "res", "id": 1, "ok": False, "error": "missing"})
+
+    def test_get_language_only_takes_a_language_code(self):
+        with mock.patch.object(self.host_mod.pkgutil, "get_data") as get_data:
+            for bad in ("../app", "es/../../x", "es.json", "", "ES", "es\n", "pt_BR", None, 3):
+                with self.subTest(bad):
+                    self.assertEqual(self.cmd("get_language", {"language": bad})["error"], "bad_args")
+            self.assertEqual(self.cmd("get_language", {})["error"], "bad_args")
+        get_data.assert_not_called()
+
     def test_page_basics(self):
         self.assertEqual(self.page.get_name(), "Print Calculator")
         self.assertEqual(self.page.get_type(), "Pages")

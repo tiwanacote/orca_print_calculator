@@ -32,6 +32,7 @@ export const messages = {
   "header.currencyFromSpoolman": ["From Spoolman", "Do Spoolman"],
   "header.currencyFromSettings": ["Set in settings", "Definida nos ajustes"],
   "header.language": ["Language", "Idioma"],
+  "language.failed": ["Couldn't load the texts of that language.", "Não foi possível carregar os textos desse idioma."],
   "lang.auto": ["Auto", "Automático"],
   "lang.en": ["English"],
   "lang.pt": ["Português (Brasil)"],

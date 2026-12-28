@@ -13,6 +13,7 @@ import logging
 import logging.handlers
 import math
 import os
+import pkgutil
 import re
 import threading
 import time
@@ -41,6 +42,7 @@ LOG_CAP = 512 * 1024
 ICON_FILE = "orca_print_calculator-icon.png"
 IMPORT_CAP = 100 * 1024 * 1024  # ui/src/components/plates/importFlow.ts MAX_BYTES
 B64_CAP = (IMPORT_CAP + 2) // 3 * 4
+LANGUAGE_CODE = re.compile(r"[a-z]{2}(-[A-Z]{2})?")  # "es", "pt-BR": ui/src/i18n.ts LOCALES
 IMPORT_CODES = {"bad_zip": "not_zip"}  # core code -> code importFlow.ts maps
 
 # PlateCreated: Orca has no plate move/reorder event; a new plate may shift indexes, so flag everything.
@@ -847,6 +849,19 @@ def cmd_get_state(host, args, rid):
     return host.state()
 
 
+def cmd_get_language(host, args, rid):
+    """The texts of one language, a file of this package. The page itself carries only English: WebView2 refuses a page
+    over 2 MB (docs/release.md "Size limits"). Read like the page, with pkgutil (see CalculatorPage.get_ui)."""
+    language = _arg(args, "language", str)
+    if not LANGUAGE_CODE.fullmatch(language):  # it becomes part of a file name
+        raise BadArgs()
+    try:
+        return {"texts": json.loads(pkgutil.get_data(__package__, "i18n/%s.json" % language).decode("utf-8"))}
+    except OSError as exc:
+        log.warning("language %s: %s", language, type(exc).__name__)
+        raise core.CoreError("missing") from exc
+
+
 def cmd_check_requirements(host, args, rid):
     """Settings › Requirements › Check again: re-read Spooler's files."""
     return host.spooler_state()
@@ -985,6 +1000,7 @@ def cmd_delete_file(host, args, rid):
 
 COMMANDS = {
     "get_state": cmd_get_state,
+    "get_language": cmd_get_language,
     "check_requirements": cmd_check_requirements,
     "save_settings": cmd_save_settings,
     "save_quotes": cmd_save_quotes,

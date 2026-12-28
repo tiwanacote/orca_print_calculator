@@ -11,6 +11,7 @@ import { deriveQuote, failedDerive, pruneSlotSpools, safeDigits } from "./derive
 import { changeDraft } from "./draftUndo";
 import { keepManual } from "./manual";
 import { addLoose, carryRows, dropLoose, editRow, keepRow, putProduct, splitProduct, type ProductEdit, type Rows } from "./items";
+import { askAgain, followLanguage } from "./language";
 import { withoutRow, withPhoto } from "./sheet";
 import { revisionOf, settleReadReceipt, stable } from "./dirty";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
@@ -136,7 +137,7 @@ async function saveSettingsNow(quiet: boolean, retried = false): Promise<void> {
     const merged = saved?.settings ? settingsFrom({ settings: saved.settings } as HostState).settings : null;
     if (merged && JSON.stringify(store.settings) === JSON.stringify(sent)) {
       store.settings = merged;
-      setLocale(store.settings.language, store.host.appLanguage);
+      void followLanguage(store.settings.language, store.host.appLanguage);
       seen.settings = JSON.parse(JSON.stringify(merged));
       spoolmanMoved(url);
     } else seen.settings = sent; // edited meanwhile: the merge was not shown, so the base stays what this page sent
@@ -158,7 +159,7 @@ export function patchSettings(patch: Partial<Settings> | ((s: Settings) => Parti
   // A picked spool that Spoolman deleted is dropped with the next save (only judged on loaded data, never on an empty answer).
   if (store.spoolman.state === "ok") store.settings = { ...store.settings, slotSpools: pruneSlotSpools(store.settings.slotSpools, store.spoolman.data) };
   pinCurrency();
-  setLocale(store.settings.language, store.host.appLanguage);
+  void followLanguage(store.settings.language, store.host.appLanguage);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => void flushSettings(), SAVE_DELAY);
 }
@@ -172,7 +173,10 @@ function pinCurrency(): void {
   if (hasMoney) store.settings = { ...s, currency: liveCurrency.value, defaultsCurrency: s.defaultsCurrency ?? liveCurrency.value };
 }
 export const patchDefaults = (patch: Partial<Defaults>): void => patchSettings((s) => ({ defaults: { ...s.defaults, ...patch } }));
-export const setLanguage = (language: Lang): void => patchSettings({ language });
+export function setLanguage(language: Lang): void {
+  askAgain();
+  patchSettings({ language });
+}
 export const setSectionOpen = (id: string, open: boolean): void => patchSettings((s) => ({ ui: { ...s.ui, open: { ...s.ui.open, [id]: open } } }));
 export const finishOnboarding = (): void => patchSettings({ onboarded: true, ...(store.settings.currency === null ? { currency: liveCurrency.value, defaultsCurrency: store.settings.defaultsCurrency ?? liveCurrency.value } : {}) });
 
@@ -269,7 +273,7 @@ function onHost(data: unknown): void {
   const d = (data ?? {}) as HostEvent;
   if (d.host) {
     store.host = d.host;
-    setLocale(store.settings.language, store.host.appLanguage);
+    void followLanguage(store.settings.language, store.host.appLanguage);
   }
   // a project switch replaces the working quote: unsaved fields are kept for Undo (the old project's plates are gone for good)
   if (d.kind === "ProjectOpened" || d.kind === "NewProject" || d.kind === "ProjectClosed") {
@@ -411,7 +415,7 @@ export async function recoverState(scope: boolean | "quotes" = false): Promise<b
       store.settings = settings;
       seen.settings = JSON.parse(JSON.stringify(settings)); // as shown (normalized), so only real edits count as changed
       store.settingsReset = reset;
-      setLocale(store.settings.language, store.host.appLanguage);
+      void followLanguage(store.settings.language, store.host.appLanguage);
       spoolmanMoved(url);
     } else still.push("settings");
   }
@@ -462,7 +466,6 @@ function quotesFrom(s: HostState): { quotes: SavedQuote[]; bad: unknown[] } | nu
 
 function applyState(s: HostState): void {
   store.host = s.host ?? EMPTY_HOST;
-  setLocale(s.settings?.language, store.host.appLanguage);
   noteDamaged(s);
   store.unreadable = unreadableOf(s);
   store.unloaded = namesOf(s.unloaded);
@@ -479,7 +482,7 @@ function applyState(s: HostState): void {
   // A number is never reused: nextNo is at least one above every saved quote, even if the settings save was lost.
   const nextNo = freshNextNo(merged.sheet.nextNo, quotes);
   store.settings = { ...merged, sheet: { ...merged.sheet, nextNo } };
-  setLocale(store.settings.language, store.host.appLanguage);
+  void followLanguage(store.settings.language, store.host.appLanguage);
   acceptQuotes(s.quotes ?? null, { quotes, bad });
   seen.settings = fromFile.settings ? JSON.parse(JSON.stringify(store.settings)) : null; // as shown (normalized)
   store.spooler = s.spooler ?? null;
@@ -495,26 +498,39 @@ function applyState(s: HostState): void {
 export async function loadState(): Promise<void> {
   store.status = "loading";
   store.error = null;
+  askAgain();
   try {
-    applyState(await call("get_state", {}));
+    const s = await call("get_state", {});
+    // Before the state: the first settings take a name and a currency from the language.
+    held = [];
+    await followLanguage(s.settings?.language, s.host?.appLanguage);
+    applyState(s);
     store.status = "ready";
     void fetchSpoolman(true);
   } catch (e) {
     store.status = "error";
     store.error = errorCode(e);
+    void followLanguage(store.settings.language, store.host.appLanguage, true); // a host that answers with an error may still send the texts
+  } finally {
+    const late = held ?? [];
+    held = null;
+    late.forEach((run) => run());
   }
 }
+/** Host events that arrive after the state was read but before it is applied: run after it, or the older state would undo them. */
+let held: (() => void)[] | null = null;
+const inOrder = (fn: (data: unknown) => void) => (data: unknown): void => { if (held) held.push(() => fn(data)); else fn(data); };
 
 let booted: (() => void) | null = null;
 export function init(): () => void {
   booted?.();
-  const offs = [on("plates", onPlates), on("host", onHost)];
+  const offs = [on("plates", inOrder(onPlates)), on("host", inOrder(onHost))];
   const onHide = () => {
     if (document.visibilityState === "hidden" && saveTimer && store.status === "ready") void flushSettings(true);
     if (document.visibilityState === "visible" && store.unloaded.length) void recoverState(); // re-opened: storage may be ready now
   };
   document.addEventListener("visibilitychange", onHide);
-  setLocale(store.settings.language, store.host.appLanguage);
+  setLocale(store.settings.language, store.host.appLanguage); // the browser's; its texts are asked for once the state says which one
   ready();
   void loadState();
   const stopAuto = startAutoRefresh();

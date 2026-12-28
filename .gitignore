@@ -3,6 +3,7 @@ dist/
 ui/dist/
 _assets.py
 src/orca_print_calculator/app.html
+src/orca_print_calculator/i18n/
 __pycache__/
 *.pyc
 .venv/

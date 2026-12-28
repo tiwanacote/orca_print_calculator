@@ -2,8 +2,12 @@
 // The shipped single file: its CSP meta must come before the first script, and the policy must be the exact one we mean.
 import { describe, expect, test } from "vitest";
 import { build } from "vite";
+import { LOCALES } from "../src/i18n";
+import english from "../src/i18n/catalog";
+import { languages } from "../src/i18n/languages";
 
 type Out = { output: { fileName: string; type: string; source?: unknown }[] };
+const files = new Map<string, string>(); // the other files of the last build, by name
 async function built(): Promise<string> {
   // Vitest sets NODE_ENV=test, which would build Vue's development flavour: build as `vite build` does.
   const was = process.env.NODE_ENV;
@@ -15,6 +19,8 @@ async function built(): Promise<string> {
     process.env.NODE_ENV = was;
   }
   const out = Array.isArray(r) ? r[0]! : r;
+  files.clear();
+  for (const o of out.output) if (o.fileName !== "index.html") files.set(o.fileName, String(o.source));
   const page = out.output.find((o) => o.fileName === "index.html");
   expect(page?.type).toBe("asset");
   return String(page!.source);
@@ -25,6 +31,7 @@ async function built(): Promise<string> {
 // then to 1,300,000 for the OuiSpool reel renders (16 webp, ~72 kB raw, ~100 kB inline; 1,256,xxx B), then to 1,340,000 for
 // foundation 5.16.0, whose default texts come in all seven languages of the family (1,305,9xx B), then to 1,410,000 for
 // Russian (1,386,6xx B with foundation 5.24.0; 1,326,3xx B before). Keep it under 1,415,577 B, 90% of WebView2's 1.5 MiB page.
+// Every language but English left the page for a file of its own: 1,108,3xx B, from 1,396,6xx B. A new language adds nothing.
 const BUDGET = 1_410_000;
 
 describe("built index.html", () => {
@@ -50,6 +57,17 @@ describe("built index.html", () => {
     expect(new TextEncoder().encode(html).length).toBeLessThanOrEqual(BUDGET);
     expect(html.includes("Desk organizer")).toBe(false); // a mock fixture string: the dev host is tree-shaken out
     expect(/\bnew Function\(|[^.\w]eval\(/.test(html)).toBe(false); // the CSP has no 'unsafe-eval'
+  }, 60_000);
+  test("carries only English; every other language is a file next to the page", async () => {
+    const html = await built();
+    expect(html).toContain(english["host.settingsLoaded"]);
+    for (const [code, texts] of Object.entries(languages)) {
+      // Not the short words, which can be there for another reason, nor what is the same in English.
+      const longest = Object.values(texts).filter((s) => !Object.values(english).includes(s)).sort((a, b) => b.length - a.length).slice(0, 200);
+      expect(longest.filter((s) => html.includes(s)), code).toEqual([]);
+      expect(JSON.parse(files.get(`i18n/${code}.json`)!), code).toEqual(texts);
+    }
+    expect([...files.keys()].sort()).toEqual(LOCALES.filter((l) => l !== "en").map((l) => `i18n/${l}.json`).sort());
   }, 60_000);
   test("bundles the foundation's own primitives and nothing of PrimeVue", async () => {
     const html = await built();

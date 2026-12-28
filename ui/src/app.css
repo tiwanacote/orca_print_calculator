@@ -5,6 +5,9 @@ html { -webkit-text-size-adjust: 100%; }
 .oui-btn[aria-busy="true"] { cursor: progress; }
 .oui-btn[aria-disabled="true"] { cursor: default; }
 img { max-width: 100%; }
+/* The start of a page in another language: nothing is shown in English first. It never lasts more than a second. */
+.language-pending body { animation: language-pending 1s; }
+@keyframes language-pending { from, to { visibility: hidden; } }
 
 /* ---- text and row helpers the shared set has no equivalent for ---- */
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -34,6 +34,7 @@ export const it: Record<MessageKey, string> = {
   "header.currencyFromSpoolman": "Da Spoolman",
   "header.currencyFromSettings": "Definita nelle impostazioni",
   "header.language": "Lingua",
+  "language.failed": "Impossibile caricare i testi di questa lingua.",
   "lang.auto": "Automatica",
   "lang.en": "English",
   "lang.pt": "Português (Brasil)",

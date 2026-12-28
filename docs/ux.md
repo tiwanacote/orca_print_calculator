@@ -926,8 +926,9 @@ Groups (anchor ids `settings-<id>`):
 **ChannelEditor**: channels are **Direct plus whatever the user adds**; no marketplace presets ship.
 List rows (40px): Compare checkbox (`aria-label` "Compare {name}"; shown only with 2+ channels), Default radio
 (`name="default-channel"`; only with 2+), name, fee summary `.muted .num` (`channel.feeSummary`, tiers > 1 →
-`channel.steps`), `pencil` edit, `trash` (any channel except the last remaining one). Editing expands the row
-inline (one at a time):
+`channel.steps`), `pencil` edit, `trash` (any channel except the last remaining one). Editing opens the channel in a
+window over the page (`ChannelDialog`: title `channel.edit`, focus on the name). It saves as you type, like all of Settings, so its one button is "Done"; the
+×, Esc and Done all keep what was typed. Its fields:
 
 - Name (text, required, max 40).
 - Fee (% → `tiers[0].pctBp`), Fixed fee per piece (money → `tiers[0].fixedMinor`), Tax (% → `taxBp`).
@@ -2009,7 +2010,7 @@ by file name: `plain.3mf` → `no_slice_info`, `x.zip` → `not_zip`) plus `?the
 | `components/AppHeader.vue`, `PrinterChip.vue`, `SpoolmanStatus.vue` | T4.4 | |
 | `components/costs/MachineSection.vue`, `LaborSection.vue`, `ExtrasSection.vue`, `ExtrasEditor.vue`, `ShippingSection.vue`, `SalesSection.vue` | T4.4 | |
 | `components/price/PricePanel.vue`, `OrderControls.vue`, `ChannelSelect.vue`, `PriceFlags.vue`, `BreakdownBars.vue`, `ChannelComparison.vue`, `BatchTable.vue`, `DiscountTierEditor.vue`, `PriceBar.vue` | T4.5 | `DiscountTierEditor` is reused by T4.6 |
-| `views/SettingsView.vue`, `components/settings/SpoolmanSettings.vue`, `CostDefaults.vue`, `PricingDefaults.vue`, `ChannelEditor.vue`, `ChannelTierRows.vue`, `PrinterProfiles.vue`, `ExtrasCatalog.vue`, `SheetSettings.vue`, `LanguageCurrency.vue`, `AboutSettings.vue`, `components/FirstRunChecklist.vue` | T4.6 | |
+| `views/SettingsView.vue`, `components/settings/SpoolmanSettings.vue`, `CostDefaults.vue`, `PricingDefaults.vue`, `ChannelEditor.vue`, `ChannelDialog.vue`, `ChannelTierRows.vue`, `PrinterProfiles.vue`, `ExtrasCatalog.vue`, `SheetSettings.vue`, `LanguageCurrency.vue`, `AboutSettings.vue`, `components/FirstRunChecklist.vue` | T4.6 | |
 | `views/QuotesView.vue`, `components/quotes/QuoteActions.vue`, `QuotePreview.vue`, `QuoteSheet.vue`, `quoteExport.ts` (SheetModel, HTML, CSV) | T4.7 | `quoteExport.ts` gets vitest tests (CSV quoting, injection guard, largest-remainder split) |
 | Motion tokens and transitions | T4.8 | edits `theme.css` motion section only, plus component `<style>` transition lines |
 

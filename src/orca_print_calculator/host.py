@@ -214,15 +214,18 @@ def sliced_for(fields, now=None, at_start=None):
     return {"model": model} if model else None
 
 
-def plate(index, seconds, slots, source, file_name=None, consumption=None, parts=None, shape=None, printer=None):
+def plate(index, seconds, slots, source, file_name=None, consumption=None, parts=None, shape=None, printer=None,
+          bed_temp=None):
     """`consumption`: "known" (a slot reported a weight), "zero" (the file states 0 g) or "missing" (no usable weight
     data: the UI must not price it as free filament). Left unset it follows `slots`.
     `parts`: core.group_parts rows, or None when the pieces could not be counted (the user types them).
     `shape`: the id the page asks plate_shape for, to draw the pieces; None = no picture.
-    `printer`: sliced_for; None = not known."""
+    `printer`: sliced_for; None = not known.
+    `bed_temp`: °C of the bed on the first layer; None = not known."""
     return {"index": index, "name": None, "seconds": seconds, "stale": False, "shape": shape,
             "slicedAt": _now() if source == "slice" else None, "source": source, "fileName": file_name,
-            "slots": slots, "consumption": consumption or ("known" if slots else "missing"), "parts": parts, "printer": printer}
+            "slots": slots, "consumption": consumption or ("known" if slots else "missing"), "parts": parts, "printer": printer,
+            "bedTemp": bed_temp}
 
 
 def _scale(item):
@@ -804,7 +807,7 @@ class Host:
         self.drop_shape(index)
         self.plates = {**self.plates, index: plate(index, parsed["seconds"], slots, "slice", consumption=parsed["consumption"],
                                                    parts=parts, shape=self.keep_shape(objects),
-                                                   printer=sliced_for(parsed, self.printer, printer))}
+                                                   printer=sliced_for(parsed, self.printer, printer), bed_temp=parsed["bed_temp"])}
         log.info("plate %d captured: seconds=%s slots=%d parts=%s", index, parsed["seconds"], len(slots),
                  [p["pieces"] for p in parts] if parts else None)
         self.push_plates()
@@ -990,7 +993,8 @@ def cmd_import_sliced(host, args, rid):
             row["material"] = kind or row["material"]
         stated = [f["used_g"] for f in info["filaments"]]
         plates.append(plate(info["index"], info["prediction"], slots, "file", name,
-                            core.consumption_state(slots, None, stated), info["parts"], printer=sliced_for(fields)))
+                            core.consumption_state(slots, None, stated), info["parts"], printer=sliced_for(fields),
+                            bed_temp=core.bed_temp_of(fields, [n for n, *_ in used])))
     log.info("imported %d plate(s)", len(plates))
     return {"plates": plates}
 

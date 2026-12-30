@@ -31,6 +31,8 @@ export type HostPlate = {
   parts?: HostPart[] | null;
   /** The printer it was sliced for, as its G-code or file says. null, or absent from an older host: not known. */
   printer?: { model: string } | null;
+  /** °C of the bed on the first layer. null, or absent from an older host: not known, so never taken for a cold one. */
+  bedTemp?: number | null;
 };
 /** `key` stays the same over new slices of an unchanged model. `volumeMm3`: one piece's; null = not known (an imported file). */
 export type HostPart = { key: string; name: string; pieces: number; volumeMm3: number | null };
@@ -56,9 +58,13 @@ export type SpoolmanData = { currency: string | null; filaments: SpoolmanFilamen
 /** `spoolerLooked`: the folders the host searched for Spooler's files, shown when it isn't found; absent from an older host. */
 export type HostState = { host: HostInfo; plates: HostPlate[]; settings: Settings | null; quotes: SavedQuote[] | null; spooler: SpoolerInfo; spoolerLooked?: string[]; /** Spooler on the plugin mesh: running, stale, other_process, newer, incompatible, update or absent. */ spoolerState?: string; unreadable?: string[]; unloaded?: string[]; /** Damaged files the host restored from their .bak, or had to start empty; told once. */ restored?: string[]; reset?: string[]; /** Held by another window at this read (also in unloaded); asked again. */ busy?: string[]; /** On a folder that cannot lock: never written. */ noLock?: string[]; /** Where exports are written; null before storage. */ exportsDir?: string | null };
 
-/** A printer of the workshop. `model`: OrcaSlicer's name for it, to know its plates; absent: the key is the model (profiles from
- *  before printers had a name). */
-export type PrinterProfile = { watts: number | null; acquisitionMinor: number | null; lifetimeHours: number | null; name?: string; model?: string };
+/** A printer of the workshop. `watts`: its average power with materials like PLA. `hotWatts`: with those that need heat, like ABS
+ *  (none: the same power). `coldBedBp`: how much lower a cold bed makes either one (state/printers.ts powerOf). `model`:
+ *  OrcaSlicer's name for it, to know its plates; absent: the key is the model (profiles from before printers had a name). */
+export type PrinterProfile = {
+  watts: number | null; acquisitionMinor: number | null; lifetimeHours: number | null; name?: string; model?: string;
+  hotWatts?: number | null; coldBedBp?: number | null;
+};
 export type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order"; /** Units on hand at qty scale (E3); absent or null = stock not tracked. */ stockE3?: number | null };
 /** Logo (PNG/JPEG data URI or "") and company details printed on the quote sheet. */
 export type SheetBrand = { logo: string; taxId: string; phone: string; email: string; website: string; address: string; payment: string; accent: string };
@@ -116,6 +122,8 @@ export type PlateSnapshot = {
   printer?: { id: string | null; name: string; model: string | null };
   /** As in the engine input: only when it is not the quote's own (costs.machine). */
   machine?: QuoteMachine;
+  /** HostPlate.bedTemp, to price it again with today's printers. */
+  bedTemp?: number;
   /** The pieces on it with the names the host gave them; the quote's own names are in input.items. */
   parts?: PlatePart[];
   slots: (QuoteSlot & {

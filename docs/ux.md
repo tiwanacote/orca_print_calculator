@@ -447,6 +447,7 @@ type HostPlate = {
   slicedAt: string | null /* ISO time the host captured it */; source: "slice" | "file"; fileName: string | null; slots: HostSlot[];
   parts: { key: string; name: string; pieces: number; volumeMm3: number | null }[] | null; // the pieces on it, equal ones grouped; null when they could not be counted
   printer?: { model: string } | null; // the printer its G-code names; when the file names none, the one selected when the slice started, if it still was at the end; else null
+  bedTemp?: number | null; // °C of the bed on the first layer (G-code `first_layer_bed_temperature`; a file: the hottest its filaments ask for on the project's bed type); null = not known
 };
 ```
 
@@ -468,7 +469,8 @@ Settings and quotes (opaque JSON to Python; the schema lives here once):
 type Lang = "auto" | "en" | "pt-BR";
 type ShippingMode = "none" | "customer" | "absorbed";      // "none" maps to engine {mode:"customer", minor:0}
 type PrinterProfile = { watts: number | null; acquisitionMinor: number | null; lifetimeHours: number | null;
-  name?: string; model?: string };                            // absent name and model = the key, as before the workshop's list
+  name?: string; model?: string;                              // absent name and model = the key, as before the workshop's list
+  hotWatts?: number | null; coldBedBp?: number | null };      // power with materials like ABS (none = `watts`), and how much a cold bed lowers either one
 type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order" };
 type Defaults = {
   energyPerKwh: string | null;      // canonical "0.95" (dot decimal, major units); null = not set
@@ -501,6 +503,7 @@ type PlateSnapshot = {
   parts?: { key: string; name: string; pieces: number; volume: number }[];
   printer?: { id: string | null; name: string; model: string | null }; // the printer it was priced with; absent in older quotes
   machine?: QuoteMachine;                                   // only when it differs from input.costs.machine
+  bedTemp?: number;                                         // to pick the power again with today's printers
 };
 type SavedQuote = {
   id: string; no: number; createdAt: string; updatedAt: string; needsReview?: boolean;
@@ -560,6 +563,14 @@ machines of that model, and the printer preset is not used. Two entries of one m
 The pick is kept with the model the plate was sliced for (`PlateControl.printer`): slicing it for another model drops it, slicing again for the same one does not.
 Selecting another printer in OrcaSlicer changes no plate that says its own. Not in the list: suggested watts, no wear, and the plate
 and the price say so.
+
+**Which power of that printer** (`state/printers.ts` `powerOf`). A printer has one power for PLA and similar materials (`watts`) and one for ABS and similar
+(`hotWatts`). The plugin picks from the material of the plate's slots: `engine/materialHeat.ts` lists the ones OrcaSlicer's own table (`MaterialType.cpp`) gives a warm
+chamber (ABS, ASA, HIPS, PC, PA and other nylons, PP, POM, PPS, PEEK...); variants such as ABS-GF or PA6-CF go with their base. One of them is enough for the plate to use
+`hotWatts`. When the bed of the first layer is at 45 °C or less (`COLD_BED_MAX`: OrcaSlicer's cool plates ask 35 to 45, the others 55 or more for PLA), the power picked goes
+down by `coldBedBp`. What is not entered or not known changes nothing: no `hotWatts`, or no material, is `watts`; an unknown bed is not a cold one. The engine gets the result as
+the plate's `machine.wattsW10`, so saved quotes keep the power they used.
+
 `costs.machine` is the printer of the first included plate; a plate with another carries `QuotePlate.machine`, only when a number
 differs, so a quote with one printer has the same input as before and `CALC_VERSION` does not change. Energy and wear are
 worked out per plate; maintenance, fixed cost and failure rate stay one value for the whole quote. A quote from before products
@@ -595,13 +606,13 @@ chip] [Help]`. (UX fixes: the language select left the header; it is only in Set
 
 - **Tabs**: `Segmented` with icons `calc`, `list`, `box`, `sliders`; the group never shrinks (`min-width: max-content`), so the chips truncate instead of clipping "Settings". Below 1000 px (or Orca zoom 200%) only the current tab keeps its label; the others are icon only with `aria-label` and `title`. Below 600 px the logo mark and project name give their room to the Help button.
 - **PrinterChip** props: `printer: PlatePrinter`, the one selected in OrcaSlicer (each plate names its own, below).
-  Render `[printer-3d] {name} · {watts} W` + Badge info "Estimated" when the watts are the suggested ones and estimated.
+  Render `[printer-3d] {name} · {watts} W` (`120 / 210 W` with both powers) + Badge info "Estimated" when the watts are the suggested ones and estimated.
   Name truncates. No model: muted "No printer". Not in the list: the popover has `printers.unlistedNote` and "Add to my printers"
   in place of the field.
-  Click → Popover: NumberField "Average power" (unit W, scale 1 stored as W, step 10, min 1, max 5000), helper
+  Click → Popover: NumberField "Power with PLA and similar" (unit W, scale 1 stored as W, step 10, min 1, max 5000), helper
   "Smart-plug kWh ÷ print hours × 1000", line "Suggested: {w} W ({how})" where how ∈ exact / alias / tokens /
-  default → i18n `printer.how.*`, ResetButton "Use suggested". Saves to `settings.printers[id].watts`
-  immediately (debounced persist). Link "Printer price and lifetime" → Settings#settings-printers.
+  default → i18n `printer.how.*`, Button "Use suggested"; then NumberField "Power with ABS and similar" (empty = the same power). They save to
+  `settings.printers[id].watts` and `.hotWatts` immediately (debounced persist). Link "Printer price and lifetime" → Settings#settings-printers.
 - **SpoolmanStatus** props: `state: "unset" | "connecting" | "prompt" | "ok" | "offline"; spools?: number;
   error?: SpoolmanError`. 8px dot + text. unset: hollow dot muted, "Spoolman not set". connecting: muted dot,
   "Connecting…". prompt: muted dot, "Allow access in OrcaSlicer". ok: dot `--opc-ok`, "Spoolman · {n} spools".
@@ -752,11 +763,13 @@ All use `Section variant="box"`, stacked with gap 8 under the plate list. Summar
 show; a footer text button "Save as defaults" appears only when the section has overrides (writes them to
 `settings.defaults`, clears the overrides, toast "Saved as defaults · Undo").
 
-- **Machine and energy**: Average power (W, printer-scoped), Printer price (money, printer-scoped), Lifetime
+- **Machine and energy**: Power with PLA and similar and Power with ABS and similar (W, printer-scoped), A cold bed lowers the figures entered by x % (printer-scoped), Printer price (money, printer-scoped), Lifetime
   (h, printer-scoped), Price per kWh (money/kWh), Maintenance (money/h), Fixed cost per print hour (money/h),
   Failure rate (%), added to filament, energy, printer wear, maintenance and fixed cost; there is nothing else to choose. Printer wear is always
   counted from the printer's price and lifetime; only a quote saved with the old switch off stays without it. Printer-scoped fields show helper "Saved for {model}" and have no override dot.
-  When the plates use several printers, each has its own three fields under its name and its plates; one that is not in the list has
+  A printer with the second power or the percentage set has a line under them that says what each plate used and why: "Power used: Plate 1, 120 W (PLA) · Plate 2, 210 W (ABS)
+  · Plate 3, 102 W (PLA, cold bed)". An open saved quote shows only "Average power", the one each plate was priced with.
+  When the plates use several printers, each has its own fields under its name and its plates; one that is not in the list has
   a note and "Add to my printers" in place of them.
   Summary: `Energy {energy} · Machine {depreciation+maintenance+fixed} · Failures {failure}` (zero parts omitted;
   all zero → "Not counted").
@@ -936,10 +949,11 @@ Groups (anchor ids `settings-<id>`):
    Profit (`wallet`, lime: markup with its slider), Price rounding (`ruler`, sky; each choice with an example worked out by the engine, in the user's currency), Minimum order (`target`, orange), Customer tax (`percent`, neutral), Discount
    tiers (`chart`, violet; DiscountTierEditor reused from T4.5 — import it, do not copy). What the group explains has no (i) on its field.
 4. **channels** — `ChannelEditor` (below).
-5. **printers** — the workshop's printers: a list sorted by name, each with its model, watts, price and lifetime, Badge "Current" on
+5. **printers** — the workshop's printers: a list sorted by name, each with its model, watts (both powers when it has them), price and lifetime, Badge "Current" on
    the one selected in OrcaSlicer, "Wear not counted" when its price or lifetime is missing, edit (`edit`) and remove (`trash`, undo).
    Under them, each printer that OrcaSlicer reports or a plate was sliced for and the list lacks, with "Add to my printers".
-   `+ Printer` and edit open `PrinterDialog.vue`: Name, Average power (with the suggestion), Printer price, Lifetime; then, under "How OrcaSlicer
+   `+ Printer` and edit open `PrinterDialog.vue`: Name; under "Average power" and a line that says how the plugin picks, Power with PLA and similar (with the suggestion),
+   Power with ABS and similar, and A cold bed lowers the figures entered by x %; Printer price, Lifetime; then, under "How OrcaSlicer
    recognizes it" and a line that says what it is for, Model in OrcaSlicer: a list to choose from that also takes typing
    (`modelChoices`): the models of the printers the user has in OrcaSlicer, once each whatever their nozzles, the selected one first with
    Badge "Current", and those the plates were sliced for, without the ones another printer of the list has. Nothing to offer: a text field.
@@ -1298,6 +1312,8 @@ Scope: D = default (overridable per quote), P = printer profile, S = preset, Q =
 | Key | Label key | Unit | Model | Scale / parser | Step | Min | Max | Scope |
 |---|---|---|---|---|---|---|---|---|
 | watts | field.watts | W | number W | parseScaled ×1 (1 decimal kept → W10 ×10) | 10 | 1 | 5000 | P |
+| hotWatts | field.hotWatts | W | number W | parseScaled ×1 (1 decimal kept) | 10 | 1 | 5000 | P, nullable |
+| coldBedBp | field.coldBed | % | bp | percent | 1 | 0 | 90 | P, nullable |
 | acquisitionMinor | field.printerPrice | money | minor | parseMoney | 100 major | 0 | 10^9 major | P |
 | lifetimeHours | field.lifetime | h | int | parseScaled ×1 | 100 | 0 | 200000 | P |
 | energyPerKwh | field.energy | money/kWh | text canonical | `kwhE4` (digits+2) | 0.01 major | 0 | 100 major | D, nullable |
@@ -1524,7 +1540,13 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | field.fixedFee | Fixed fee per piece | Taxa fixa por peça |
 | field.taxHelp | Percent of the sale price you pay as tax. It comes out of your price and is never printed. The tax the customer pays (VAT, GST) is set under Customer tax. | Percentual do preço de venda que você paga como imposto. Sai do seu preço e nunca é impresso. O imposto que o cliente paga fica em Imposto do cliente. |
 | field.savedForChannel | Saved for {channel} | Salvo para {channel} |
-| field.watts | Average power | Potência média |
+| field.watts | Power with PLA and similar | Potência com PLA e similares |
+| field.hotWatts | Power with ABS and similar | Potência com ABS e similares |
+| field.hotWattsHelp | Empty: the same power as with PLA. | Vazio: a mesma potência que com PLA. |
+| field.coldBed | A cold bed lowers the figures entered by x % | Mesa fria reduz x % dos dados informados |
+| field.coldBedHelp | For plates sliced with the bed at {max} °C or less. Empty: nothing is lowered. | Para placas fatiadas com a mesa a {max} °C ou menos. Vazio: nada é reduzido. |
+| machine.powerUsed | Power used | Potência usada |
+| machine.coldBed | cold bed | mesa fria |
 | field.printerPrice | Printer price | Preço da impressora |
 | field.lifetime | Lifetime | Vida útil |
 | field.savedFor | Saved for {model} | Salvo para {model} |
@@ -1852,6 +1874,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | printers.known | How OrcaSlicer recognizes it | Como o OrcaSlicer a reconhece |
 | printers.modelList | This is a list of the brands and models you have selected in OrcaSlicer. | Esta é uma lista das marcas e modelos que você tem selecionados no OrcaSlicer. |
 | printers.modelHelp | The plugin will use the cost data of the printer whose name here matches the one in the G-code. If you change the name to a custom one, make sure it appears that way in the G-code. | O plugin usará os dados de custo da impressora cujo nome descrito aqui coincida com o do G-code. Se você trocar o nome por um personalizado, confira se ele sai assim no G-code. |
+| printers.powerPick | The plugin picks one of the two from the material of each plate. PLA and similar: PLA, PETG, TPU, PVA. ABS and similar: ABS, ASA, PC, nylon (PA), PP. A plate with both kinds uses the one for ABS. | O plugin escolhe uma das duas pelo material de cada placa. PLA e similares: PLA, PETG, TPU, PVA. ABS e similares: ABS, ASA, PC, nylon (PA), PP. Uma placa com os dois tipos usa a do ABS. |
 | printers.unlisted | Not in your printers | Fora das suas impressoras |
 | printers.unlistedNote | {model} is not in your printers: its power is a suggested {watts} and its wear is not counted. | {model} não está nas suas impressoras: a potência é a sugerida, {watts}, e o desgaste não é contabilizado. |
 | printers.noWear | Wear not counted | Desgaste não contabilizado |
@@ -2124,6 +2147,7 @@ pt-BR, keyboard only for one full pass.
 - [ ] No marketplace names, presets, rate sources or "as of" dates anywhere in the UI or bundle (grep `Mercado`, `Shopee`, `Etsy`, `unverified`). Fresh settings = one "Direct" channel; channel select and comparison absent until a 2nd channel exists; comparison collapsed by default.
 - [ ] First run: Sales fee section open with Fee %, Fixed fee per piece, Tax %; edits there change the channel in Settings.
 - [ ] `?state=products`: Side and Base start loose, the lamp plate as one product. New product with 2 sides and 1 base takes both out of the loose rows, and the printed sheet has only its name.
+- [ ] `?state=power`: Printer and energy says plate 1 used 120 W (PLA), plate 2 210 W (ABS) and plate 3 102 W (PLA, cold bed).
 - [ ] Batch rows show effective and nominal discounts, visible unit costs and order totals, and a loss label only on the affected measure. Check both viewport breakpoints with the accessibility tree.
 - [ ] Minimum order fixture shows `flag.minimum` and a per-piece price raised through fees; no adjustment line on the sheet.
 - [ ] Money field with `1,234` in pt-BR at 2 digits → "Use at most 2 decimals."; JPY `12.5` → no-decimals message.

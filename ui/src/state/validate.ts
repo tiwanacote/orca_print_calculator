@@ -18,7 +18,7 @@ const orNull = (v: unknown): boolean => v === null || str(v);
 function isPlate(p: unknown): boolean {
   return isRec(p) && num(p.index) && num(p.seconds) && optBool(p.secondsKnown) && optBool(p.manual) && (p.consumption === undefined || CONSUMPTION.includes(p.consumption as string))
     && (p.machine === undefined || machine(p.machine)) && (p.printer === undefined || (isRec(p.printer) && str(p.printer.name) && [p.printer.id, p.printer.model].every(orNull)))
-    && (p.server === undefined || str(p.server)) && (p.parts === undefined || each(p.parts, (x) => str(x.key) && nums(x.pieces, x.volume) && (x.name === undefined || str(x.name))))
+    && (p.server === undefined || str(p.server)) && (p.bedTemp === undefined || num(p.bedTemp)) && (p.parts === undefined || each(p.parts, (x) => str(x.key) && nums(x.pieces, x.volume) && (x.name === undefined || str(x.name))))
     && arr(p.slots) && p.slots.every((s) => isRec(s) && num(s.n) && num(s.gramsMg) && num(s.pricePerKgMinor) && str(s.label) && str(s.key) && optBool(s.gramsKnown) && optBool(s.priceKnown)
       && (s.material == null || str(s.material)) && (s.spoolId == null || num(s.spoolId)) && optBool(s.spoolPinned)
       && (s.rate === undefined || (isRec(s.rate) && [s.rate.minor, s.rate.mg].every((n) => typeof n === "number" && Number.isSafeInteger(n) && n > 0)))

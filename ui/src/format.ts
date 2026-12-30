@@ -66,6 +66,9 @@ export function grams(g: number, locale: string): string {
 }
 
 export const watts = (w: number, locale: string): string => `${nf(locale, { maximumFractionDigits: 0 }).format(w)} W`;
+/** A printer's power, or both ("120 / 210 W") when it has one for materials like ABS. */
+export const wattsOf = (p: { watts: number; hotWatts: number | null }, locale: string): string =>
+  (p.hotWatts === null ? "" : `${nf(locale, { maximumFractionDigits: 0 }).format(p.watts)} / `) + watts(p.hotWatts ?? p.watts, locale);
 export const count = (n: number, locale: string): string => nf(locale, { maximumFractionDigits: 0 }).format(n);
 export const bytes = (n: number, locale: string): string =>
   n >= 1_048_576 ? `${nf(locale, { maximumFractionDigits: 1 }).format(n / 1_048_576)} MB` : `${nf(locale, { maximumFractionDigits: 0 }).format(Math.max(1, n / 1024))} KB`;

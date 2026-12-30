@@ -2,7 +2,7 @@
 import { BAMBU_HOST, HOST, countedPlates, plates, savedQuotes, settings, slicedOn, spooler } from "./fixtures";
 import type { HostPlate, HostState } from "../state/types";
 
-export const SCENARIO_NAMES = ["ok", "loading", "hostError", "empty", "stale", "noSpoolman", "offline", "unmatched", "impossible", "savedQuote", "firstRun", "narrow", "unknown", "imported", "legacyQuote", "parts", "partsMany", "partsMixed", "products", "printers"] as const;
+export const SCENARIO_NAMES = ["ok", "loading", "hostError", "empty", "stale", "noSpoolman", "offline", "unmatched", "impossible", "savedQuote", "firstRun", "narrow", "unknown", "imported", "legacyQuote", "parts", "partsMany", "partsMixed", "products", "printers", "power"] as const;
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
 export type Behaviour = { hang?: boolean; fail?: boolean; spoolman: "ok" | "offline" };
 export type Scenario = { state: HostState; behaviour: Behaviour };
@@ -58,6 +58,13 @@ export function buildScenario(name: ScenarioName): Scenario {
           "Snapmaker U1": { watts: 120, acquisitionMinor: 450000, lifetimeHours: 5000 },
           "printer-2": { watts: 150, acquisitionMinor: 700000, lifetimeHours: 4000, name: "Prusa back room", model: "Prusa MK4S" },
         } }),
+      }), behaviour: ok };
+    }
+    case "power": { // one printer with a power for each kind of material: a PLA plate, an ABS one and a PLA one on a cold bed
+      const on = [["PLA", 65], ["ABS", 100], ["PLA", 35]] as const;
+      return { state: base({
+        plates: countedPlates(["sides", "bases", "lamp"]).map((x, k) => ({ ...x, bedTemp: on[k]![1], slots: x.slots.map((s) => ({ ...s, preset: `Generic ${on[k]![0]} @U1`, material: on[k]![0] })) })),
+        settings: settings({ printers: { "Snapmaker U1": { watts: 120, acquisitionMinor: 450000, lifetimeHours: 5000, hotWatts: 210, coldBedBp: 1500 } } }),
       }), behaviour: ok };
     }
     case "imported":

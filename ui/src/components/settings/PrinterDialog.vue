@@ -6,12 +6,13 @@ import Dialog from "@orca-plugins/ui-foundation/src/ui/Dialog.vue";
 import { computed, watch } from "vue";
 import { t } from "../../i18n";
 import { presetFor } from "../../state/markup";
-import { listedPrinter, modelChoices, savedMachine, shownMachine, slicedFor } from "../../state/printers";
+import { COLD_BED_BP_MAX, COLD_BED_MAX, listedPrinter, modelChoices, savedMachine, shownMachine, slicedFor } from "../../state/printers";
 import { liveCurrency as currency, liveDigits as digits, store } from "../../state/store";
 import type { PrinterProfile } from "../../state/types";
 import { useDialogFocus } from "../base/dialogFocus";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
+import PercentField from "../base/PercentField.vue";
 import SelectField from "../costs/SelectField.vue";
 import { patchPrinter } from "../costs/shared";
 import { liveShop } from "./printerOps";
@@ -51,21 +52,32 @@ function focusName(): void {
   >
     <div v-if="printer && saved" class="pd">
       <TextField id="printer-name" :model-value="saved.name ?? ''" :label="t('field.name')" :placeholder="model" :maxlength="60" @update:model-value="(v) => set({ name: v })" />
-      <div class="form-grid">
-        <div>
+      <section class="pd-part" aria-labelledby="printer-power" aria-describedby="printer-power-help">
+        <h3 id="printer-power" class="oui-strong">{{ t("printer.power") }}</h3>
+        <p id="printer-power-help" class="sm oui-muted">{{ t("printers.powerPick") }}</p>
+        <div class="pd-two">
+          <div>
+            <NumberField
+              :model-value="Math.round(printer.watts * 10)" :label="t('field.watts')" :scale="10" :step="100" :min="10" :max="50000" :unit="UNIT.watt" :default-value="Math.round(match!.watts * 10)" :helper="t('printer.powerHelp')"
+              @update:model-value="(v) => v !== null && set({ watts: v / 10 })" @reset="set({ watts: null })"
+            />
+            <p class="sm oui-muted pd-sug">{{ t("printer.suggested", { watts: match!.watts, how: t(`printer.how.${match!.how}`) }) }} <span v-if="match!.estimated" class="oui-chip badge" data-tone="warn">{{ t("printer.estimated") }}</span></p>
+          </div>
           <NumberField
-            :model-value="Math.round(printer.watts * 10)" :label="t('field.watts')" :scale="10" :step="100" :min="10" :max="50000" :unit="UNIT.watt" :default-value="Math.round(match!.watts * 10)" :helper="t('printer.powerHelp')"
-            @update:model-value="(v) => v !== null && set({ watts: v / 10 })" @reset="set({ watts: null })"
+            id="printer-hot" :model-value="saved.hotWatts == null ? null : Math.round(saved.hotWatts * 10)" :label="t('field.hotWatts')" :scale="10" :step="100" :min="10" :max="50000" :unit="UNIT.watt" nullable :helper="t('field.hotWattsHelp')"
+            @update:model-value="(v) => set({ hotWatts: v === null ? null : v / 10 })"
           />
-          <p class="sm oui-muted pd-sug">{{ t("printer.suggested", { watts: match!.watts, how: t(`printer.how.${match!.how}`) }) }} <span v-if="match!.estimated" class="oui-chip badge" data-tone="warn">{{ t("printer.estimated") }}</span></p>
         </div>
+        <PercentField id="printer-cold" :model-value="saved.coldBedBp || null" :label="t('field.coldBed')" :max="COLD_BED_BP_MAX" nullable :helper="t('field.coldBedHelp', { max: COLD_BED_MAX })" @update:model-value="(v) => set({ coldBedBp: v })" />
+      </section>
+      <div class="pd-two pd-part">
         <MoneyField
           :model-value="shownMachine(saved.acquisitionMinor, presetFor(currency)?.printerMinor)" :label="t('field.printerPrice')" :digits="digits" :currency="currency" :step="major" :max="10 ** 9 * major" nullable
           @update:model-value="(v) => set({ acquisitionMinor: savedMachine(v) })"
         />
         <NumberField :model-value="shownMachine(saved.lifetimeHours, presetFor(currency)?.lifetimeHours)" :label="t('field.lifetime')" :scale="1" :step="100" :max="200000" :unit="UNIT.hours" nullable @update:model-value="(v) => set({ lifetimeHours: savedMachine(v) })" />
       </div>
-      <section class="pd-orca" aria-labelledby="printer-known" aria-describedby="printer-known-help">
+      <section class="pd-part" aria-labelledby="printer-known" aria-describedby="printer-known-help">
         <h3 id="printer-known" class="oui-strong">{{ t("printers.known") }}</h3>
         <p id="printer-known-help" class="sm oui-muted">{{ models.length ? `${t("printers.modelList")} ` : "" }}{{ t("printers.modelHelp") }}</p>
         <SelectField v-if="models.length" editable :model-value="model" :label="t('printers.model')" :options="models" data-testid="printer-model" @update:model-value="setModel" />
@@ -82,6 +94,7 @@ function focusName(): void {
 .oui-dialog.printer-dialog { width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 64px); }
 .printer-dialog .pd { display: grid; gap: var(--oui-s3); }
 .printer-dialog .pd-sug { margin: 2px 0 0; }
-.printer-dialog .pd-orca { display: grid; gap: var(--oui-s2); padding-top: var(--oui-s3); border-top: 1px solid var(--oui-border); }
-.printer-dialog .pd-orca :is(h3, p) { margin: 0; }
+.printer-dialog .pd-part { display: grid; gap: var(--oui-s2); padding-top: var(--oui-s3); border-top: 1px solid var(--oui-border); }
+.printer-dialog .pd-part > :is(h3, p) { margin: 0; }
+.printer-dialog .pd-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--oui-s3); }
 </style>

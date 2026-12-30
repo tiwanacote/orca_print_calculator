@@ -29,7 +29,7 @@ SRC = ROOT / "src"
 STATE_KEYS = {"host", "plates", "settings", "quotes", "spooler", "spoolerState", "spoolerLooked", "unreadable", "unloaded", "restored", "reset", "busy", "noLock", "exportsDir"}
 HOST_KEYS = {"projectName", "printerModel", "printerVendor", "printerPreset", "printerModels", "pluginVersion", "appLanguage"}
 PLATE_KEYS = {"index", "name", "seconds", "stale", "shape", "slicedAt", "source", "fileName", "slots", "consumption", "parts",
-              "printer"}
+              "printer", "bedTemp"}
 SLOT_KEYS = {"n", "preset", "grams", "color", "costPerKg", "notes", "material"}
 SPOOLER_KEYS = {"url", "presetToFilament", "presetToSpool"}
 FILAMENT_KEYS = {"id", "name", "vendor", "material", "price", "weight", "colorHex", "orcaPreset"}
@@ -811,6 +811,7 @@ class Capture(HostCase):
         self.slice(1, gcode_file(self.tmp))
         named = {"model": "Snapmaker U1"}
         self.assertEqual(self.events("plates")[-1]["plates"][0]["printer"], named)
+        self.assertEqual(self.events("plates")[-1]["plates"][0]["bedTemp"], 65)
         self.orca.state.update(printer={"printer_model": "Bambu Lab P1S"}, printer_name="Bambu Lab P1S 0.4 nozzle")
         self.page.on_lifecycle_event(LE.PresetSelected, ctx())
         self.assertEqual(self.events("plates")[-1]["plates"][0]["printer"], named)
@@ -818,6 +819,7 @@ class Capture(HostCase):
     def test_configless_capture_takes_the_printer_the_slice_started_with(self):
         p = self.captured(0, "; filament used [g] = 10\n")
         self.assertEqual(p["printer"], {"model": "Snapmaker U1"})
+        self.assertIsNone(p["bedTemp"])
 
     def test_configless_capture_does_not_guess_a_printer_changed_meanwhile(self):
         path = Path(self.tmp) / ".1.0.gcode"
@@ -935,7 +937,8 @@ class ImportSliced(HostCase):
 
     def test_happy_path(self):
         project = {"filament_settings_id": ["Bambu PLA Basic @BBL X1C", "Generic PETG"], "filament_cost": ["25.5", "0"],
-                   "filament_notes": ["Spoolman filament 7", ""], "printer_model": "Bambu Lab X1 Carbon"}
+                   "filament_notes": ["Spoolman filament 7", ""], "printer_model": "Bambu Lab X1 Carbon",
+                   "curr_bed_type": "Cool Plate", "cool_plate_temp_initial_layer": ["35", "60"]}
         data = sliced_3mf((FIX / "synthetic_slice_info.xml").read_text("utf-8"), project)
         res = self.cmd("import_sliced", {"name": "box.gcode.3mf", "b64": base64.b64encode(data).decode()})
         self.assertTrue(res["ok"], res)
@@ -949,6 +952,7 @@ class ImportSliced(HostCase):
                                          "costPerKg": 25.5, "notes": "Spoolman filament 7", "material": "PLA"})
         self.assertIsNone(p["slots"][1]["costPerKg"])
         self.assertEqual([x["printer"] for x in plates], [{"model": "Bambu Lab X1 Carbon"}] * 2)
+        self.assertEqual([x["bedTemp"] for x in plates], [60, 35])  # the first uses both filaments, the second only the PLA
         self.assertEqual(self.cmd("get_state")["data"]["plates"], [])  # imports are not host state
 
     def test_without_project_settings(self):
@@ -956,6 +960,7 @@ class ImportSliced(HostCase):
         p = self.cmd("import_sliced", {"name": "a.3mf", "b64": base64.b64encode(data).decode()})["data"]["plates"][0]
         slot = p["slots"][0]
         self.assertIsNone(p["printer"])  # not said: never the printer selected now
+        self.assertIsNone(p["bedTemp"])
         self.assertEqual((slot["preset"], slot["costPerKg"], slot["notes"]), ("", None, ""))
 
     def test_errors(self):

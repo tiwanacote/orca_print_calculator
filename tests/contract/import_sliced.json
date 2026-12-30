@@ -2,7 +2,7 @@
  {
   "in": {
    "args": {
-    "b64": "<1244 chars>",
+    "b64": "<1300 chars>",
     "name": "desk.gcode.3mf"
    },
    "cmd": "import_sliced",
@@ -14,6 +14,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": 60.0,
        "consumption": "known",
        "fileName": "desk.gcode.3mf",
        "index": 0,
@@ -56,6 +57,7 @@
        "stale": false
       },
       {
+       "bedTemp": 35.0,
        "consumption": "known",
        "fileName": "desk.gcode.3mf",
        "index": 1,

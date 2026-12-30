@@ -99,14 +99,14 @@ describe("M1: a saved quote's printer and channel are shown from the quote, read
     expect(S.store.draft.frozenInput).toBeNull();
     expect(price()).not.toBe(saved);
     expect(isDirty()).toBe(true);
-    expect(field(machine, "Average power").readOnly).toBe(false);
+    expect(field(machine, "Power with PLA and similar").readOnly).toBe(false);
     expect(machine.textContent).not.toMatch(/from the saved quote/i);
   });
   test("without a saved quote the fields are editable as before", async () => {
     load("ok");
     S.setSectionOpen("machine", true);
     const el = await mountC(MachineSection);
-    expect(field(el, "Average power").readOnly).toBe(false);
+    expect(field(el, "Power with PLA and similar").readOnly).toBe(false);
   });
 });
 

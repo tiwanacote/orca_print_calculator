@@ -64,6 +64,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 0,
@@ -135,6 +136,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 0,
@@ -179,6 +181,7 @@
        "stale": false
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 1,
@@ -259,6 +262,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 0,
@@ -303,6 +307,7 @@
        "stale": false
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 1,
@@ -356,6 +361,7 @@
        "stale": false
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 2,
@@ -433,6 +439,7 @@
      "noLock": [],
      "plates": [
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 0,
@@ -477,6 +484,7 @@
        "stale": false
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 1,
@@ -530,6 +538,7 @@
        "stale": false
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 2,
@@ -602,6 +611,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 0,
@@ -646,6 +656,7 @@
        "stale": true
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 1,
@@ -699,6 +710,7 @@
        "stale": true
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 2,
@@ -777,6 +789,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 0,
@@ -821,6 +834,7 @@
        "stale": true
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 1,
@@ -874,6 +888,7 @@
        "stale": false
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 2,
@@ -935,6 +950,7 @@
      "deleted": 1,
      "plates": [
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 0,
@@ -979,6 +995,7 @@
        "stale": true
       },
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 1,

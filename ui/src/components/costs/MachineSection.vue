@@ -6,7 +6,7 @@ import { computed } from "vue";
 import { intlLocale, t } from "../../i18n";
 import { money, watts } from "../../format";
 import { currency, derived, digits, store } from "../../state/store";
-import { hasWear, machineOf, savedMachine, type PlatePrinter } from "../../state/printers";
+import { COLD_BED_BP_MAX, COLD_BED_MAX, hasWear, machineOf, savedMachine, type PlatePower, type PlatePrinter } from "../../state/printers";
 import type { OverridableKey } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
@@ -32,20 +32,30 @@ const locked = computed(() => frozen.value || (!!store.draft.applied && foreignC
 /** The printers of the plates in the quote (the one selected in OrcaSlicer while there are none), each with its plates. */
 const printers = computed(() => {
   const { quoteInput, printers: on, printer } = derived.value;
-  const out = new Map<string, { p: PlatePrinter; plates: number[] }>();
+  type Row = { p: PlatePrinter; plates: number[]; used: Map<string, { power: PlatePower; plates: number[] }> };
+  const out = new Map<string, Row>();
   for (const { index } of quoteInput.plates.filter((x) => x.include)) {
     const p = on[index];
     if (!p) continue;
     const key = p.id !== null && !frozen.value ? p.id : `${p.name} ${JSON.stringify(machineOf(p))}`;
-    out.set(key, { p, plates: [...(out.get(key)?.plates ?? []), index + 1] });
+    const row: Row = out.get(key) ?? { p, plates: [], used: new Map() }, power = JSON.stringify(p.power);
+    row.plates.push(index + 1);
+    row.used.set(power, { power: p.power, plates: [...(row.used.get(power)?.plates ?? []), index + 1] });
+    out.set(key, row);
   }
-  if (!out.size) out.set("", { p: printer, plates: [] });
+  if (!out.size) out.set("", { p: printer, plates: [], used: new Map() });
   return [...out].map(([key, x]) => ({ key, ...x }));
 });
 const several = computed(() => printers.value.length > 1);
 /** The price field a "Set" shortcut goes to: the first printer whose wear is not counted. */
 const priceField = computed(() => { const own = printers.value.filter((x) => frozen.value || x.p.id !== null); return (own.find((x) => !hasWear(machineOf(x.p))) ?? own[0])?.key; });
 const onPlates = (plates: number[]): string => (plates.length === 1 ? t("plate.title", { n: plates[0]! }) : `${t("plates.title")} ${plates.join(", ")}`);
+/** The power the plugin took for each plate and why, for a printer that has more than one to choose from. */
+const powerUsed = ({ p, used }: (typeof printers.value)[number]): string | null => {
+  if (frozen.value || !used.size || (p.hotWatts === null && !p.coldBedBp)) return null;
+  const why = (x: PlatePower): string => [...x.materials, ...(x.cold ? [t("machine.coldBed")] : [])].join(", ");
+  return `${t("machine.powerUsed")}: ${[...used.values()].map((x) => `${onPlates(x.plates)}, ${watts(x.power.watts, intlLocale())}${why(x.power) ? ` (${why(x.power)})` : ""}`).join(" · ")}`;
+};
 const step = computed(() => 10 ** digits.value);
 const e = computed(() => ({ digits: digits.value + 2 }));
 
@@ -74,13 +84,24 @@ const amount = computed(() => sectionAmount("energy", "depreciation", "maintenan
   <Section id="machine" help="machine" :icon="I.zap" tone="orange" :amount="amount.amount" :partial="amount.partial" :title="t('section.machine')" :summary="summary" :open="open" :overridden="hasOverride(KEYS)" :invalid="hasProblem('costs')" @update:open="setOpen">
     <div class="form-grid">
       <FrozenNote v-if="frozen || printers.some((x) => x.p.name)" class="wide" />
-      <template v-for="{ key, p, plates } in printers" :key="key">
+      <template v-for="{ key, p, plates, used } in printers" :key="key">
         <h4 v-if="several" class="wide ph oui-strong" data-machine-printer><OuiIcon :icon="I.printer" :size="14" /><span>{{ p.name || t("header.noPrinter") }}</span><span class="oui-meta">{{ onPlates(plates) }}</span></h4>
         <template v-if="p.id !== null || frozen">
           <NumberField
-            :model-value="p.watts" :label="t('field.watts')" :scale="1" :step="10" :min="1" :max="5000" unit="W" :helper="frozen ? undefined : t('field.savedFor', { model: p.name })" :readonly="locked"
+            :model-value="p.watts" :label="t(frozen ? 'printer.power' : 'field.watts')" :scale="1" :step="10" :min="1" :max="5000" unit="W" :helper="frozen ? undefined : t('field.savedFor', { model: p.name })" :readonly="locked"
             @update:model-value="(v) => v !== null && !locked && patchPrinter(p.id!, { watts: v }, true)"
           />
+          <template v-if="!frozen">
+            <NumberField
+              :model-value="p.hotWatts" :label="t('field.hotWatts')" :scale="1" :step="10" :min="1" :max="5000" unit="W" nullable :helper="p.hotWatts === null ? t('field.hotWattsHelp') : t('field.savedFor', { model: p.name })" :readonly="locked"
+              @update:model-value="(v) => !locked && patchPrinter(p.id!, { hotWatts: v }, true)"
+            />
+            <PercentField
+              class="cold" :model-value="p.coldBedBp || null" :label="t('field.coldBed')" :max="COLD_BED_BP_MAX" nullable :helper="t('field.coldBedHelp', { max: COLD_BED_MAX })" :readonly="locked"
+              @update:model-value="(v) => !locked && patchPrinter(p.id!, { coldBedBp: v }, true)"
+            />
+            <p v-if="powerUsed({ key, p, plates, used })" class="wide sm oui-muted nomodel" data-power-used>{{ powerUsed({ key, p, plates, used }) }}</p>
+          </template>
           <MoneyField
             :id="key === priceField ? 'field-acquisitionMinor' : undefined" :model-value="p.acquisitionMinor" :label="t('field.printerPrice')" :digits="digits" :currency="currency" :step="step" :max="1e9 * step" nullable :helper="frozen ? undefined : t('field.savedFor', { model: p.name })" :readonly="locked || foreignCurrency"
             @update:model-value="(v) => !locked && !foreignCurrency && patchPrinter(p.id!, { acquisitionMinor: savedMachine(v) }, true)"
@@ -123,5 +144,6 @@ const amount = computed(() => sectionAmount("energy", "depreciation", "maintenan
 .ph { display: flex; align-items: center; gap: 6px; margin: var(--oui-s2) 0 0; }
 .unl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--oui-s2); }
 .wide { grid-column: 1 / -1; }
+.cold { grid-column: span 2; } /* its label is a sentence */
 .foot { margin-top: var(--oui-s3); padding-top: var(--oui-s2); }
 </style>

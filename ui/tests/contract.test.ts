@@ -61,7 +61,7 @@ const HostPlate = obj({
   index: num, name: nul(str), seconds: nul(num), stale: bool, shape: nul(str), slicedAt: nul(iso), consumption: oneOf("known", "zero", "missing"),
   source: oneOf("slice", "file"), fileName: nul(str), slots: list(HostSlot),
   parts: nul(list(obj({ key: str, name: str, pieces: num, volumeMm3: nul(num) }))),
-  printer: nul(obj({ model: str })),
+  printer: nul(obj({ model: str })), bedTemp: nul(num),
 });
 const SpoolerInfo = nul(obj({ url: nul(str), presetToFilament: record(num), presetToSpool: opt(record(num)) }));
 const SpoolmanData = obj({

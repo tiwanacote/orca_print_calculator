@@ -253,7 +253,7 @@ export function deriveQuote(i: DeriveInput): Derived {
       qPlates.push({ index: p.index, name: p.name ?? undefined, seconds, include: ctl(p.index).include, copies: ctl(p.index).copies, slots, ...parts.quote });
       snapshots.push({
         index: p.index, name: p.name, seconds, secondsKnown: p.seconds !== null, consumption: p.consumption ?? (p.slots.length ? "known" : "missing"),
-        ...(p.source === "manual" ? { manual: true } : {}), ...parts.snap,
+        ...(p.source === "manual" ? { manual: true } : {}), ...(typeof p.bedTemp === "number" ? { bedTemp: p.bedTemp } : {}), ...parts.snap,
         ...(server && views.some((v) => v.filamentId !== null) ? { server } : {}),
         slots: slots.map((s, k) => {
           const v = views[k]!;
@@ -326,7 +326,7 @@ export const keptCalculation = (draft: Draft): NonNullable<Draft["calculation"]>
 export function failedDerive(currency: string, draft: Draft, defaults: Defaults): Derived {
   const quoteInput = { plates: [], quantity: draft.quantity, costs: {}, setup: { ratePerHourMinor: 0, minutes: 0 }, extras: [], shipping: { mode: "customer", minor: 0 }, channels: [], targetMarginBp: 0, discountTiers: [], pretty: "none", minOrderMinor: 0 } as unknown as QuoteInput;
   return {
-    digits: safeDigits(currency), defaults, selectedChannelId: "", items: null, charged: new Set(), slotMatches: {}, snapshots: [], printer: { watts: 0, source: "default", match: null, id: null, name: "", model: null, acquisitionMinor: null, lifetimeHours: null } as unknown as Derived["printer"], printers: {},
+    digits: safeDigits(currency), defaults, selectedChannelId: "", items: null, charged: new Set(), slotMatches: {}, snapshots: [], printer: { watts: 0, source: "default", match: null, id: null, name: "", model: null, acquisitionMinor: null, lifetimeHours: null, hotWatts: null, coldBedBp: 0, power: { watts: 0, hot: false, cold: false, materials: [] } } as unknown as Derived["printer"], printers: {},
     quoteInput, result: { ok: false, problems: [{ code: "invalid_option", path: "settings" }] }, selected: null, notCounted: [], skippedChannels: [], fieldErrors: { settings: "invalid_option" },
   };
 }

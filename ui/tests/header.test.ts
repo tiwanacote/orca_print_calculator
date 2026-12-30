@@ -50,8 +50,11 @@ describe("PrinterChip", () => {
     await click(r.querySelector("button.chip"));
     const dlg = document.querySelector("[role=dialog]") as HTMLElement;
     expect(dlg.textContent).toContain("Suggested:");
-    await type(field(dlg, t("printer.power")), "165");
+    await type(field(dlg, t("field.watts")), "165");
     expect(store.settings.printers["Snapmaker U1"]?.watts).toBe(165);
+    expect(store.settings.printers["Snapmaker U1"]).not.toHaveProperty("hotWatts");
+    await type(field(dlg, t("field.hotWatts")), "240");
+    expect(store.settings.printers["Snapmaker U1"]).toMatchObject({ watts: 165, hotWatts: 240 });
     expect(store.settings.printers["Snapmaker U1"]?.acquisitionMinor).toBeNull();
   });
   test("Use suggested appears only for a saved value and resets it", async () => {

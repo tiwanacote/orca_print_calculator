@@ -63,9 +63,10 @@ function migrateChannel(c: unknown): ChannelDef | null {
 function migratePrinter(p: unknown): PrinterProfile | null {
   if (!isRec(p)) return null;
   const f = [field(p, "watts", null), field(p, "acquisitionMinor", null), field(p, "lifetimeHours", null)];
-  const names = (["name", "model"] as const).filter((k) => own(p, k) && p[k] !== undefined);
-  if (f.some((x) => x === undefined) || names.some((k) => typeof p[k] !== "string")) return null;
-  return { watts: f[0] ?? null, acquisitionMinor: f[1] ?? null, lifetimeHours: f[2] ?? null, ...Object.fromEntries(names.map((k) => [k, p[k]])) };
+  const has = <K extends string>(...keys: K[]): K[] => keys.filter((k) => own(p, k) && p[k] !== undefined);
+  const names = has("name", "model"), power = has("hotWatts", "coldBedBp"); // absent in older files, and they stay so
+  if (f.some((x) => x === undefined) || names.some((k) => typeof p[k] !== "string") || power.some((k) => field(p, k, null) === undefined)) return null;
+  return { watts: f[0] ?? null, acquisitionMinor: f[1] ?? null, lifetimeHours: f[2] ?? null, ...Object.fromEntries([...names, ...power].map((k) => [k, p[k]])) };
 }
 const migrateExtra = (e: unknown): CatalogExtra | null =>
   isRec(e) && typeof e.key === "string" && typeof e.label === "string" && natural(e.unitMinor) && natural(e.qtyE3) && (e.per === "piece" || e.per === "plate" || e.per === "order") ? { key: e.key, label: e.label, unitMinor: e.unitMinor, qtyE3: e.qtyE3, per: e.per, ...(natural(e.stockE3) && e.stockE3 >= 0 ? { stockE3: e.stockE3 } : {}) } : null;

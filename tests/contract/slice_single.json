@@ -64,6 +64,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": 65.0,
        "consumption": "known",
        "fileName": null,
        "index": 0,

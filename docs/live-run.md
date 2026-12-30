@@ -171,6 +171,9 @@ Log: `spoolman_fetch failed: <code>`. After `denied` the host runs one short (ab
 Do: change watts on the printer chip, confirm the energy cost changes, quit Orca, relaunch, open the project.
 
 See: the edited value is still there.
+Then set **Power with ABS and similar** and the cold bed percentage in Settings › Printers, and slice a PLA plate, an ABS plate and a
+PLA plate on **Cool Plate**: "Power used" under Costs › Printer and energy names the right one for each (the bed comes from
+`; first_layer_bed_temperature` in the G-code).
 Files: `<plugin data>/` holds the saved settings and quotes JSON.
 
 ### 13. Save quote, restart, reopen

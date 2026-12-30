@@ -82,7 +82,7 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 | | Out-of-date warning | When something changes after a slice, the tab marks the project "may be out of date". |
 | | Sliced file import | **Import sliced file** reads plates from a `.gcode.3mf` exported with File, Export, Export all sliced file (up to 100 MB). Imported plates stay on screen when you slice; a "New slice" notice offers "Use it". |
 | | Manual entry | **Add manual entry** (on the empty Plates panel and in its header) prices a part already printed, or a custom quote, with no sliced file: a name, the filament weight in grams, the print time in hours and minutes, how many pieces both are for, and optionally the material, a color and a price per kg. It is priced like a sliced plate (energy, wear, labour, failure, extras, fees and margin), is sold loose or goes into a product, stays when you slice, is saved with the quote, and **Edit** on its row changes or removes it, also on a reopened quote. With no price per kg, pick a Spoolman spool or type the price on the plate. |
-| | Printer power | Average watts are suggested from the printer model and marked "Estimated". Models with no entry get a generic 120 W. Your own value wins. |
+| | Printer power | Average watts are suggested from the printer model and marked "Estimated". Models with no entry get a generic 120 W. Your own value wins. Each printer takes two powers, one for PLA and similar and one for ABS and similar; the plugin picks from the material of each plate, and lowers it by a percentage you set when the bed is cold. |
 | | Your printers | List the printers of your workshop with their power, price and lifetime. OrcaSlicer says which one each plate was sliced for, and the plate pays for that one; you can change it on the plate. A printer that is not in the list uses the suggested power, without wear. |
 | | Cost sections | **Printer and energy** (power, printer price and lifetime, price per kWh, maintenance, fixed cost per print hour, failure rate), **Labor**, **Extras and accessories**, **Shipping** and **Channel fees and tax**. |
 | | Customer tax | IVA, VAT, GST or any other name, with its rate, in **Settings › Pricing**. It is added after the subtotal, on a line of its own, or your prices already include it and the sheet says how much of the total is tax. It can apply to shipping or not, and each quote can change it or leave it out ([how taxes work](#-taxes)). |
@@ -428,7 +428,7 @@ No. A quote keeps its own inputs, plates, prices and currency. Opening it later 
 <details>
 <summary>How do I get the right power for my printer?</summary>
 
-Measure a print with a smart plug: kWh divided by print hours, times 1000, is the average watts. Type that value and it replaces the estimate.
+Measure a print with a smart plug: kWh divided by print hours, times 1000, is the average watts. Type that value and it replaces the estimate. Measure a PLA print for **Power with PLA and similar** (also PETG and TPU) and an ABS one for **Power with ABS and similar** (also ASA, PC, nylon and PP). Leave the second empty if you only print the first kind. If you also use a cold bed, at 45 °C or less, enter how much less the printer draws with it, as a percentage.
 </details>
 
 <details>

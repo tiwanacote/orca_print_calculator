@@ -162,6 +162,11 @@ def _floats(raw):
     return out
 
 
+def _hottest(temps):
+    """The bed temperature in °C of a plate, from what its filaments ask for; None = not known. 0 is a bed left off."""
+    return max((t for t in temps or () if t is not None and 0 <= t <= 300), default=None)
+
+
 def _split_strings(raw):
     """`;`-separated slot strings. Quoted entries may hold `;` and use C-style escapes."""
     if raw is None:
@@ -187,7 +192,7 @@ def _split_strings(raw):
 def _config(*texts):
     """`; key = value` lines; later texts win. Header lines use `key:` so they are not caught."""
     wanted = ("printer_model", "filament_settings_id", "filament_cost", "filament_density",
-              "filament_notes", "filament_colour", "filament_type")
+              "filament_notes", "filament_colour", "filament_type", "first_layer_bed_temperature")
     found = {}
     for text in texts:
         for key, value in re.findall(r"^; (\w+) = (.*)$", text, re.M):
@@ -269,6 +274,7 @@ def parse_gcode(head, tail):
         "filament_notes": _split_strings(cfg.get("filament_notes")),
         "filament_colour": _split_strings(cfg.get("filament_colour")),
         "filament_type": _split_strings(cfg.get("filament_type")),
+        "bed_temp": _hottest(_floats(cfg.get("first_layer_bed_temperature"))),
         "flavour": flavour,
     }
 
@@ -444,9 +450,22 @@ def read_sliced_3mf(data):
         raise CoreError("bad_zip", str(exc)) from exc
 
 
+# OrcaSlicer's bed types (PrintConfig.cpp s_keys_map_BedType) -> the filament setting with the temperature for that bed.
+_BED_KEYS = {"Cool Plate": "cool_plate_temp", "Textured Cool Plate": "textured_cool_plate_temp",
+             "Supertack Plate": "supertack_plate_temp", "Engineering Plate": "eng_plate_temp",
+             "High Temp Plate": "hot_plate_temp", "Textured PEI Plate": "textured_plate_temp"}
+
+
+def bed_temp_of(fields, slots):
+    """The bed temperature of an imported plate that uses these slots (1-based). Its file says it per filament."""
+    temps = fields.get("bed_temps") or []
+    return _hottest([temps[n - 1] for n in slots if 0 < n <= len(temps)])
+
+
 def _project_fields(box):
-    """The printer model (a string) and the per-slot filament fields (lists of strings) from
-    `Metadata/project_settings.config` (JSON), keyed like `parse_gcode`. Best effort: {} when absent or unreadable."""
+    """The printer model (a string), the per-slot filament fields (lists of strings) and `bed_temps` (one per filament, on the
+    bed type of the project) from `Metadata/project_settings.config` (JSON), keyed like `parse_gcode`. Best effort: {} when
+    absent or unreadable."""
     try:
         with box.open("Metadata/project_settings.config") as fh:
             raw = fh.read(JSON_FILE_CAP + 1)
@@ -461,6 +480,8 @@ def _project_fields(box):
         return [v if isinstance(v, str) else "" for v in value] if isinstance(value, list) else None
 
     costs = strings("filament_cost")
+    bed = cfg.get("curr_bed_type")
+    beds = strings(f"{_BED_KEYS[bed]}_initial_layer") if isinstance(bed, str) and bed in _BED_KEYS else None
     return {
         "printer_model": (model.strip() or None) if isinstance(model := cfg.get("printer_model"), str) else None,
         "filament_presets": strings("filament_settings_id"),
@@ -468,6 +489,7 @@ def _project_fields(box):
         "filament_notes": strings("filament_notes"),
         "filament_colour": strings("filament_colour"),
         "filament_type": strings("filament_type"),
+        "bed_temps": [_num(v) for v in beds] if beds is not None else None,
     }
 
 

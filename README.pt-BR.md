@@ -82,7 +82,7 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 | | Aviso de desatualizado | Quando algo muda depois de um fatiamento, a aba marca o projeto como "pode estar desatualizado". |
 | | Importar arquivo fatiado | **Importar arquivo fatiado** lê as mesas de um `.gcode.3mf` exportado em Arquivo, Exportar, Exportar todos os arquivos fatiados (até 100 MB). As mesas importadas continuam na tela quando você fatia; um aviso de "Novo fatiamento" oferece "Usar". |
 | | Entrada manual | **Adicionar entrada manual** (no painel Placas vazio e no cabeçalho dele) orça uma peça já impressa, ou um orçamento personalizado, sem arquivo fatiado: um nome, o peso do filamento em gramas, o tempo de impressão em horas e minutos, de quantas peças são os dois e, se quiser, o material, uma cor e um preço por kg. Ela é calculada como uma mesa fatiada (energia, desgaste, mão de obra, falhas, extras, taxas e margem), é vendida avulsa ou entra em um produto, continua na tela quando você fatia, é salva com o orçamento, e **Editar** na linha dela altera ou remove a entrada, também em um orçamento reaberto. Sem preço por kg, escolha um carretel do Spoolman ou informe o preço na mesa. |
-| | Potência da impressora | Os watts médios são sugeridos pelo modelo da impressora, com o selo "Estimado". Modelos sem entrada recebem 120 W genéricos. O seu valor prevalece. |
+| | Potência da impressora | Os watts médios são sugeridos pelo modelo da impressora, com o selo "Estimado". Modelos sem entrada recebem 120 W genéricos. O seu valor prevalece. Cada impressora aceita duas potências, uma para PLA e similares e outra para ABS e similares; o plugin escolhe pelo material de cada mesa fatiada e a reduz em uma porcentagem definida por você quando a mesa aquecida está fria. |
 | | Suas impressoras | Liste as impressoras da sua oficina com potência, preço e vida útil. O OrcaSlicer informa para qual delas cada mesa foi fatiada, e a mesa paga por essa; dá para trocar na própria mesa. Uma impressora fora da lista usa a potência sugerida, sem desgaste. |
 | | Seções de custo | **Impressora e energia** (potência, preço e vida útil da impressora, preço do kWh, manutenção, custo fixo por hora de impressão, taxa de falha), **Mão de obra**, **Extras e acessórios**, **Frete** e **Taxas do canal e imposto**. |
 | | Imposto do cliente | ICMS, ISS, IVA ou outro nome, com a alíquota, em **Ajustes › Preço**. Ele é somado depois do subtotal, em uma linha própria, ou seus preços já o incluem e a folha diz quanto do total é imposto. Pode valer ou não para o frete, e cada orçamento pode mudá-lo ou ficar sem ele ([como funcionam os impostos](#-impostos)). |
@@ -428,7 +428,7 @@ Não. O orçamento guarda os próprios dados, mesas, preços e moeda. Ao abrir d
 <details>
 <summary>Como descubro a potência certa da minha impressora?</summary>
 
-Meça uma impressão com uma tomada inteligente: kWh dividido pelas horas de impressão, vezes 1000, dá os watts médios. Digite esse valor e ele substitui a estimativa.
+Meça uma impressão com uma tomada inteligente: kWh dividido pelas horas de impressão, vezes 1000, dá os watts médios. Digite esse valor e ele substitui a estimativa. Meça uma impressão em PLA para **Potência com PLA e similares** (também PETG e TPU) e uma em ABS para **Potência com ABS e similares** (também ASA, PC, nylon e PP). Deixe a segunda vazia se você só imprime o primeiro tipo. Se também usa a mesa fria, a 45 °C ou menos, informe em porcentagem quanto a impressora consome a menos com ela.
 </details>
 
 <details>

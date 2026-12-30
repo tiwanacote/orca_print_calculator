@@ -61,6 +61,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": null,
        "consumption": "missing",
        "fileName": null,
        "index": 0,
@@ -101,6 +102,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": null,
        "consumption": "missing",
        "fileName": null,
        "index": 0,
@@ -117,6 +119,7 @@
        "stale": false
       },
       {
+       "bedTemp": null,
        "consumption": "zero",
        "fileName": null,
        "index": 1,
@@ -157,6 +160,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": null,
        "consumption": "missing",
        "fileName": null,
        "index": 0,
@@ -173,6 +177,7 @@
        "stale": false
       },
       {
+       "bedTemp": null,
        "consumption": "zero",
        "fileName": null,
        "index": 1,
@@ -189,6 +194,7 @@
        "stale": false
       },
       {
+       "bedTemp": null,
        "consumption": "missing",
        "fileName": null,
        "index": 2,
@@ -229,6 +235,7 @@
     "data": {
      "plates": [
       {
+       "bedTemp": null,
        "consumption": "missing",
        "fileName": null,
        "index": 0,
@@ -245,6 +252,7 @@
        "stale": false
       },
       {
+       "bedTemp": null,
        "consumption": "zero",
        "fileName": null,
        "index": 1,
@@ -261,6 +269,7 @@
        "stale": false
       },
       {
+       "bedTemp": null,
        "consumption": "missing",
        "fileName": null,
        "index": 2,
@@ -277,6 +286,7 @@
        "stale": false
       },
       {
+       "bedTemp": null,
        "consumption": "known",
        "fileName": null,
        "index": 3,

@@ -62,6 +62,7 @@ class ParseGcodeOrca(unittest.TestCase):
         self.assertEqual(r["slots"][2]["grams"], 1.05)
         self.assertEqual(r["filament_cost"], [83.1, 83.1, 83.1, 20.0])
         self.assertEqual(r["filament_density"], [1.24] * 4)
+        self.assertEqual(r["bed_temp"], 65)
         self.assertEqual(r["filament_notes"], ["", "", "", ""])
         self.assertEqual(r["filament_colour"], ["#FFFFFF", "#000000", "#0000FF", "#080A0D"])
         self.assertEqual(r["filament_type"], ["PLA"] * 4)
@@ -130,6 +131,12 @@ class ParseGcodeBbl(unittest.TestCase):
         self.assertEqual(self.r["total_grams"], 18.59)
         self.assertEqual(self.r["printer_model"], "Bambu Lab X1 Carbon")
         self.assertEqual(self.r["filament_cost"], [25.5, 30.0])
+
+    def test_bed_temperature(self):
+        self.assertIsNone(self.r["bed_temp"])  # not said: never taken for a cold bed
+        for line, temp in (("35", 35), ("0", 0), ("40,65", 65), ("nil", None), ("-5", None), ("nan", None), ("9999", None)):
+            with self.subTest(line=line):
+                self.assertEqual(core.parse_gcode(f"; first_layer_bed_temperature = {line}\n", "")["bed_temp"], temp)
 
     def test_quoted_values_with_separator_and_escape(self):
         self.assertEqual(self.r["filament_presets"],
@@ -312,12 +319,26 @@ class SliceInfo(unittest.TestCase):
         got = core.read_sliced_3mf(self.zip_with({"Metadata/project_settings.config": json.dumps(cfg)}))[1]
         self.assertEqual(got, {"printer_model": None,
                                "filament_presets": ["A @X", "B"], "filament_cost": [25.5, None],
-                               "filament_notes": ["n", ""], "filament_colour": None, "filament_type": ["PLA", "PETG"]})
+                               "filament_notes": ["n", ""], "filament_colour": None, "filament_type": ["PLA", "PETG"],
+                               "bed_temps": None})
 
     def test_project_printer(self):
         for said, model in ((" Bambu Lab P1S ", "Bambu Lab P1S"), (" ", None), (["odd"], None)):
             got = core.read_sliced_3mf(self.zip_with({"Metadata/project_settings.config": json.dumps({"printer_model": said})}))[1]
             self.assertEqual(got["printer_model"], model)
+
+    def test_project_bed(self):
+        """The temperature of a plate: the hottest its filaments ask for on the project's bed type."""
+        def temp(bed, slots=(1, 2), **more):
+            cfg = {"curr_bed_type": bed, "cool_plate_temp_initial_layer": ["35", "0", "60"],
+                   "textured_plate_temp_initial_layer": ["55", "80", "x"], **more}
+            fields = core.read_sliced_3mf(self.zip_with({"Metadata/project_settings.config": json.dumps(cfg)}))[1]
+            return core.bed_temp_of(fields, slots)
+        self.assertEqual([temp("Cool Plate"), temp("Textured PEI Plate"), temp("Textured PEI Plate", (1,))], [35, 80, 55])
+        for got in (temp("Textured PEI Plate", (3,)), temp("Textured PEI Plate", (9, 0)), temp("Cool Plate", ()), temp("New Plate"),
+                    temp(["odd"]), temp(None), temp("High Temp Plate"), temp("Cool Plate", cool_plate_temp_initial_layer="35"),
+                    core.bed_temp_of({}, (1,))):
+            self.assertIsNone(got)
 
     def test_project_filaments_best_effort(self):
         fields = lambda files: core.read_sliced_3mf(self.zip_with(files))[1]  # noqa: E731

@@ -256,14 +256,13 @@ def parse_gcode(head, tail):
     total_grams = _num(total.group(1)) if total else (
         round(sum(grams), 2) if grams and all(g is not None and g >= 0 for g in grams) else None)
     cfg = _config(head, tail)
-    model = cfg.get("printer_model", "").strip()
     return {
         "seconds": seconds,
         "model_seconds": model_seconds,
         "slots": slots,
         "consumption": "missing" if total and total_grams is None else consumption_state(slots, total_grams, grams),
         "total_grams": total_grams,
-        "printer_model": model or None,
+        "printer_model": cfg.get("printer_model", "").strip() or None,
         "filament_presets": _split_strings(cfg.get("filament_settings_id")),
         "filament_cost": _floats(cfg.get("filament_cost")),
         "filament_density": _floats(cfg.get("filament_density")),
@@ -436,18 +435,18 @@ def _slice_info(box):
 
 
 def read_sliced_3mf(data):
-    """Bytes of a `.gcode.3mf` -> (plates, project filament fields), opening the zip once, in memory.
+    """Bytes of a `.gcode.3mf` -> (plates, project fields), opening the zip once, in memory.
     Missing slice_info -> no plates; project fields are best effort. Raises CoreError."""
     try:
         with _open_zip(data) as box:
-            return _slice_info(box), _project_filaments(box)
+            return _slice_info(box), _project_fields(box)
     except _ZIP_ERRORS as exc:
         raise CoreError("bad_zip", str(exc)) from exc
 
 
-def _project_filaments(box):
-    """Per-slot filament fields from `Metadata/project_settings.config` (JSON, lists of strings), keyed like
-    `parse_gcode`. Best effort: {} when absent or unreadable."""
+def _project_fields(box):
+    """The printer model (a string) and the per-slot filament fields (lists of strings) from
+    `Metadata/project_settings.config` (JSON), keyed like `parse_gcode`. Best effort: {} when absent or unreadable."""
     try:
         with box.open("Metadata/project_settings.config") as fh:
             raw = fh.read(JSON_FILE_CAP + 1)
@@ -463,6 +462,7 @@ def _project_filaments(box):
 
     costs = strings("filament_cost")
     return {
+        "printer_model": (model.strip() or None) if isinstance(model := cfg.get("printer_model"), str) else None,
         "filament_presets": strings("filament_settings_id"),
         "filament_cost": [_num(v) for v in costs] if costs is not None else None,
         "filament_notes": strings("filament_notes"),

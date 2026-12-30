@@ -55,12 +55,13 @@ const obj = (shape: Record<string, Check>): Check => (v, at, e) => {
 };
 const record = (c: Check): Check => (v, at, e) => { if (!isObj(v)) e.push(`${at}: object expected`); else for (const [k, x] of Object.entries(v)) c(x, `${at}.${k}`, e); };
 
-const HostInfo = obj({ projectName: nul(str), printerModel: nul(str), printerVendor: nul(str), printerPreset: opt(nul(str)), pluginVersion: str, appLanguage: opt(nul(str)) });
+const HostInfo = obj({ projectName: nul(str), printerModel: nul(str), printerVendor: nul(str), printerPreset: opt(nul(str)), printerModels: opt(list(str)), pluginVersion: str, appLanguage: opt(nul(str)) });
 const HostSlot = obj({ n: num, preset: str, grams: nul(num), color: nul(hex), costPerKg: nul(num), notes: str, material: nul(str) });
 const HostPlate = obj({
   index: num, name: nul(str), seconds: nul(num), stale: bool, shape: nul(str), slicedAt: nul(iso), consumption: oneOf("known", "zero", "missing"),
   source: oneOf("slice", "file"), fileName: nul(str), slots: list(HostSlot),
   parts: nul(list(obj({ key: str, name: str, pieces: num, volumeMm3: nul(num) }))),
+  printer: nul(obj({ model: str })),
 });
 const SpoolerInfo = nul(obj({ url: nul(str), presetToFilament: record(num), presetToSpool: opt(record(num)) }));
 const SpoolmanData = obj({
@@ -189,7 +190,7 @@ describe("boot through get_state", () => {
     expect(S.store.settings.onboarded).toBe(false);
     expect(S.store.quotes).toEqual([]);
     expect(S.store.spooler).toBeNull();
-    expect(S.store.host).toEqual({ projectName: "Desk organizer", printerModel: "Snapmaker U1", printerVendor: "Snapmaker", printerPreset: "Snapmaker U1 (0.4 nozzle)", pluginVersion: "0.0.0-dev", appLanguage: null });
+    expect(S.store.host).toEqual({ projectName: "Desk organizer", printerModel: "Snapmaker U1", printerVendor: "Snapmaker", printerPreset: "Snapmaker U1 (0.4 nozzle)", printerModels: ["Prusa MK4S", "Snapmaker U1"], pluginVersion: "0.0.0-dev", appLanguage: null });
     expect(r.unanswered).toEqual([]); // no Spoolman URL yet: no fetch
   });
   test("saved settings + quotes + Spooler round-trip; Spoolman data loads", async () => {

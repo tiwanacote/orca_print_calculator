@@ -63,6 +63,7 @@ export function manualSnapshot(index: number, e: ManualEntry, prev?: PlateSnapsh
     : { key: `local:${index}:0`, pricePerKgMinor: e.priceMinor ?? 0, source: e.priceMinor ? "manual" as const : "none" as const, priceSource: e.priceMinor ? "manual" as const : undefined };
   return {
     index, name: clean(e.name) || null, seconds: e.seconds, secondsKnown: true, consumption: e.grams > 0 ? "known" : "zero", manual: true,
+    ...(prev?.printer ? { printer: prev.printer } : {}), ...(prev?.machine ? { machine: prev.machine } : {}),
     parts: [{ key: partKey(prev), name: clean(e.name), pieces: e.pieces, volume: 0 }],
     slots: e.grams > 0 ? [{
       n: 1, label: "", gramsMg: Math.round(e.grams * 1000), color: e.color, material: clean(e.material) || null,

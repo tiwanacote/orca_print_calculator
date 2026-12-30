@@ -2,7 +2,7 @@
  {
   "in": {
    "args": {
-    "b64": "<1212 chars>",
+    "b64": "<1244 chars>",
     "name": "desk.gcode.3mf"
    },
    "cmd": "import_sliced",
@@ -26,6 +26,9 @@
          "volumeMm3": null
         }
        ],
+       "printer": {
+        "model": "Bambu Lab X1 Carbon"
+       },
        "seconds": 4180,
        "shape": null,
        "slicedAt": null,
@@ -58,6 +61,9 @@
        "index": 1,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Bambu Lab X1 Carbon"
+       },
        "seconds": 600,
        "shape": null,
        "slicedAt": null,

@@ -10,6 +10,9 @@ const input = (over: Partial<DeriveInput> = {}): DeriveInput => {
   return { settings: s, draft: newDraft(s), plates: plates(), host: HOST, spoolman: spoolman(), spooler: spooler(), currency: "BRL", ...over };
 };
 
+/** The fixture's printer, in the shop's list with nothing typed yet. */
+const LISTED: Settings["printers"] = { "Snapmaker U1": { watts: null, acquisitionMinor: null, lifetimeHours: null } };
+
 describe("deriveQuote: host plates to engine input", () => {
   test("ok fixture prices on the selected channel", () => {
     const d = deriveQuote(input());
@@ -197,22 +200,22 @@ describe("price sources and not-counted items", () => {
     const pla = deriveQuote(input({ settings: settings({ manualPrices: { "Generic PLA @U1": 1 } }) })).slotMatches[0]![0]!;
     expect(pla.source).toBe("spooler");
   });
-  test("no built-in values: energy and labor are listed; a known currency still has printer wear", () => {
-    const s = defaultSettings("BRL", "Direct");
+  test("no built-in values: energy and labor are listed; a listed printer has the starting wear of a known currency", () => {
+    const s = { ...defaultSettings("BRL", "Direct"), printers: LISTED };
     const d = deriveQuote(input({ settings: s, draft: newDraft(s) }));
     expect(d.notCounted.map((n) => n.kind)).toEqual(["energy", "labor"]);
     expect(deriveQuote(input({ settings: s, draft: newDraft(s), currency: "JPY" })).notCounted.map((n) => n.kind)).toEqual(["energy", "labor", "wear"]);
   });
   test("built-in values for BRL: nothing left out, printer R$5.000 over 5.000 h, 100% markup", () => {
     const s = defaultSettings(null, "Direct", "BRL");
-    const d = deriveQuote(input({ settings: { ...s, printers: {} }, draft: newDraft(s) }));
+    const d = deriveQuote(input({ settings: { ...s, printers: LISTED }, draft: newDraft(s) }));
     expect(d.notCounted).toEqual([]);
     expect(d.quoteInput.costs.machine).toMatchObject({ acquisitionCents: 500000, lifetimeHours: 5000 });
     expect([s.defaults.energyPerKwh, s.defaults.laborPerHourMinor, d.quoteInput.targetMarginBp]).toEqual(["0.95", 3000, 5000]);
   });
   test("wear is always counted: a settings file from when it could be switched off changes nothing", () => {
-    const s = defaultSettings(null, "Direct", "BRL");
-    const old = mergeSettings({ defaults: { ...s.defaults, depreciationEnabled: false } } as never, s);
+    const s = { ...defaultSettings(null, "Direct", "BRL"), printers: LISTED };
+    const old = mergeSettings({ defaults: { ...s.defaults, depreciationEnabled: false }, printers: LISTED } as never, s);
     expect("depreciationEnabled" in old.defaults).toBe(false);
     const wear = (settings: typeof s) => { const r = deriveQuote(input({ settings, draft: newDraft(settings) })).result; return r.ok && r.lines.find((l) => l.id === "depreciation")!.perPiece; };
     expect(wear(old)).toBeGreaterThan(0);

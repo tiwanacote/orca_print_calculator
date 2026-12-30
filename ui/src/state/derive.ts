@@ -5,11 +5,11 @@ import { materialRate, minorPerKg } from "../engine/costs";
 import { pricedPlates } from "../engine/items";
 import { decimalString } from "../format";
 import { inventoryRate, matchSlot, type SpoolmanFilament } from "../engine/match";
-import { resolveWatts, type ResolvedWatts } from "../engine/printerMatch";
-import { CALC_VERSION, FAILURE_RATE_CALC, LEGACY_CALC, RATE_ON_COST, type ChannelQuote, type FailureRule, type QuoteChannel, type QuoteInput, type QuotePlate, type QuoteResult, type QuoteSlot } from "../engine/quote";
+import { CALC_VERSION, FAILURE_RATE_CALC, LEGACY_CALC, RATE_ON_COST, type ChannelQuote, type FailureRule, type QuoteChannel, type QuoteInput, type QuoteMachine, type QuotePlate, type QuoteResult, type QuoteSlot } from "../engine/quote";
 import { draftEstimate } from "./validate";
 import { snapshotGaps } from "./completeness";
-import { marginOf, markupTarget, presetFor } from "./markup";
+import { marginOf, markupTarget } from "./markup";
+import { frozenPrinter, hasWear, machineOf, platePrinter, sameMachine, selectedPrinter, type PlatePrinter } from "./printers";
 import { inventoryServer, sameServer } from "./server";
 import { countedParts, plateParts, quoteRows, toItems, type RowPlate, type Rows } from "./items";
 import { NO_TAX } from "./tax";
@@ -29,7 +29,9 @@ export type Derived = {
   charged: ReadonlySet<number>;
   slotMatches: Record<number, SlotMatchView[]>;
   snapshots: PlateSnapshot[];
-  printer: ResolvedWatts & { model: string | null };
+  /** The printer selected in OrcaSlicer, and the one each plate (by index) is priced with. */
+  printer: PlatePrinter;
+  printers: Record<number, PlatePrinter>;
   quoteInput: QuoteInput; result: QuoteResult; selected: ChannelQuote | null;
   notCounted: NotCounted[]; skippedChannels: ChannelDef[];
   fieldErrors: Record<string, string>;
@@ -179,46 +181,26 @@ function channelsFor(i: DeriveInput, selectedId: string): { list: QuoteChannel[]
 
 const shippingOf = (s: Defaults["shipping"]): QuoteInput["shipping"] => (s.mode === "absorbed" ? { mode: "absorbed", minor: s.minor } : { mode: "customer", minor: s.mode === "none" ? 0 : s.minor });
 
-/**
- * A printer price or lifetime the user cleared. null in a profile means "never set" (the starting value for the currency
- * applies; older files and a profile made by editing the watts hold null), so a cleared field is saved as 0, which prices
- * no wear either way (CALC-008).
- */
-export const CLEARED = 0;
-/** The value a printer price or lifetime field shows: empty when cleared, else the saved one, else the starting value. */
-export const shownMachine = (saved: number | null | undefined, start: number | null | undefined): number | null =>
-  saved === CLEARED ? null : saved ?? start ?? null;
-/** What a printer price or lifetime field saves: a cleared field is CLEARED, never null (that would bring the starting value back). */
-export const savedMachine = (v: number | null): number => v ?? CLEARED;
-
-/** Printer price and lifetime: the saved profile, else the built-in value for the currency, else not set (also when cleared). */
-export function machineOf(i: Pick<DeriveInput, "host" | "settings" | "currency">): { acquisitionMinor: number | null; lifetimeHours: number | null } {
-  const profile = i.host.printerModel ? i.settings.printers[i.host.printerModel] : undefined;
-  const preset = profile || i.host.printerModel ? presetFor(i.currency) : null; // no printer, no fields to edit it: nothing hidden is charged
-  return { acquisitionMinor: shownMachine(profile?.acquisitionMinor, preset?.printerMinor), lifetimeHours: shownMachine(profile?.lifetimeHours, preset?.lifetimeHours) };
-}
-
-function costsOf(i: DeriveInput, d: Defaults, digits: number, watts: number): QuoteInput["costs"] {
-  const m = machineOf(i);
+function costsOf(i: DeriveInput, d: Defaults, digits: number, machine: QuoteMachine): QuoteInput["costs"] {
   return {
-    machine: { wattsW10: Math.round(watts * 10), acquisitionCents: m.acquisitionMinor ?? 0, lifetimeHours: Math.round(m.lifetimeHours ?? 0) },
+    machine,
     kwhE4: (d.energyPerKwh === null ? null : kwhE4(d.energyPerKwh, digits)) ?? 0,
     failure: { bp: d.failureBp, ...failureRuleOf(i.draft) },
-    depreciationEnabled: true, // a printer with a price and a lifetime always charges its wear
+    // a printer with a price and a lifetime always charges its wear; a quote saved with wear switched off stays so
+    depreciationEnabled: i.draft.frozenInput?.costs.depreciationEnabled ?? true,
     maintenancePerHourCents: d.maintenancePerHourMinor,
     labor: { perHourCents: d.laborPerHourMinor ?? 0, minutes: d.laborMinutes },
     fixedCostPerPrintHourCents: d.fixedPerPrintHourMinor,
   };
 }
 
-function notCountedOf(i: DeriveInput, d: Defaults, snapshots: readonly PlateSnapshot[], fi: QuoteInput | null, charged: ReadonlySet<number>): NotCounted[] {
+function notCountedOf(q: QuoteInput, d: Defaults, snapshots: readonly PlateSnapshot[], fi: QuoteInput | null, charged: ReadonlySet<number>): NotCounted[] {
   const out: NotCounted[] = [];
-  // A saved quote cannot tell "not set" from an explicit 0, so it raises no energy or labor flag; its wear flag reads its own frozen printer.
+  // A saved quote cannot tell "not set" from an explicit 0, so it raises no energy or labor flag; its wear flag reads its own frozen printers.
   if (!fi && d.energyPerKwh === null) out.push({ kind: "energy" });
   if (!fi && d.laborPerHourMinor === null) out.push({ kind: "labor" });
-  const p = machineOf(i);
-  const hasWear = fi ? !!fi.costs.machine.acquisitionCents && !!fi.costs.machine.lifetimeHours : !!p.acquisitionMinor && !!p.lifetimeHours;
-  if (!hasWear && fi?.costs.depreciationEnabled !== false) out.push({ kind: "wear" });
+  const paid = q.plates.filter((p) => charged.has(p.index)).map((p) => p.machine ?? q.costs.machine);
+  if (q.costs.depreciationEnabled && !(paid.length ? paid : [q.costs.machine]).every(hasWear)) out.push({ kind: "wear" });
   for (const sp of snapshots) {
     if (!charged.has(sp.index)) continue;
     for (const g of snapshotGaps(sp)) { // an unpriced slot is its own flag (slotsWithoutPrice)
@@ -255,7 +237,8 @@ export function deriveQuote(i: DeriveInput): Derived {
       slotMatches[p.index] = frozenViews(p, digits, i, server);
       const parts = partsOf(p);
       qPlates.push({ index: p.index, name: p.name ?? undefined, seconds: p.seconds, include: ctl(p.index).include, copies: ctl(p.index).copies,
-        slots: p.slots.map(({ n, label, key, gramsMg, pricePerKgMinor, rate }) => ({ n, label, key, gramsMg, pricePerKgMinor, ...(rate ? { rate } : {}) })), ...parts.quote }); // same key order as toQuoteSlot
+        slots: p.slots.map(({ n, label, key, gramsMg, pricePerKgMinor, rate }) => ({ n, label, key, gramsMg, pricePerKgMinor, ...(rate ? { rate } : {}) })), ...parts.quote, // same key order as toQuoteSlot
+        ...(fi && p.machine ? { machine: p.machine } : {}) });
       snapshots.push(parts.snap.parts && JSON.stringify(parts.snap.parts) !== JSON.stringify(p.parts) ? { ...p, ...parts.snap } : p);
     }
   } else {
@@ -282,12 +265,24 @@ export function deriveQuote(i: DeriveInput): Derived {
     }
   }
 
+  // Each plate pays for the printer it was sliced for. The quote's own is the first plate's; a plate on another one says so.
+  const printer = selectedPrinter(i), printers: Record<number, PlatePrinter> = {};
+  if (fi) for (const p of snapshots) printers[p.index] = frozenPrinter(p.machine ?? fi.costs.machine, p.printer);
+  else for (const p of frozen ?? i.plates) printers[p.index] = byPlates ? printer : platePrinter(i, p, i.draft.plates[p.index]); // a quote from before items has one printer
+  const first = qPlates.find((p) => p.include) ?? qPlates[0];
+  const machine = fi ? fi.costs.machine : machineOf(first ? printers[first.index]! : printer);
+  if (!fi && !byPlates) {
+    qPlates.forEach((q, k) => {
+      const { machine: _was, ...snap } = snapshots[k]!, on = printers[q.index]!, own = machineOf(on), more = sameMachine(own, machine) ? {} : { machine: own };
+      Object.assign(q, more);
+      snapshots[k] = { ...snap, ...(on.name ? { printer: { id: on.id, name: on.name, model: (frozen ?? i.plates)[k]!.printer?.model ?? null } } : {}), ...more };
+    });
+  }
+
   const have = fi ? fi.channels : i.settings.channels;
   const known = (id: string) => have.some((c) => c.id === id);
   const selectedChannelId = known(i.draft.channelId) ? i.draft.channelId : !fi && known(i.settings.defaultChannelId) ? i.settings.defaultChannelId : (have[0]?.id ?? "");
   const { list, skipped } = fi ? { list: fi.channels, skipped: [] as ChannelDef[] } : channelsFor(i, selectedChannelId);
-  const saved = Object.fromEntries(Object.entries(i.settings.printers).flatMap(([k, v]) => (v.watts ? [[k, { watts: v.watts }]] : [])));
-  const printer = { ...resolveWatts(i.host.printerModel ?? "", i.host.printerVendor ?? undefined, saved), model: i.host.printerModel };
   const labor = setupRate(defaults);
   const items = byPlates ? null : quoteRows(counted, i.draft, i.settings.quoteStart ?? "product");
 
@@ -295,7 +290,7 @@ export function deriveQuote(i: DeriveInput): Derived {
     ...calculationOf(i.draft),
     plates: qPlates,
     ...(items ? { mode: "items" as const, items: toItems(items.rows), unitsPerSet: 1, quantity: 1 } : { unitsPerSet: i.draft.unitsPerSet, quantity: i.draft.quantity }),
-    costs: fi ? { ...costsOf(i, defaults, digits, printer.watts), machine: fi.costs.machine, depreciationEnabled: fi.costs.depreciationEnabled /* one saved with wear switched off stays so */ } : costsOf(i, defaults, digits, printer.watts),
+    costs: costsOf(i, defaults, digits, machine),
     setup: { ratePerHourMinor: labor, minutes: defaults.setupMinutes },
     extras: i.draft.extras, shipping: shippingOf(defaults.shipping),
     channels: list, targetMarginBp: defaults.targetMarkupBp === undefined ? defaults.targetMarginBp : marginOf(defaults.targetMarkupBp),
@@ -306,9 +301,9 @@ export function deriveQuote(i: DeriveInput): Derived {
   };
   const result = run(quoteInput), charged = pricedPlates(quoteInput);
   return {
-    digits, defaults, selectedChannelId, items, charged, slotMatches, snapshots, printer, quoteInput, result,
+    digits, defaults, selectedChannelId, items, charged, slotMatches, snapshots, printer, printers, quoteInput, result,
     selected: result.ok ? (result.channels.find((c) => c.id === selectedChannelId) ?? null) : null,
-    notCounted: notCountedOf(i, defaults, snapshots, fi, charged), skippedChannels: skipped,
+    notCounted: notCountedOf(quoteInput, defaults, snapshots, fi, charged), skippedChannels: skipped,
     fieldErrors: result.ok ? {} : Object.fromEntries(result.problems.map((p) => [p.path, p.code])),
   };
 }
@@ -331,7 +326,7 @@ export const keptCalculation = (draft: Draft): NonNullable<Draft["calculation"]>
 export function failedDerive(currency: string, draft: Draft, defaults: Defaults): Derived {
   const quoteInput = { plates: [], quantity: draft.quantity, costs: {}, setup: { ratePerHourMinor: 0, minutes: 0 }, extras: [], shipping: { mode: "customer", minor: 0 }, channels: [], targetMarginBp: 0, discountTiers: [], pretty: "none", minOrderMinor: 0 } as unknown as QuoteInput;
   return {
-    digits: safeDigits(currency), defaults, selectedChannelId: "", items: null, charged: new Set(), slotMatches: {}, snapshots: [], printer: { watts: 0, source: "default", match: null, model: null } as unknown as Derived["printer"],
+    digits: safeDigits(currency), defaults, selectedChannelId: "", items: null, charged: new Set(), slotMatches: {}, snapshots: [], printer: { watts: 0, source: "default", match: null, id: null, name: "", model: null, acquisitionMinor: null, lifetimeHours: null } as unknown as Derived["printer"], printers: {},
     quoteInput, result: { ok: false, problems: [{ code: "invalid_option", path: "settings" }] }, selected: null, notCounted: [], skippedChannels: [], fieldErrors: { settings: "invalid_option" },
   };
 }

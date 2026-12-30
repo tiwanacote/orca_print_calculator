@@ -2,7 +2,7 @@
 import type { ChannelDef } from "../engine/channels";
 import type { Lang } from "../i18n";
 import type { MatchSource, SlotOverride, SpoolmanFilament, SpoolmanSpool } from "../engine/match";
-import type { ChannelQuote, DiscountTier, FailureRule, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax } from "../engine/quote";
+import type { ChannelQuote, DiscountTier, FailureRule, PrettyMode, QuoteExtra, QuoteInput, QuoteMachine, QuoteResult, QuoteSlot, QuoteTax } from "../engine/quote";
 
 export type { ChannelDef, DiscountTier, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax, SlotOverride };
 
@@ -10,8 +10,9 @@ export type View = "calc" | "quotes" | "stock" | "settings";
 export type { Lang };
 export type ShippingMode = "none" | "customer" | "absorbed"; // "none" maps to engine {mode:"customer", minor:0}
 
-/** `printerPreset`: the selected printer preset's name (absent from an older host): spool picks are kept per printer preset and slot. */
-export type HostInfo = { projectName: string | null; printerModel: string | null; printerVendor: string | null; printerPreset?: string | null; pluginVersion: string; appLanguage?: string | null };
+/** `printerPreset`: the selected printer preset's name (absent from an older host): spool picks are kept per printer preset and slot.
+ *  `printerModels`: the models of the printers the user has in OrcaSlicer (absent from an older host). */
+export type HostInfo = { projectName: string | null; printerModel: string | null; printerVendor: string | null; printerPreset?: string | null; printerModels?: string[]; pluginVersion: string; appLanguage?: string | null };
 export type HostSlot = {
   n: number; preset: string; grams: number | null; color: string | null; costPerKg: number | null; notes: string; material: string | null;
   /** Page-only choices for a row with no preset identity. Replacing the plates discards them. */
@@ -28,6 +29,8 @@ export type HostPlate = {
   slicedAt: string | null /* ISO time the host captured it */; source: "slice" | "file" | "manual"; fileName: string | null; slots: HostSlot[];
   /** The pieces on one print of it, grouped by part. null, or absent from an older host: they could not be counted. */
   parts?: HostPart[] | null;
+  /** The printer it was sliced for, as its G-code or file says. null, or absent from an older host: not known. */
+  printer?: { model: string } | null;
 };
 /** `key` stays the same over new slices of an unchanged model. `volumeMm3`: one piece's; null = not known (an imported file). */
 export type HostPart = { key: string; name: string; pieces: number; volumeMm3: number | null };
@@ -40,8 +43,9 @@ export type PlatePart = { key: string; name: string; pieces: number; volume: num
  *  A name or quantity not typed is absent: a loose part then follows its plates. `of[].name`: what a part was called, to tell which
  *  one is missing when its plate goes. */
 export type DraftRow = { id: string; name?: string; quantity?: number; of: { key: string; name: string; units: number }[] };
-/** What the user set on one plate. `copies`: only quotes from before items. `pieces`: typed for a plate nobody could count. */
-export type PlateControl = { include: boolean; copies: number; pieces?: number };
+/** What the user set on one plate. `copies`: only quotes from before items. `pieces`: typed for a plate nobody could count.
+ *  `printer`: the listed printer picked for it, and the model the plate was sliced for then (state/printers.ts slicedFor). */
+export type PlateControl = { include: boolean; copies: number; pieces?: number; printer?: { id: string; slice: string } };
 /** `presetToSpool`: Spooler's presets made for one spool (profiles.json `spools`); absent from an older host.
  * `readError`: Spooler runs but its files could not be read (`denied`); url and links are then empty. */
 export type SpoolerInfo = { url: string | null; presetToFilament: Record<string, number>; presetToSpool?: Record<string, number>; readError?: string } | null;
@@ -52,7 +56,9 @@ export type SpoolmanData = { currency: string | null; filaments: SpoolmanFilamen
 /** `spoolerLooked`: the folders the host searched for Spooler's files, shown when it isn't found; absent from an older host. */
 export type HostState = { host: HostInfo; plates: HostPlate[]; settings: Settings | null; quotes: SavedQuote[] | null; spooler: SpoolerInfo; spoolerLooked?: string[]; /** Spooler on the plugin mesh: running, stale, other_process, newer, incompatible, update or absent. */ spoolerState?: string; unreadable?: string[]; unloaded?: string[]; /** Damaged files the host restored from their .bak, or had to start empty; told once. */ restored?: string[]; reset?: string[]; /** Held by another window at this read (also in unloaded); asked again. */ busy?: string[]; /** On a folder that cannot lock: never written. */ noLock?: string[]; /** Where exports are written; null before storage. */ exportsDir?: string | null };
 
-export type PrinterProfile = { watts: number | null; acquisitionMinor: number | null; lifetimeHours: number | null };
+/** A printer of the workshop. `model`: OrcaSlicer's name for it, to know its plates; absent: the key is the model (profiles from
+ *  before printers had a name). */
+export type PrinterProfile = { watts: number | null; acquisitionMinor: number | null; lifetimeHours: number | null; name?: string; model?: string };
 export type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order"; /** Units on hand at qty scale (E3); absent or null = stock not tracked. */ stockE3?: number | null };
 /** Logo (PNG/JPEG data URI or "") and company details printed on the quote sheet. */
 export type SheetBrand = { logo: string; taxId: string; phone: string; email: string; website: string; address: string; payment: string; accent: string };
@@ -75,7 +81,7 @@ export type Settings = {
   csvSeparator?: CsvSeparator;
   spoolman: { url: string; /** While url is empty: the server the slot picks were made on. */ picksUrl?: string; /** Seconds between Spoolman re-reads while the page shows; 0 = off. */ refreshS?: number }; defaults: Defaults;
   channels: ChannelDef[]; comparedChannelIds: string[]; defaultChannelId: string;
-  printers: Record<string, PrinterProfile>; // key = printer_model
+  printers: Record<string, PrinterProfile>; // key = an id, or the printer model
   slotOverrides: Record<string, SlotOverride>; // key = filament preset name (picks made before slotSpools; still honoured)
   /** The spool (or a filament with no spool) picked for a filament slot, key = slotSpoolKey(printer preset, slot number). Absent in older files. */
   slotSpools: Record<string, SlotSpool>;
@@ -106,6 +112,10 @@ export type PlateSnapshot = {
   manual?: boolean;
   /** Normalized local inventory identity. Kept out of the engine input and customer documents. */
   server?: string;
+  /** The printer it was priced with: its key and name in the shop's list then, and what its slice said. Absent on older quotes. */
+  printer?: { id: string | null; name: string; model: string | null };
+  /** As in the engine input: only when it is not the quote's own (costs.machine). */
+  machine?: QuoteMachine;
   /** The pieces on it with the names the host gave them; the quote's own names are in input.items. */
   parts?: PlatePart[];
   slots: (QuoteSlot & {

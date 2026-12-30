@@ -42,8 +42,9 @@ def ctx(msg="", name="", index=-1, code=LifecycleEvtCode.Ok):
 
 
 class Preset:
-    def __init__(self, name, cfg):
+    def __init__(self, name, cfg, is_visible=True, is_default=False, is_project_embedded=False):
         self.name, self.cfg = name, cfg
+        self.is_visible, self.is_default, self.is_project_embedded = is_visible, is_default, is_project_embedded
 
     def config_value(self, key):
         return self.cfg.get(key)
@@ -94,6 +95,11 @@ def install_orca(storage=None):
         "project": "/example/user/Projects/Desk organizer.3mf",
         "printer": {"printer_model": "Snapmaker U1", "printer_vendor": "Snapmaker"},
         "printer_name": "Snapmaker U1 (0.4 nozzle)",
+        "printers": [Preset("Default Printer", {"printer_model": ""}, is_visible=False, is_default=True),
+                     Preset("Snapmaker U1 (0.4 nozzle)", {"printer_model": "Snapmaker U1"}),
+                     Preset("Snapmaker U1 (0.6 nozzle)", {"printer_model": "Snapmaker U1"}),
+                     Preset("Prusa MK4S 0.4 nozzle", {"printer_model": "Prusa MK4S"}),
+                     Preset("Bambu Lab P1S 0.4 nozzle", {"printer_model": "Bambu Lab P1S"}, is_visible=False)],
         "filaments": [Preset("Generic PLA @U1", {"filament_cost": "24", "filament_notes": "", "filament_type": "PLA"}),
                       Preset("Generic PETG (#12)", {"filament_cost": "30", "filament_notes": "Spoolman filament 12",
                                                     "filament_type": "PETG"})],
@@ -142,6 +148,7 @@ def install_orca(storage=None):
         st = orca.state
         return types.SimpleNamespace(
             current_printer_preset=lambda: Preset(st["printer_name"], st["printer"]),
+            printers=types.SimpleNamespace(size=lambda: len(st["printers"]), preset=lambda i: st["printers"][i]),
             current_filament_presets=lambda: list(st["filaments"]),
             full_config_value=lambda k: st["colours"] if k == "filament_colour" else st["printer"].get(k))
 

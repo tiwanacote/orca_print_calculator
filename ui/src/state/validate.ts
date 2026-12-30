@@ -12,8 +12,12 @@ const arr = (v: unknown): v is unknown[] => Array.isArray(v);
 const optBool = (v: unknown): boolean => v === undefined || typeof v === "boolean";
 const CONSUMPTION = ["known", "zero", "missing"];
 
+const machine = (v: unknown): boolean => isRec(v) && nums(v.wattsW10, v.acquisitionCents, v.lifetimeHours);
+const orNull = (v: unknown): boolean => v === null || str(v);
+
 function isPlate(p: unknown): boolean {
   return isRec(p) && num(p.index) && num(p.seconds) && optBool(p.secondsKnown) && optBool(p.manual) && (p.consumption === undefined || CONSUMPTION.includes(p.consumption as string))
+    && (p.machine === undefined || machine(p.machine)) && (p.printer === undefined || (isRec(p.printer) && str(p.printer.name) && [p.printer.id, p.printer.model].every(orNull)))
     && (p.server === undefined || str(p.server)) && (p.parts === undefined || each(p.parts, (x) => str(x.key) && nums(x.pieces, x.volume) && (x.name === undefined || str(x.name))))
     && arr(p.slots) && p.slots.every((s) => isRec(s) && num(s.n) && num(s.gramsMg) && num(s.pricePerKgMinor) && str(s.label) && str(s.key) && optBool(s.gramsKnown) && optBool(s.priceKnown)
       && (s.material == null || str(s.material)) && (s.spoolId == null || num(s.spoolId)) && optBool(s.spoolPinned)
@@ -27,14 +31,17 @@ function ratesOf(plates: unknown[]): string {
   return JSON.stringify((plates as SavedQuote["plates"]).flatMap((p) => p.slots.flatMap((s) => s.rate
     ? [[p.index, s.n, s.key, s.gramsMg, s.pricePerKgMinor, s.rate.minor, s.rate.mg]] : [])));
 }
+/** The same for the printer each plate is priced with. */
+const machinesOf = (plates: unknown[]): string =>
+  JSON.stringify((plates as SavedQuote["plates"]).flatMap(({ index, machine: m }) => (m ? [[index, m.wattsW10, m.acquisitionCents, m.lifetimeHours]] : [])));
 const nums = (...vs: unknown[]): boolean => vs.every(num);
 const each = (v: unknown, f: (x: Rec) => boolean): boolean => arr(v) && v.every((x) => isRec(x) && f(x));
 
 /** Everything `computeQuote` and the reopening code read from a frozen engine input, checked for shape. */
 function isEngineInput(i: Rec): boolean {
   const c = i.costs;
-  if (!isRec(c) || !isRec(c.machine) || !isRec(c.failure) || !isRec(c.labor)) return false;
-  if (!nums(c.machine.wattsW10, c.machine.acquisitionCents, c.machine.lifetimeHours, c.kwhE4, c.failure.bp, c.maintenancePerHourCents, c.labor.perHourCents, c.labor.minutes, c.fixedCostPerPrintHourCents)) return false;
+  if (!isRec(c) || !machine(c.machine) || !isRec(c.failure) || !isRec(c.labor)) return false;
+  if (!nums(c.kwhE4, c.failure.bp, c.maintenancePerHourCents, c.labor.perHourCents, c.labor.minutes, c.fixedCostPerPrintHourCents)) return false;
   if (!str(c.failure.mode) || typeof c.failure.includesMachine !== "boolean" || typeof c.depreciationEnabled !== "boolean") return false;
   if (!isRec(i.setup) || !nums(i.setup.ratePerHourMinor, i.setup.minutes) || !isRec(i.shipping) || !str(i.shipping.mode) || !num(i.shipping.minor)) return false;
   if (!nums(i.targetMarginBp, i.minOrderMinor) || !(PRETTY_MODES as readonly unknown[]).includes(i.pretty) || (i.unitsPerSet !== undefined && !num(i.unitsPerSet)) || (i.calc !== undefined && !num(i.calc))) return false;
@@ -59,7 +66,7 @@ export function isSavedQuote(q: unknown): q is SavedQuote {
   if (!arr(q.plates) || !q.plates.every(isPlate)) return false;
   const i = q.input;
   if (!isRec(i) || !arr(i.plates) || !i.plates.every(isPlate) || !num(i.quantity) || !isEngineInput(i)) return false;
-  if (ratesOf(q.plates) !== ratesOf(i.plates)) return false;
+  if (ratesOf(q.plates) !== ratesOf(i.plates) || machinesOf(q.plates) !== machinesOf(i.plates)) return false;
   const s = q.summary;
   if (!(isRec(s) && str(s.channelName) && num(s.price) && num(s.grandTotal) && num(s.marginBp) && num(s.quantity))) return false;
   // A dry run is the real test: a quote the engine cannot price (or whose channel is gone) would open half-broken.

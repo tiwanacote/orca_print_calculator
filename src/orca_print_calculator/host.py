@@ -194,14 +194,35 @@ def slots_from(fields, slots, presets=(), at_start=()):
     return rows
 
 
-def plate(index, seconds, slots, source, file_name=None, consumption=None, parts=None, shape=None):
+def printer_models(presets):
+    """The models of the printers OrcaSlicer's own selector offers (its PresetCollection), each once whatever its nozzles.
+    Not the printer of someone else's project, which goes away with it."""
+    found = {}
+    for i in range(presets.size()):
+        p = presets.preset(i)
+        if p.is_visible and not p.is_default and not getattr(p, "is_project_embedded", False):
+            model = _text(p.config_value("printer_model"))
+            if model:
+                found.setdefault(model.casefold(), model)
+    return [found[k] for k in sorted(found)]
+
+
+def sliced_for(fields, now=None, at_start=None):
+    """{model}: the printer a plate was sliced for, as the file says it. A file that names none takes the model selected
+    when the slice started, if it still is (like slots_from). None: not known, never the one selected by chance."""
+    model = fields.get("printer_model") or (at_start if at_start == now else None)
+    return {"model": model} if model else None
+
+
+def plate(index, seconds, slots, source, file_name=None, consumption=None, parts=None, shape=None, printer=None):
     """`consumption`: "known" (a slot reported a weight), "zero" (the file states 0 g) or "missing" (no usable weight
     data: the UI must not price it as free filament). Left unset it follows `slots`.
     `parts`: core.group_parts rows, or None when the pieces could not be counted (the user types them).
-    `shape`: the id the page asks plate_shape for, to draw the pieces; None = no picture."""
+    `shape`: the id the page asks plate_shape for, to draw the pieces; None = no picture.
+    `printer`: sliced_for; None = not known."""
     return {"index": index, "name": None, "seconds": seconds, "stale": False, "shape": shape,
             "slicedAt": _now() if source == "slice" else None, "source": source, "fileName": file_name,
-            "slots": slots, "consumption": consumption or ("known" if slots else "missing"), "parts": parts}
+            "slots": slots, "consumption": consumption or ("known" if slots else "missing"), "parts": parts, "printer": printer}
 
 
 def _scale(item):
@@ -360,8 +381,9 @@ class Host:
         self.page = None
         self.storage_dir = None
         self.lock = threading.Lock()
-        self.stash = []          # [(path, failed, time, plate, presets)] from GCodeExportFinished, guarded by lock
+        self.stash = []          # [(path, failed, time, plate, presets, printer)] from GCodeExportFinished, guarded by lock
         self.presets = self.job_presets = ()  # UI snapshots, replaced whole so the worker never calls Orca
+        self.printer = self.job_printer = None  # the same for the model of the selected printer
         self.selected = None     # the plate selected in Orca as last seen on the UI thread; guarded by lock
         self.job_plate = None    # self.selected when the running slice started (SliceStarted); guarded by lock
         self.denied = set()      # Spoolman bases a worker was denied: next fetch probes on the UI thread first
@@ -450,7 +472,12 @@ class Host:
         name = re.sub(r"\.3mf$", "", os.path.basename(path), flags=re.I) if path else None
         preset = _text(_try(lambda: printer.name)) if printer else None  # slot spool picks are kept per printer preset
         return {"projectName": name or None, "printerModel": model, "printerVendor": cfg("printer_vendor"), "printerPreset": preset,
-                "pluginVersion": self.version, "appLanguage": _app_language()}
+                "printerModels": (_try(lambda: printer_models(bundle.printers)) if bundle else None) or [], "pluginVersion": self.version, "appLanguage": _app_language()}
+
+    def selected_printer(self):
+        bundle = orca.host.preset_bundle()
+        return (_text(_try(lambda: bundle.current_printer_preset().config_value("printer_model")))
+                or _text(_try(lambda: bundle.full_config_value("printer_model"))))
 
     def preset_slots(self):
         bundle = _try(orca.host.preset_bundle)
@@ -675,7 +702,7 @@ class Host:
         if name == "SliceStarted":
             with self.lock:  # slicing worker: the job slices the plate selected now
                 self.job_plate = self.selected
-                self.job_presets = self.presets
+                self.job_presets, self.job_printer = self.presets, self.printer
             return
         if name is None:
             return
@@ -702,21 +729,21 @@ class Host:
         with self.lock:
             plate = self.job_plate if self.job_plate is not None else self.selected
             self.job_plate = None
-            self.stash = (self.stash + [(path, failed, clock(), plate, self.job_presets)])[-STASH_CAP:]
-            self.job_presets = ()
+            self.stash = (self.stash + [(path, failed, clock(), plate, self.job_presets, self.job_printer)])[-STASH_CAP:]
+            self.job_presets, self.job_printer = (), None
 
     # -- UI thread: capture and plate bookkeeping
     def track_plate(self, index=None):
         """Remember the selected plate for the slicing worker, which may not ask Orca: PlateSelected's index, else Orca's."""
         if not _plate_index(index):
             index = _try(lambda: orca.host.model().current_plate_index())
-        presets = _try(self.preset_slots) or ()
+        presets, printer = _try(self.preset_slots) or (), _try(self.selected_printer)
         with self.lock:
             self.selected = index if _plate_index(index) else None
-            self.presets = presets
+            self.presets, self.printer = presets, printer
 
     def pick_export(self, ctx):
-        """(temp G-code path, plate, slice-start presets), or None (logged)."""
+        """(temp G-code path, plate, slice-start presets and printer), or None (logged)."""
         with self.lock:
             stash, self.stash = self.stash, []
         code, now = _code(ctx), clock()
@@ -731,7 +758,7 @@ class Host:
             return None
         if len(fresh) > 1:
             log.warning("slicing job complete with %d exports stashed; pairing the last", len(fresh))
-        path, failed, _, job_plate, presets = fresh[-1]
+        path, failed, _, job_plate, presets, printer = fresh[-1]
         if failed:
             log.warning("G-code export failed; plate not updated")
             return None
@@ -743,7 +770,7 @@ class Host:
             else:
                 log.info("export outside Orca's temp tree (user export?); not read")
             return None
-        return path, job_plate, presets
+        return path, job_plate, presets, printer
 
     def plate_for(self, path, job_plate):
         """Known path -> its plate (Orca keeps one path per plate); else the plate selected when the job started.
@@ -758,7 +785,7 @@ class Host:
         picked = self.pick_export(ctx)
         if picked is None:
             return
-        path, job_plate, presets = picked
+        path, job_plate, presets, printer = picked
         index = self.plate_for(path, job_plate)
         if index is None:
             log.warning("the sliced plate is unknown; plate not updated")
@@ -776,7 +803,8 @@ class Host:
         parts = _try(lambda: core.group_parts(plate_pieces(objects))) or None
         self.drop_shape(index)
         self.plates = {**self.plates, index: plate(index, parsed["seconds"], slots, "slice", consumption=parsed["consumption"],
-                                                   parts=parts, shape=self.keep_shape(objects))}
+                                                   parts=parts, shape=self.keep_shape(objects),
+                                                   printer=sliced_for(parsed, self.printer, printer))}
         log.info("plate %d captured: seconds=%s slots=%d parts=%s", index, parsed["seconds"], len(slots),
                  [p["pieces"] for p in parts] if parts else None)
         self.push_plates()
@@ -827,7 +855,7 @@ class Host:
         with self.lock:
             self.stash = []
             self.job_plate = None
-            self.job_presets = ()
+            self.job_presets, self.job_printer = (), None
         had = bool(self.plates)
         self.plates = {}
         self.path_index = {}
@@ -962,7 +990,7 @@ def cmd_import_sliced(host, args, rid):
             row["material"] = kind or row["material"]
         stated = [f["used_g"] for f in info["filaments"]]
         plates.append(plate(info["index"], info["prediction"], slots, "file", name,
-                            core.consumption_state(slots, None, stated), info["parts"]))
+                            core.consumption_state(slots, None, stated), info["parts"], printer=sliced_for(fields)))
     log.info("imported %d plate(s)", len(plates))
     return {"plates": plates}
 

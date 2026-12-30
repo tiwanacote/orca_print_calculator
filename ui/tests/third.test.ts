@@ -16,7 +16,7 @@ import * as S from "../src/state/store";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import { parseQuotes } from "../src/state/validate";
 import { load } from "./priceKit";
-import { CLEARED } from "../src/state/derive";
+import { CLEARED } from "../src/state/printers";
 
 const calls = () => vi.mocked(call);
 let app: App | null = null;
@@ -256,8 +256,8 @@ describe("LOW: no silent zeroing, flags, unreadable files", () => {
   });
   test("a cleared printer price or lifetime stays cleared: no depreciation, the wear flag, an empty field (CALC-008)", async () => {
     load("ok");
-    S.store.settings = { ...S.store.settings, currency: "USD", printers: {} };
     const model = S.store.host.printerModel!;
+    S.store.settings = { ...S.store.settings, currency: "USD", printers: { [model]: { watts: null, acquisitionMinor: null, lifetimeHours: null } } };
     expect(S.derived.value.notCounted.map((n) => n.kind)).not.toContain("wear"); // the USD starting value prices wear
     for (const key of ["acquisitionMinor", "lifetimeHours"] as const) {
       S.store.settings = { ...S.store.settings, printers: { [model]: { watts: null, acquisitionMinor: null, lifetimeHours: null, [key]: CLEARED } } };

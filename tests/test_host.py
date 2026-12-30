@@ -27,8 +27,9 @@ SRC = ROOT / "src"
 # Field lists copied from ui/src/state/types.ts (HostState, HostInfo, HostPlate, HostSlot, SpoolerInfo)
 # and ui/src/engine/match.ts (SpoolmanFilament, SpoolmanSpool).
 STATE_KEYS = {"host", "plates", "settings", "quotes", "spooler", "spoolerState", "spoolerLooked", "unreadable", "unloaded", "restored", "reset", "busy", "noLock", "exportsDir"}
-HOST_KEYS = {"projectName", "printerModel", "printerVendor", "printerPreset", "pluginVersion", "appLanguage"}
-PLATE_KEYS = {"index", "name", "seconds", "stale", "shape", "slicedAt", "source", "fileName", "slots", "consumption", "parts"}
+HOST_KEYS = {"projectName", "printerModel", "printerVendor", "printerPreset", "printerModels", "pluginVersion", "appLanguage"}
+PLATE_KEYS = {"index", "name", "seconds", "stale", "shape", "slicedAt", "source", "fileName", "slots", "consumption", "parts",
+              "printer"}
 SLOT_KEYS = {"n", "preset", "grams", "color", "costPerKg", "notes", "material"}
 SPOOLER_KEYS = {"url", "presetToFilament", "presetToSpool"}
 FILAMENT_KEYS = {"id", "name", "vendor", "material", "price", "weight", "colorHex", "orcaPreset"}
@@ -298,11 +299,25 @@ class Rpc(HostCase):
         self.assertEqual(set(state["host"]), HOST_KEYS)
         self.assertEqual(state["host"], {"projectName": "Desk organizer", "printerModel": "Snapmaker U1",
                                          "printerVendor": "Snapmaker", "printerPreset": "Snapmaker U1 (0.4 nozzle)",
+                                         "printerModels": ["Prusa MK4S", "Snapmaker U1"],
                                          "pluginVersion": "0.0.0-dev", "appLanguage": None})
         self.assertEqual(state["plates"], [])
         self.assertIsNone(state["settings"])
         self.assertIsNone(state["quotes"])
         self.assertIsNone(state["spooler"])
+
+    def test_state_lists_the_models_of_the_printers_the_user_has_in_orca(self):
+        """Once each, whatever the nozzle; not the ones switched off, the built-in default or a project's own."""
+        models = lambda: self.cmd("get_state")["data"]["host"]["printerModels"]
+        printers = self.orca.state["printers"]
+        printers += [Preset("Mine", {"printer_model": "snapmaker u1"}), Preset("No model", {}), Preset("Custom", {"printer_model": "Voron 2.4"}),
+                     Preset("From a file", {"printer_model": "Bambu Lab A1 mini"}, is_project_embedded=True)]
+        self.assertEqual(models(), ["Prusa MK4S", "Snapmaker U1", "Voron 2.4"])
+        printers.append(Preset("Just added", {"printer_model": "Creality K1"}))
+        self.page.on_lifecycle_event(LE.PresetSelected, ctx())  # a printer enabled later arrives when it is selected
+        self.assertIn("Creality K1", self.events("host")[-1]["host"]["printerModels"])
+        printers.append(object())  # an unexpected answer: no list, and the page still opens
+        self.assertEqual(models(), [])
 
     def test_state_reports_host_language_without_requiring_the_api(self):
         """OrcaSlicer 2.5.x has no orca.host.app_language: the language is app_info()["language"]
@@ -792,6 +807,29 @@ class Capture(HostCase):
         self.assertNotEqual(first["preset"], "Unrelated")
         self.assertEqual(self.orca.violations, [])
 
+    def test_a_plate_keeps_the_printer_its_file_names(self):
+        self.slice(1, gcode_file(self.tmp))
+        named = {"model": "Snapmaker U1"}
+        self.assertEqual(self.events("plates")[-1]["plates"][0]["printer"], named)
+        self.orca.state.update(printer={"printer_model": "Bambu Lab P1S"}, printer_name="Bambu Lab P1S 0.4 nozzle")
+        self.page.on_lifecycle_event(LE.PresetSelected, ctx())
+        self.assertEqual(self.events("plates")[-1]["plates"][0]["printer"], named)
+
+    def test_configless_capture_takes_the_printer_the_slice_started_with(self):
+        p = self.captured(0, "; filament used [g] = 10\n")
+        self.assertEqual(p["printer"], {"model": "Snapmaker U1"})
+
+    def test_configless_capture_does_not_guess_a_printer_changed_meanwhile(self):
+        path = Path(self.tmp) / ".1.0.gcode"
+        path.write_text("; filament used [g] = 10\n")
+        self.on_worker(LE.SliceStarted, ctx())
+        self.orca.state["printer"] = {"printer_model": "Bambu Lab P1S"}
+        self.page.on_lifecycle_event(LE.PresetSelected, ctx())
+        self.on_worker(LE.GCodeExportFinished, ctx(msg=str(path)))
+        self.page.on_lifecycle_event(LE.SlicingJobComplete, ctx())
+        self.assertIsNone(self.events("plates")[-1]["plates"][0]["printer"])
+        self.assertEqual(self.orca.violations, [])
+
     def test_unknown_values_are_null_not_zero(self):
         folder = Path(self.tmp)
         path = folder / ".3.0.gcode"
@@ -897,7 +935,7 @@ class ImportSliced(HostCase):
 
     def test_happy_path(self):
         project = {"filament_settings_id": ["Bambu PLA Basic @BBL X1C", "Generic PETG"], "filament_cost": ["25.5", "0"],
-                   "filament_notes": ["Spoolman filament 7", ""]}
+                   "filament_notes": ["Spoolman filament 7", ""], "printer_model": "Bambu Lab X1 Carbon"}
         data = sliced_3mf((FIX / "synthetic_slice_info.xml").read_text("utf-8"), project)
         res = self.cmd("import_sliced", {"name": "box.gcode.3mf", "b64": base64.b64encode(data).decode()})
         self.assertTrue(res["ok"], res)
@@ -910,11 +948,14 @@ class ImportSliced(HostCase):
         self.assertEqual(p["slots"][0], {"n": 1, "preset": "Bambu PLA Basic @BBL X1C", "grams": 14.92, "color": "#FF0000",
                                          "costPerKg": 25.5, "notes": "Spoolman filament 7", "material": "PLA"})
         self.assertIsNone(p["slots"][1]["costPerKg"])
+        self.assertEqual([x["printer"] for x in plates], [{"model": "Bambu Lab X1 Carbon"}] * 2)
         self.assertEqual(self.cmd("get_state")["data"]["plates"], [])  # imports are not host state
 
     def test_without_project_settings(self):
         data = sliced_3mf((FIX / "synthetic_slice_info.xml").read_text("utf-8"))
-        slot = self.cmd("import_sliced", {"name": "a.3mf", "b64": base64.b64encode(data).decode()})["data"]["plates"][0]["slots"][0]
+        p = self.cmd("import_sliced", {"name": "a.3mf", "b64": base64.b64encode(data).decode()})["data"]["plates"][0]
+        slot = p["slots"][0]
+        self.assertIsNone(p["printer"])  # not said: never the printer selected now
         self.assertEqual((slot["preset"], slot["costPerKg"], slot["notes"]), ("", None, ""))
 
     def test_errors(self):

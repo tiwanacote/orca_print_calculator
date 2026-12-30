@@ -245,7 +245,7 @@ export function useCurrentSettings(): void {
   const { printers, channels, defaultChannelId, comparedChannelIds, defaults } = store.settings;
   const applied = {
     currency: currency.value, printer: { printerModel, printerVendor },
-    settings: { printers: printerModel && printers[printerModel] ? { [printerModel]: printers[printerModel] } : {}, channels, defaultChannelId, comparedChannelIds },
+    settings: { printers, channels, defaultChannelId, comparedChannelIds },
   };
   store.draft = { ...store.draft, calculation: keptCalculation(store.draft), frozenInput: null, ...JSON.parse(JSON.stringify({ applied, frozenDefaults: defaults })) };
 }

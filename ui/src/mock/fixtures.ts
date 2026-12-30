@@ -5,10 +5,12 @@ import { deriveQuote } from "../state/derive";
 import type { Draft } from "../state/types";
 import { newDraft } from "../state/defaults";
 
-export const HOST: HostInfo = { projectName: "Desk organizer", printerModel: "Snapmaker U1", printerVendor: "Snapmaker", printerPreset: "Snapmaker U1 (0.4 nozzle)", pluginVersion: "0.1.0" };
+export const HOST: HostInfo = { projectName: "Desk organizer", printerModel: "Snapmaker U1", printerVendor: "Snapmaker", printerPreset: "Snapmaker U1 (0.4 nozzle)", printerModels: ["Bambu Lab A1 mini", "Prusa MK4S", "Snapmaker U1"], pluginVersion: "0.1.0" };
 export const BAMBU_HOST: HostInfo = { projectName: "Gridfinity bins", printerModel: "Bambu Lab X1 Carbon", printerVendor: "BBL", pluginVersion: "0.1.0" };
 
 const slot = (n: number, preset: string, grams: number | null, color: string, costPerKg: number | null, material = "PLA"): HostSlot => ({ n, preset, grams, color, costPerKg, notes: "", material });
+/** What a slice made with that host says of its printer. */
+export const slicedOn = (h: HostInfo): { model: string } => ({ model: h.printerModel! });
 const AT = (h: number, m: number): string => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
 
 const PLA = "Generic PLA @U1";
@@ -17,9 +19,9 @@ const PETG = "Generic PETG (#12)";
 // The host never sends plate names (no Orca API for them yet): they stay null here too, as in tests/contract/*.json, so the
 // harness shows what Orca will show. `shape`: a sample of mock/shapes.ts.
 export const plates = (): HostPlate[] => [
-  { index: 0, name: null, seconds: 8040, stale: false, shape: "vase", slicedAt: AT(14, 32), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 88, "#E8E8E8", 24), slot(2, PETG, 41, "#2E6FBF", 30, "PETG")] },
-  { index: 1, name: null, seconds: 9300, stale: false, shape: "bases", slicedAt: AT(14, 33), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 150, "#E8E8E8", 24)] },
-  { index: 2, name: null, seconds: 8700, stale: false, shape: "mixed", slicedAt: AT(14, 35), source: "slice", fileName: null, consumption: "known", parts: null, slots: [slot(1, PLA, 80, "#E8E8E8", 24), slot(2, PETG, 42, "#2E6FBF", 30, "PETG")] },
+  { index: 0, name: null, seconds: 8040, stale: false, shape: "vase", slicedAt: AT(14, 32), source: "slice", fileName: null, consumption: "known", parts: null, printer: slicedOn(HOST), slots: [slot(1, PLA, 88, "#E8E8E8", 24), slot(2, PETG, 41, "#2E6FBF", 30, "PETG")] },
+  { index: 1, name: null, seconds: 9300, stale: false, shape: "bases", slicedAt: AT(14, 33), source: "slice", fileName: null, consumption: "known", parts: null, printer: slicedOn(HOST), slots: [slot(1, PLA, 150, "#E8E8E8", 24)] },
+  { index: 2, name: null, seconds: 8700, stale: false, shape: "mixed", slicedAt: AT(14, 35), source: "slice", fileName: null, consumption: "known", parts: null, printer: slicedOn(HOST), slots: [slot(1, PLA, 80, "#E8E8E8", 24), slot(2, PETG, 42, "#2E6FBF", 30, "PETG")] },
 ];
 
 /** Plates whose pieces were counted: 12 of one part, a second part on its own plate, and one that mixes it with a third; then the

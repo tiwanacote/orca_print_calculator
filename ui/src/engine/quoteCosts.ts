@@ -80,7 +80,8 @@ export const RATE_ON_COST = { mode: "markup", includesMachine: true } as const;
 /** `plate`: costs for one print of that plate; none: the whole run. By items the labor minutes are for one plate, else for the run. */
 export const engineCosts = (i: QuoteInput, labor = true, plate?: QuotePlate): QuoteCosts => {
   const f = i.costs.failure, n = i.unitsPerSet ?? 1, calc = i.calc ?? LEGACY_CALC;
-  const costs = { ...i.costs, labor: { ...i.costs.labor, minutes: labor ? i.costs.labor.minutes : 0 } };
+  const machine = (i.mode === "items" && plate?.machine) || i.costs.machine;
+  const costs = { ...i.costs, machine, labor: { ...i.costs.labor, minutes: labor ? i.costs.labor.minutes : 0 } };
   if (calc >= FAILURE_RATE_CALC) return { ...costs, failure: { bp: f.bp, ...RATE_ON_COST, includesFixed: true } };
   const parts = f.mode === "expected_waste" && calc === PIECE_CALC ? n : 1;
   const perPlate = f.mode === "plate_waste" && calc >= PLATE_PARTS_CALC;

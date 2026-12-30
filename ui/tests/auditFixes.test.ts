@@ -299,9 +299,10 @@ describe("F14 invalid field flag", () => {
 });
 
 describe("wear shortcut with no printer model", () => {
-  test("the Set action is hidden when the host reports no printer", async () => {
-    load("ok");
+  test("the Set action is hidden when nobody says which printer it was", async () => {
+    load("ok", { settings: (s) => ({ ...s, printers: {} }) });
     store.host = { ...store.host, printerModel: null, printerVendor: null };
+    store.plates = store.plates.map((p) => ({ ...p, printer: null }));
     expect(derived.value.notCounted.map((n) => n.kind)).toContain("wear");
     const el = await show(PriceFlags);
     expect(txt(el)).toContain("Not counted yet");

@@ -15,6 +15,10 @@
       "appLanguage": null,
       "pluginVersion": "0.0.0-dev",
       "printerModel": "Snapmaker U1",
+      "printerModels": [
+       "Prusa MK4S",
+       "Snapmaker U1"
+      ],
       "printerPreset": "Snapmaker U1 (0.4 nozzle)",
       "printerVendor": "Snapmaker",
       "projectName": "Desk organizer"
@@ -72,6 +76,9 @@
          "volumeMm3": 8200.0
         }
        ],
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": "1",
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -147,6 +154,9 @@
          "volumeMm3": 8200.0
         }
        ],
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": "1",
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -201,6 +211,9 @@
          "volumeMm3": 2050.0
         }
        ],
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": "2",
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -276,6 +289,9 @@
          "volumeMm3": 8200.0
         }
        ],
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": "1",
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -330,6 +346,9 @@
          "volumeMm3": 2050.0
         }
        ],
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": "2",
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -371,6 +390,9 @@
        "index": 2,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",

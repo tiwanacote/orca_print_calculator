@@ -37,8 +37,11 @@ export type { ChannelOk, ChannelQuote, DiscountTier, PrettyMode, QuoteChannel, Q
 export type QuoteSlot = { n: number; gramsMg: number; pricePerKgMinor: number; rate?: MaterialRate; label: string; key: string };
 /** Pieces of one part on one print of a plate. `volume`: one piece's, in any one unit (only the shares count); 0 = not known. */
 export type QuotePlatePart = { key: string; pieces: number; volume: number };
-/** `parts`: the pieces counted on this plate. Absent = nobody counted them. */
-export type QuotePlate = { index: number; name?: string; seconds: number; include: boolean; copies: number; slots: QuoteSlot[]; parts?: QuotePlatePart[] };
+/** The printer of a plate as it is priced: its power (W × 10), price and lifetime. */
+export type QuoteMachine = EngineInput["machine"];
+/** `parts`: the pieces counted on this plate. Absent = nobody counted them.
+ *  `machine`: by items, the printer of this plate when it is not `costs.machine`. Absent on every plate = one printer for all. */
+export type QuotePlate = { index: number; name?: string; seconds: number; include: boolean; copies: number; slots: QuoteSlot[]; parts?: QuotePlatePart[]; machine?: QuoteMachine };
 /** A row of the quote. A product takes `units` pieces of each of its parts; a loose part is a row of one part and one unit. */
 export type QuoteItem = { id: string; name: string; quantity: number; of: { key: string; units: number }[] };
 /** `catalogKey`: the catalog item this row came from (optional: rows saved without it are matched by name).
@@ -112,7 +115,7 @@ function shapeProblems(input: unknown): Problem[] {
   if (need(i.costs, "costs")) ["machine", "failure", "labor"].forEach((k) => need((i.costs as Record<string, unknown>)[k], `costs.${k}`));
   need(i.setup, "setup");
   need(i.shipping, "shipping");
-  each(i.plates, "plates", (pl, at) => { each(pl.slots, `${at}.slots`); if (pl.parts !== undefined) each(pl.parts, `${at}.parts`); });
+  each(i.plates, "plates", (pl, at) => { each(pl.slots, `${at}.slots`); if (pl.parts !== undefined) each(pl.parts, `${at}.parts`); if (pl.machine !== undefined) need(pl.machine, `${at}.machine`); });
   if (i.items !== undefined) each(i.items, "items", (x, at) => each(x.of, `${at}.of`));
   each(i.extras, "extras");
   each(i.channels, "channels", (c, at) => each(c.tiers, `${at}.tiers`));

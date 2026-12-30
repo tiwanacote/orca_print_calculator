@@ -144,7 +144,8 @@ test.each([
   { action: "quote.useCurrent", printer: "Test printer" },
 ])("$action with printer $printer retains 21.00 until the user reprices to 21.01", async ({ action, printer }) => {
   store.host.printerModel = printer;
-  if (printer) store.settings.printers[printer] = noWear();
+  store.plates = store.plates.map((p) => ({ ...p, printer: printer ? { model: printer, preset: null } : null }));
+  store.settings.printers = printer ? { [printer]: noWear() } : {};
   const q = reopen(7);
   const root = calculator();
   expect(derived.value.selected).toMatchObject({ price: 2100, net: 1779 });

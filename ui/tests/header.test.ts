@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { nextTick } from "vue";
-import { BAMBU_HOST } from "../src/mock/fixtures";
+import { BAMBU_HOST, HOST } from "../src/mock/fixtures";
 
 const call = vi.fn();
 vi.mock("../src/bridge", async (orig) => ({ ...(await orig<typeof import("../src/bridge")>()), call: (...a: unknown[]) => call(...a) }));
@@ -10,31 +10,43 @@ import PrinterChip from "../src/components/PrinterChip.vue";
 import SpoolmanStatus from "../src/components/SpoolmanStatus.vue";
 import PricePanel from "../src/components/price/PricePanel.vue";
 import { t } from "../src/i18n";
-import { setLanguage, store } from "../src/state/store";
+import { derived, setLanguage, store } from "../src/state/store";
 import { click, field, mount, seed, type, unmount } from "./costsHarness";
 
 beforeEach(() => { vi.useFakeTimers(); call.mockReset(); });
 afterEach(() => { unmount(); vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe("PrinterChip", () => {
+  const chip = (): HTMLElement => mount(PrinterChip, { printer: derived.value.printer });
   test("estimated match shows the Estimated badge; saved value does not", () => {
     seed({ host: BAMBU_HOST, settings: { printers: {} } });
-    const est = mount(PrinterChip, { model: "Bambu Lab X1 Carbon", watts: 120, source: "match", estimated: true });
+    const est = chip();
     expect(est.textContent).toContain("Bambu Lab X1 Carbon");
     expect(est.textContent).toContain("120 W");
     expect(est.textContent).toContain(t("printer.estimatedPower"));
-    const saved = mount(PrinterChip, { model: "Snapmaker U1", watts: 150, source: "saved", estimated: true });
+    seed();
+    const saved = chip();
     expect(saved.textContent).not.toContain(t("printer.estimatedPower"));
   });
   test("no model reads No printer and has no popover", () => {
-    seed();
-    const r = mount(PrinterChip, { model: null, watts: 120, source: "match", estimated: true });
+    seed({ host: { ...HOST, printerModel: null, printerPreset: null } });
+    const r = chip();
     expect(r.textContent).toContain(t("header.noPrinter"));
     expect(r.querySelector("button")).toBeNull();
   });
-  test("editing watts in the popover saves to settings.printers; Use suggested clears it", async () => {
+  test("a printer that is not in the list offers to add it, and is edited once it is", async () => {
     seed({ settings: { printers: {} } });
-    const r = mount(PrinterChip, { model: "Snapmaker U1", watts: 120, source: "match", estimated: true });
+    const r = chip();
+    await click(r.querySelector("button.chip"));
+    const dlg = document.querySelector("[role=dialog]") as HTMLElement;
+    expect(dlg.textContent).toContain("Snapmaker U1 is not in your printers");
+    expect(dlg.querySelector("input")).toBeNull();
+    await click(dlg.querySelector("[data-testid=chip-add-printer]"));
+    expect(store.settings.printers).toEqual({ "Snapmaker U1": { watts: null, acquisitionMinor: null, lifetimeHours: null } });
+  });
+  test("editing watts in the popover saves to settings.printers; Use suggested clears it", async () => {
+    seed({ settings: { printers: { "Snapmaker U1": { watts: null, acquisitionMinor: null, lifetimeHours: null } } } });
+    const r = chip();
     await click(r.querySelector("button.chip"));
     const dlg = document.querySelector("[role=dialog]") as HTMLElement;
     expect(dlg.textContent).toContain("Suggested:");
@@ -44,7 +56,7 @@ describe("PrinterChip", () => {
   });
   test("Use suggested appears only for a saved value and resets it", async () => {
     seed();
-    const r = mount(PrinterChip, { model: "Snapmaker U1", watts: 120, source: "saved", estimated: false });
+    const r = chip();
     await click(r.querySelector("button.chip"));
     const use = [...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === t("printer.useSuggested"))!;
     await click(use);

@@ -5,13 +5,14 @@ import { intlLocale, t } from "../../i18n";
 import type { FilamentShort } from "../../state/extrasDemand";
 import { itemLabels } from "../../itemLabels";
 import { isFallback, type Derived } from "../../state/derive";
+import { hasWear } from "../../state/printers";
 import { lostExtras } from "../../state/items";
 import { markupTarget } from "../../state/markup";
 import { taxName, taxRate } from "../../state/tax";
 import { presetName } from "../plates/slots";
 
 export type FlagTone = "bad" | "info";
-export type FlagAction = { label: string; kind: "spool" | "set" | "fees"; plate?: number; slot?: number; item?: "energy" | "labor" | "wear" };
+export type FlagAction = { label: string; kind: "spool" | "set" | "fees" | "printer"; plate?: number; slot?: number; item?: "energy" | "labor" | "wear"; model?: string };
 export type Flag = { id: string; tone: FlagTone; text: string; action?: FlagAction };
 export type FlagFmt = { m: (minor: number) => string; pct: (bp: number) => string };
 
@@ -37,7 +38,7 @@ const itemText = (c: Derived["notCounted"][number]): string =>
       : c.kind === "grams" ? t("notCounted.grams", { slot: c.slot, n: c.plate })
         : t(`notCounted.${c.kind}`);
 
-export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; currencyFrom?: string | null; short?: readonly FilamentShort[]; spoolman?: boolean; frozen?: boolean; title?: string }): Flag[] {
+export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; currencyFrom?: string | null; short?: readonly FilamentShort[]; spoolman?: boolean; frozen?: boolean; /** An open quote as it was saved: its printers are the ones it was priced with. */ priced?: boolean; title?: string }): Flag[] {
   const bad: Flag[] = [];
   const info: Flag[] = [];
   const sel = d.selected && d.selected.ok ? d.selected : null;
@@ -61,11 +62,19 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
   else if (sel?.flags.belowBreakEven) bad.push({ id: "belowBreakEven", tone: "bad", text: t("flag.belowBreakEven", { channel: sel.name, amount: f.m(-sel.profit) }) });
   else if (sel?.flags.orderBelowBreakEven) bad.push({ id: "orderBelowBreakEven", tone: "bad", text: t("flag.orderBelowBreakEven", { amount: f.m(-sel.orderProfit) }) });
 
+  // A printer that is not in the shop's list has no price or lifetime to count: it is named, with the button that adds it. A
+  // listed one that lacks them goes with the rest below, to its field in the costs.
+  const wear = d.notCounted.some((c) => c.kind === "wear"), fixed = !!opts.priced;
+  const wearless = !wear ? [] : d.quoteInput.plates.filter((p) => includedIdx.has(p.index) && !hasWear(p.machine ?? d.quoteInput.costs.machine)).map((p) => d.printers[p.index]);
+  const isUnlisted = (p: (typeof wearless)[number]): boolean => !!p && p.id === null && !!p.model;
+  const unlisted = !fixed ? [...new Set(wearless.filter(isUnlisted).map((p) => p!.model!))] : [];
+  for (const model of unlisted) info.push({ id: `printerUnlisted-${model}`, tone: "info", text: t("flag.printerUnlisted", { model }), action: { label: t("printers.addToList"), kind: "printer", model } });
   // With a price on screen, unknown time/weight/usage already has its own list under the actions (GapList): not said twice.
-  const counted = sel ? d.notCounted.filter((c) => c.kind === "energy" || c.kind === "labor" || c.kind === "wear") : d.notCounted;
+  const named = unlisted.length > 0 && wearless.every(isUnlisted);
+  const counted = d.notCounted.filter((c) => (!sel || c.kind === "energy" || c.kind === "labor" || c.kind === "wear") && !(named && c.kind === "wear"));
   if (counted.length) {
-    // Printer wear is set per printer model; with no model reported there is no field to go to, so no shortcut.
-    const settable = counted.find((c) => c.kind === "energy" || c.kind === "labor" || (c.kind === "wear" && !!d.printer.model));
+    // Printer wear is set per listed printer; with none there is no field to go to, so no shortcut.
+    const settable = counted.find((c) => c.kind === "energy" || c.kind === "labor" || (c.kind === "wear" && (fixed || wearless.some((p) => p && p.id !== null))));
     info.push({
       id: "notCounted", tone: "info", text: t("flag.notCounted", { items: counted.map(itemText).join(", ") }),
       ...(settable && (settable.kind === "energy" || settable.kind === "labor" || settable.kind === "wear") ? { action: { label: t("flag.set"), kind: "set" as const, item: settable.kind } } : {}),

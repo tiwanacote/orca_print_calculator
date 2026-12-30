@@ -15,6 +15,10 @@
       "appLanguage": null,
       "pluginVersion": "0.0.0-dev",
       "printerModel": "Snapmaker U1",
+      "printerModels": [
+       "Prusa MK4S",
+       "Snapmaker U1"
+      ],
       "printerPreset": "Snapmaker U1 (0.4 nozzle)",
       "printerVendor": "Snapmaker",
       "projectName": "Desk organizer"
@@ -65,6 +69,9 @@
        "index": 0,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -133,6 +140,9 @@
        "index": 0,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -174,6 +184,9 @@
        "index": 1,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 18315,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -251,6 +264,9 @@
        "index": 0,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -292,6 +308,9 @@
        "index": 1,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 18315,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -342,6 +361,9 @@
        "index": 2,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -400,6 +422,10 @@
       "appLanguage": null,
       "pluginVersion": "0.0.0-dev",
       "printerModel": "Snapmaker U1",
+      "printerModels": [
+       "Prusa MK4S",
+       "Snapmaker U1"
+      ],
       "printerPreset": "Snapmaker U1 (0.4 nozzle)",
       "printerVendor": "Snapmaker",
       "projectName": "Desk organizer"
@@ -412,6 +438,9 @@
        "index": 0,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -453,6 +482,9 @@
        "index": 1,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 18315,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -503,6 +535,9 @@
        "index": 2,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -572,6 +607,9 @@
        "index": 0,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -613,6 +651,9 @@
        "index": 1,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 18315,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -663,6 +704,9 @@
        "index": 2,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -738,6 +782,9 @@
        "index": 0,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -779,6 +826,9 @@
        "index": 1,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 18315,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -829,6 +879,9 @@
        "index": 2,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -887,6 +940,9 @@
        "index": 0,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -928,6 +984,9 @@
        "index": 1,
        "name": null,
        "parts": null,
+       "printer": {
+        "model": "Snapmaker U1"
+       },
        "seconds": 607,
        "shape": null,
        "slicedAt": "2026-11-10T12:00:00Z",
@@ -983,6 +1042,10 @@
       "appLanguage": null,
       "pluginVersion": "0.0.0-dev",
       "printerModel": "Bambu Lab X1 Carbon",
+      "printerModels": [
+       "Prusa MK4S",
+       "Snapmaker U1"
+      ],
       "printerPreset": "Snapmaker U1 (0.4 nozzle)",
       "printerVendor": "BBL",
       "projectName": "Desk organizer"
@@ -1018,6 +1081,10 @@
       "appLanguage": null,
       "pluginVersion": "0.0.0-dev",
       "printerModel": "Bambu Lab X1 Carbon",
+      "printerModels": [
+       "Prusa MK4S",
+       "Snapmaker U1"
+      ],
       "printerPreset": "Snapmaker U1 (0.4 nozzle)",
       "printerVendor": "BBL",
       "projectName": "Gridfinity bins"
@@ -1040,6 +1107,10 @@
       "appLanguage": null,
       "pluginVersion": "0.0.0-dev",
       "printerModel": "Bambu Lab X1 Carbon",
+      "printerModels": [
+       "Prusa MK4S",
+       "Snapmaker U1"
+      ],
       "printerPreset": "Snapmaker U1 (0.4 nozzle)",
       "printerVendor": "BBL",
       "projectName": "Gridfinity bins"

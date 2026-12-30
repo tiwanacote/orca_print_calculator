@@ -99,7 +99,7 @@ def import_3mf():
     """A small `.gcode.3mf` as Orca's "Export all sliced file" writes it (slice_info + project settings)."""
     project = {"filament_settings_id": ["Bambu PLA Basic @BBL X1C", "Generic PETG"], "filament_cost": ["25.5", "0"],
                "filament_notes": ["Spoolman filament 7", ""], "filament_colour": ["#FF0000", "#00FF00"],
-               "filament_type": ["PLA", "PETG"]}
+               "filament_type": ["PLA", "PETG"], "printer_model": "Bambu Lab X1 Carbon"}
     return sliced_3mf((FIX / "synthetic_slice_info.xml").read_text("utf-8"), project)
 
 

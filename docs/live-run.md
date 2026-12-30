@@ -133,7 +133,8 @@ Confirms: checklist C8 (if the card shifts wrongly or all plates go stale, the e
 
 Do: switch the printer preset, then switch one filament preset.
 
-See: the printer chip changes (model, suggested watts); plates go stale. Note whether changing a filament in the
+See: the printer chip changes (name, watts); plates go stale, and each keeps on its card the printer it was sliced for, with the
+same price. Slice one plate again: only that card takes the new printer. Note whether changing a filament in the
 **sidebar** combobox also marks plates stale.
 Also check the filament cost, type and colour on the slot rows (C6) and that the header shows the printer vendor (C5).
 Confirms: Q6 (`PresetSelected`); checklist C5, C6.

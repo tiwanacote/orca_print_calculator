@@ -79,9 +79,10 @@ calculator body with the sheet and a toolbar (Back, Itemized/Summary, Print or s
 - **Global default** (Settings): energy price, failure rate, maintenance per hour,
   fixed cost per print hour, labor rate, labor minutes per run, setup minutes, markup, pretty rounding,
   minimum order, default channel, compared channels, default discount tiers, default shipping, quote validity.
-- **Per printer model** (`settings.printers[printer_model]`): average watts, printer price, lifetime hours. Edited
-  from the printer chip and the Machine section; always saved to the profile (never a per-quote override),
-  because the printer is the same printer on every quote.
+- **Per printer of the workshop** (`settings.printers[id]`): name, OrcaSlicer model, average
+  watts, printer price, lifetime hours. Edited in Settings › Printers, from the printer chip and in the Machine section; always
+  saved to the printer (never a per-quote override), because the printer is the same printer on every quote. Which printer a
+  plate uses is §5.1.
 - **Per printer preset and slot** (`settings.slotSpools["{printer preset}#{n}"]`): the Spoolman spool loaded in
   that slot. Saved globally: the spool stays in the slot from quote to quote.
 - **Per filament preset** (`settings.slotOverrides[preset]`, `settings.manualPrices[preset]`): spool pick from
@@ -141,8 +142,9 @@ Trigger: `settings.onboarded !== true` (no `settings.json`, or new install).
 4. Sales: settings hold one channel, "Direct", with zero fees. The **Sales fee** section starts open on first run
    (Fee %, Fixed fee per piece, Tax %) so the user sets what their platform or payment provider keeps. No channel
    select, no comparison until they add a second channel in Settings.
-5. No printer profile yet: watts come from `resolveWatts` (estimated badge). Printer price and lifetime are
-   empty → depreciation not counted → listed under "not counted: printer wear" until both are set.
+5. No printers yet: watts come from `resolveWatts` (estimated badge) and wear is not counted. The price says so with
+   `flag.printerUnlisted` and one button, "Add to my printers". Listing the workshop is never a condition to get a price. A printer
+   in the list starts with the typical price and lifetime of BRL, USD and EUR; in other currencies wear stays not counted until both are set.
 
 ---
 
@@ -438,12 +440,13 @@ No other icons. The spool glyph is deliberately absent (Spooler's tab mark); Spo
 Bridge payloads the UI assumes (T3.4 / T5.1 must deliver these; see §12 for flagged assumptions):
 
 ```ts
-type HostInfo = { projectName: string | null; printerModel: string | null; printerVendor: string | null; pluginVersion: string };
+type HostInfo = { projectName: string | null; printerModel: string | null; printerVendor: string | null; printerPreset?: string | null; printerModels?: string[]; pluginVersion: string }; // the printer selected now, and the models of the ones OrcaSlicer's selector offers
 type HostSlot = { n: number; preset: string; grams: number | null; color: string | null; costPerKg: number | null; notes: string; material: string | null };
 type HostPlate = {
   index: number; name: string | null; seconds: number | null; stale: boolean; shape: string | null /* what to ask plate_shape for; null = no picture */;
   slicedAt: string | null /* ISO time the host captured it */; source: "slice" | "file"; fileName: string | null; slots: HostSlot[];
   parts: { key: string; name: string; pieces: number; volumeMm3: number | null }[] | null; // the pieces on it, equal ones grouped; null when they could not be counted
+  printer?: { model: string } | null; // the printer its G-code names; when the file names none, the one selected when the slice started, if it still was at the end; else null
 };
 ```
 
@@ -464,7 +467,8 @@ Settings and quotes (opaque JSON to Python; the schema lives here once):
 ```ts
 type Lang = "auto" | "en" | "pt-BR";
 type ShippingMode = "none" | "customer" | "absorbed";      // "none" maps to engine {mode:"customer", minor:0}
-type PrinterProfile = { watts: number | null; acquisitionMinor: number | null; lifetimeHours: number | null };
+type PrinterProfile = { watts: number | null; acquisitionMinor: number | null; lifetimeHours: number | null;
+  name?: string; model?: string };                            // absent name and model = the key, as before the workshop's list
 type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order" };
 type Defaults = {
   energyPerKwh: string | null;      // canonical "0.95" (dot decimal, major units); null = not set
@@ -478,7 +482,7 @@ type Settings = {
   version: 1; onboarded: boolean; language: Lang; currency: string | null; defaultsCurrency: string | null;
   spoolman: { url: string }; defaults: Defaults;
   channels: ChannelDef[]; comparedChannelIds: string[]; defaultChannelId: string;
-  printers: Record<string, PrinterProfile>;                 // key = printer_model
+  printers: Record<string, PrinterProfile>;                 // key = id: the printer_model of older profiles, or a generated one
   slotOverrides: Record<string, SlotOverride>;              // key = filament preset name
   manualPrices: Record<string, number>;                     // key = preset; minor units per kg
   extrasCatalog: CatalogExtra[];
@@ -495,6 +499,8 @@ type PlateSnapshot = {
     gramsKnown?: boolean; priceKnown?: boolean;
   })[];
   parts?: { key: string; name: string; pieces: number; volume: number }[];
+  printer?: { id: string | null; name: string; model: string | null }; // the printer it was priced with; absent in older quotes
+  machine?: QuoteMachine;                                   // only when it differs from input.costs.machine
 };
 type SavedQuote = {
   id: string; no: number; createdAt: string; updatedAt: string; needsReview?: boolean;
@@ -509,7 +515,7 @@ type Draft = {
   rows?: { id: string; name?: string; quantity?: number; of: { key: string; name: string; units: number }[] }[]; // products ("prod:…") and loose parts ("part:<key>") the user touched
   out?: string[];                                            // keys of the parts taken out of the quote
   byPlates?: boolean; quantity: number; unitsPerSet: number; // only a quote saved before products: one quantity, runs of its plates
-  plates: Record<number, { include: boolean; copies: number; pieces?: number }>; // copies: only with byPlates
+  plates: Record<number, { include: boolean; copies: number; pieces?: number; printer?: { id: string; slice: string } }>; // copies: only with byPlates; printer: picked on the card, for that slice
   overrides: Partial<Record<OverridableKey, unknown>>;       // keys of Defaults the user changed for this quote
   extras: QuoteExtra[]; discountTiers: DiscountTier[];
   frozenPlates: PlateSnapshot[] | null;                      // set when a saved quote is open
@@ -543,8 +549,23 @@ slot. Stock checks use only that reel for a pin, even if its price came from the
 inventory match, the UI reports stock as unverified and keeps the saved price. These details stay local.
 
 Energy uses `kwhE4(energyPerKwh, digits) ?? 0`, in units of 10^−(currencyDigits + 2) per kWh.
-Watts: `resolveWatts(printerModel, printerVendor, printers)` → `wattsW10 = round(watts × 10)`. Setup uses the
-labor rate. Channels: compared ∪ selected defs through `toChannelInput`; invalid defs are skipped and reported.
+Watts: the printer's own, else `resolveWatts(model, vendor)` → `wattsW10 = round(watts × 10)`. Setup uses the
+labor rate.
+
+**The printer of each plate** (`state/printers.ts`), first that applies: the one picked on its card; the one saved with it, for the
+plates of a saved quote; the one it was sliced for; the one selected in OrcaSlicer. A plate that does not say its printer, when it is
+a manual entry or OrcaSlicer reports none, takes the workshop's only one if there is just one. The slice finds its printer
+in the list by model (upper and lower case are equal): what a print costs depends on the model, so one entry stands for all the
+machines of that model, and the printer preset is not used. Two entries of one model can be told apart only by picking on the card.
+The pick is kept with the model the plate was sliced for (`PlateControl.printer`): slicing it for another model drops it, slicing again for the same one does not.
+Selecting another printer in OrcaSlicer changes no plate that says its own. Not in the list: suggested watts, no wear, and the plate
+and the price say so.
+`costs.machine` is the printer of the first included plate; a plate with another carries `QuotePlate.machine`, only when a number
+differs, so a quote with one printer has the same input as before and `CALC_VERSION` does not change. Energy and wear are
+worked out per plate; maintenance, fixed cost and failure rate stay one value for the whole quote. A quote from before products
+(`byPlates`) has one printer. A saved quote keeps its printers' name and numbers, whatever the list says later.
+
+ Channels: compared ∪ selected defs through `toChannelInput`; invalid defs are skipped and reported.
 
 ### 5.2 Primitives (T4.2, `components/base/`)
 
@@ -573,12 +594,13 @@ Settings] [project name, flex 1, truncate, muted; hidden at M and N] [PrinterChi
 chip] [Help]`. (UX fixes: the language select left the header; it is only in Settings > Language and currency, which the currency chip opens.)
 
 - **Tabs**: `Segmented` with icons `calc`, `list`, `box`, `sliders`; the group never shrinks (`min-width: max-content`), so the chips truncate instead of clipping "Settings". Below 1000 px (or Orca zoom 200%) only the current tab keeps its label; the others are icon only with `aria-label` and `title`. Below 600 px the logo mark and project name give their room to the Help button.
-- **PrinterChip** props: `model: string | null; watts: number; source: "saved" | "match"; estimated: boolean`.
-  Render `[printer-3d] {model} · {watts} W` + Badge info "Estimated" when `source === "match" && estimated`.
-  Model truncates at 18ch (M: 12ch; N: icon + watts only). No model: muted "No printer".
+- **PrinterChip** props: `printer: PlatePrinter`, the one selected in OrcaSlicer (each plate names its own, below).
+  Render `[printer-3d] {name} · {watts} W` + Badge info "Estimated" when the watts are the suggested ones and estimated.
+  Name truncates. No model: muted "No printer". Not in the list: the popover has `printers.unlistedNote` and "Add to my printers"
+  in place of the field.
   Click → Popover: NumberField "Average power" (unit W, scale 1 stored as W, step 10, min 1, max 5000), helper
   "Smart-plug kWh ÷ print hours × 1000", line "Suggested: {w} W ({how})" where how ∈ exact / alias / tokens /
-  default → i18n `printer.how.*`, ResetButton "Use suggested". Saves to `settings.printers[model].watts`
+  default → i18n `printer.how.*`, ResetButton "Use suggested". Saves to `settings.printers[id].watts`
   immediately (debounced persist). Link "Printer price and lifetime" → Settings#settings-printers.
 - **SpoolmanStatus** props: `state: "unset" | "connecting" | "prompt" | "ok" | "offline"; spools?: number;
   error?: SpoolmanError`. 8px dot + text. unset: hollow dot muted, "Spoolman not set". connecting: muted dot,
@@ -658,6 +680,10 @@ include: boolean; copies: number; stale: boolean; frozen: boolean`. Emits `updat
 - Cost: `row.totalMinor` `.num` 15/500 fg; under it `.muted sm` "cost" or "cost × {copies}". Never amber.
 - Include checkbox `aria-label` "Include plate {n}". Excluded: whole card text muted, cost replaced by
   "Not included", chips stay visible; card border dashed.
+- Printer (`PlatePrinter.vue`): a line under the time, `[printer] {name} [chevron]`, opens a menu with the workshop's printers (a check on
+  the one in use), "The one it was sliced for" after a pick, "Add {model} to my printers" when it is not in the list, and "Edit my
+  printers". Not in the list: Badge warn "Not in your printers". An open saved quote shows the name alone, as text. Not shown on a
+  quote saved before products.
 - Copies: only on a quote saved before products with more than one, as text ("Copies per run: 2", cost × 2). They are not edited.
 - Picture (`PlateCard.vue`, `plateShape.ts`): the pieces in perspective at the card's right edge, 104×104 (72×72 in a panel
   under 520px), on the inset background, dimmed when the plate is excluded. The host gives a plate a `shape` id when it is
@@ -730,6 +756,8 @@ show; a footer text button "Save as defaults" appears only when the section has 
   (h, printer-scoped), Price per kWh (money/kWh), Maintenance (money/h), Fixed cost per print hour (money/h),
   Failure rate (%), added to filament, energy, printer wear, maintenance and fixed cost; there is nothing else to choose. Printer wear is always
   counted from the printer's price and lifetime; only a quote saved with the old switch off stays without it. Printer-scoped fields show helper "Saved for {model}" and have no override dot.
+  When the plates use several printers, each has its own three fields under its name and its plates; one that is not in the list has
+  a note and "Add to my printers" in place of them.
   Summary: `Energy {energy} · Machine {depreciation+maintenance+fixed} · Failures {failure}` (zero parts omitted;
   all zero → "Not counted").
 - **Labor**: Labor rate (money/h), Hands-on time per plate (min; charged for every plate printed), Setup time per order (min). Helper under setup:
@@ -908,9 +936,15 @@ Groups (anchor ids `settings-<id>`):
    Profit (`wallet`, lime: markup with its slider), Price rounding (`ruler`, sky; each choice with an example worked out by the engine, in the user's currency), Minimum order (`target`, orange), Customer tax (`percent`, neutral), Discount
    tiers (`chart`, violet; DiscountTierEditor reused from T4.5 — import it, do not copy). What the group explains has no (i) on its field.
 4. **channels** — `ChannelEditor` (below).
-5. **printers** — table: Printer model, Average power (W, editable), Suggested (`{w} W` + Estimated badge),
-   Printer price, Lifetime (h), remove (`trash`, undo). Current printer row first with Badge neutral "Current".
-   Helper: "Smart-plug kWh ÷ print hours × 1000 gives your printer's real average power."
+5. **printers** — the workshop's printers: a list sorted by name, each with its model, watts, price and lifetime, Badge "Current" on
+   the one selected in OrcaSlicer, "Wear not counted" when its price or lifetime is missing, edit (`edit`) and remove (`trash`, undo).
+   Under them, each printer that OrcaSlicer reports or a plate was sliced for and the list lacks, with "Add to my printers".
+   `+ Printer` and edit open `PrinterDialog.vue`: Name, Average power (with the suggestion), Printer price, Lifetime; then, under "How OrcaSlicer
+   recognizes it" and a line that says what it is for, Model in OrcaSlicer: a list to choose from that also takes typing
+   (`modelChoices`): the models of the printers the user has in OrcaSlicer, once each whatever their nozzles, the selected one first with
+   Badge "Current", and those the plates were sliced for, without the ones another printer of the list has. Nothing to offer: a text field.
+   A new printer nobody named goes by its model. Changes save on their own; Done closes it.
+   Profiles from before the list appear in it by themselves, with their model as the name.
 6. **extras** — catalog table: Name, Unit cost, Quantity, Applies to, remove; `+ Catalog item`.
 7. **sheet** — Design (TemplateGallery: a radio card per design with a small live sheet; Upload HTML, Download HTML; for the shop's own
    ones also a name and Delete with Undo; then the texts the design in use asks for), Shop name (text, max 60), Footer note (textarea 3 rows, max 280), Validity (days, 0 = no date),
@@ -1807,12 +1841,29 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | channel.def.rates_missing | Enter this channel's fees. | Informe as taxas deste canal. |
 | channel.def.duplicate_id | Two channels share an id. Delete one and add it again. | Dois canais têm o mesmo id. Apague um e adicione de novo. |
 | channel.def.currency_mismatch | This channel's fixed fees are in another currency. | As taxas fixas deste canal estão em outra moeda. |
-| printers.model | Printer model | Modelo |
+| printers.model | Model in OrcaSlicer | Modelo no OrcaSlicer |
 | printers.suggested | Suggested | Sugerido |
 | printers.current | Current | Atual |
-| printers.help | Smart-plug kWh ÷ print hours × 1000 gives your printer's real average power. | kWh da tomada inteligente ÷ horas de impressão × 1000 dá a potência média real da impressora. |
+| printers.help | The printers in your workshop. OrcaSlicer says which one each plate was sliced for, and the plate pays for that printer's power and wear. | As impressoras da sua oficina. O OrcaSlicer informa para qual delas cada placa foi fatiada, e a placa paga a energia e o desgaste dessa impressora. |
 | printers.removed | {model} removed | {model} removido |
-| printers.empty | Printers show up here after you slice with them. | As impressoras aparecem aqui depois do primeiro fatiamento. |
+| printers.empty | No printers yet. Until you add one, plates use a suggested power and printer wear is not counted. | Nenhuma impressora ainda. Até você adicionar uma, as placas usam uma potência sugerida e o desgaste da impressora não é contabilizado. |
+| printers.one | Printer | Impressora |
+| printers.newName | My printer | Minha impressora |
+| printers.known | How OrcaSlicer recognizes it | Como o OrcaSlicer a reconhece |
+| printers.modelList | This is a list of the brands and models you have selected in OrcaSlicer. | Esta é uma lista das marcas e modelos que você tem selecionados no OrcaSlicer. |
+| printers.modelHelp | The plugin will use the cost data of the printer whose name here matches the one in the G-code. If you change the name to a custom one, make sure it appears that way in the G-code. | O plugin usará os dados de custo da impressora cujo nome descrito aqui coincida com o do G-code. Se você trocar o nome por um personalizado, confira se ele sai assim no G-code. |
+| printers.unlisted | Not in your printers | Fora das suas impressoras |
+| printers.unlistedNote | {model} is not in your printers: its power is a suggested {watts} and its wear is not counted. | {model} não está nas suas impressoras: a potência é a sugerida, {watts}, e o desgaste não é contabilizado. |
+| printers.noWear | Wear not counted | Desgaste não contabilizado |
+| printers.addToList | Add to my printers | Adicionar às minhas impressoras |
+| printers.addNamed | Add {model} to my printers | Adicionar {model} às minhas impressoras |
+| printers.added | {model} is in your printers. Check its price, lifetime and power. | {model} está nas suas impressoras. Confira o preço, a vida útil e a potência. |
+| printers.check | Check | Conferir |
+| printers.manage | Edit my printers | Editar minhas impressoras |
+| plate.printer | Printer of plate {n}: {name} | Impressora da placa {n}: {name} |
+| plate.choosePrinter | Choose the printer of plate {n} | Escolher a impressora da placa {n} |
+| plate.printerAuto | The one it was sliced for | A do fatiamento |
+| flag.printerUnlisted | {model} is not in your printers: its wear is not counted. | {model} não está nas suas impressoras: o desgaste não é contabilizado. |
 | catalog.add | Catalog item | Item do catálogo |
 | catalog.removed | {name} removed | {name} removido |
 | catalog.empty | Save extras you use often, like rings or boxes. | Salve os extras que você usa sempre, como argolas ou caixas. |

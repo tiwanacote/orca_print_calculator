@@ -18,6 +18,7 @@ import * as I from "@orca-plugins/ui-foundation/src/icons";
 import Stepper from "../base/Stepper.vue";
 import FilamentChip from "./FilamentChip.vue";
 import MaterialRow from "./MaterialRow.vue";
+import PlatePrinter from "./PlatePrinter.vue";
 import { pickRequest } from "./pickRequest";
 import { UNKNOWN } from "./slots";
 
@@ -94,6 +95,7 @@ async function toggle(slotN: number): Promise<void> {
         <span class="num" :class="{ gap: totalGrams === null }">{{ totalGrams !== null ? grams(totalGrams, locale) : t("breakdown.unknown.grams") }}</span>
         <template v-if="provenance"><span class="sep" aria-hidden="true"> · </span><span class="prov" :title="provenance">{{ provenance }}</span></template>
       </p>
+      <PlatePrinter :plate="plate" :include="include" />
       <p v-if="own && !manual" class="oui-meta what" data-testid="plate-uncounted">{{ t("parts.uncounted") }}</p>
     </div>
     <div class="chips"><!-- DOM order = visual order: checkbox, chips, pieces -->
@@ -128,7 +130,7 @@ async function toggle(slotN: number): Promise<void> {
 
 <style scoped>
 /* One plate is one row of the Plates panel: what it is, its filaments, the pieces to type if any, what it costs. */
-.card { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto minmax(84px, auto); grid-template-areas: "inc thumb main chips copies side";
+.card { display: grid; grid-template-columns: auto auto minmax(180px, 1fr) auto auto minmax(84px, auto); grid-template-areas: "inc thumb main chips copies side"; /* long filament chips wrap before the name does */
   align-items: center; gap: var(--oui-s2) var(--oui-s3); padding: var(--oui-s3) var(--oui-s4); }
 /* narrower Plates panel: the filaments take a line of their own under the name, so the stepper and the cost keep their column */
 @container plates (max-width: 899px) {

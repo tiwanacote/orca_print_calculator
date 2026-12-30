@@ -35,7 +35,7 @@ const canReload = computed(() => ready.value && props.view === "calc" && !store.
     <template #mark><Art :svg="mark" /></template>
     <template v-if="ready" #status>
       <strong class="proj oui-truncate" :title="store.host.projectName ?? undefined">{{ store.host.projectName ?? t("header.untitled") }}</strong>
-      <PrinterChip :model="store.host.printerModel" :watts="printer.watts" :source="printer.source" :estimated="printer.source === 'match' && printer.match.estimated" />
+      <PrinterChip :printer="printer" />
     </template>
     <template #actions>
       <template v-if="ready">

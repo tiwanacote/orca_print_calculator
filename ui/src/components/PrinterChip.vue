@@ -1,44 +1,49 @@
 <script setup lang="ts">
-// Printer chip + average-power popover (docs/ux.md §5.3). Saves to settings.printers[model].watts; "Use suggested" clears it.
+// The printer selected in OrcaSlicer, with its average power in a popover (docs/ux.md §5.3). The power saves to the shop's list;
+// "Use suggested" clears it. A printer that is not in the list shows the suggested power and the button that adds it.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { computed, ref } from "vue";
 import { intlLocale, t } from "../i18n";
 import { watts as fmtWatts } from "../format";
-import { derived } from "../state/store";
+import type { PlatePrinter } from "../state/printers";
 import { elOf } from "./base/el";
 import { OuiIcon, OuiStatus } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import NumberField from "./base/NumberField.vue";
 import Popover from "./base/Popover.vue";
 import { gotoSettings, patchPrinter } from "./costs/shared";
+import { addPrinter } from "./settings/printerOps";
 
-const props = defineProps<{ model: string | null; watts: number; source: "saved" | "match"; estimated: boolean }>();
+const props = defineProps<{ printer: PlatePrinter }>();
+const estimated = computed(() => props.printer.source === "match" && props.printer.match.estimated);
 const open = ref(false);
 const anchor = ref<HTMLElement | null>(null);
-const match = computed(() => derived.value.printer.match);
-const wattText = computed(() => fmtWatts(props.watts, intlLocale()));
+const match = computed(() => props.printer.match);
+const wattText = computed(() => fmtWatts(props.printer.watts, intlLocale()));
 const close = () => { open.value = false; };
-const save = (v: number | null) => { if (v !== null && props.model) patchPrinter(props.model, { watts: v }); };
-const useSuggested = () => { if (props.model) patchPrinter(props.model, { watts: null }); };
+const save = (v: number | null) => { if (v !== null && props.printer.id !== null) patchPrinter(props.printer.id, { watts: v }); };
+const useSuggested = () => { if (props.printer.id !== null) patchPrinter(props.printer.id, { watts: null }); };
 const more = () => { close(); gotoSettings("settings-printers"); };
 </script>
 
 <template>
-  <span v-if="!model" class="chip none">{{ t("header.noPrinter") }}</span>
+  <span v-if="!printer.name" class="chip none">{{ t("header.noPrinter") }}</span>
   <template v-else>
-    <Button :ref="(c) => (anchor = elOf(c))" severity="secondary" text size="small" type="button" class="chip" :aria-label="`${model}, ${wattText}${estimated ? `, ${t('printer.estimatedPower')}` : ''}`"
-      :title="model" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
+    <Button :ref="(c) => (anchor = elOf(c))" severity="secondary" text size="small" type="button" class="chip" :aria-label="`${printer.name}, ${wattText}${estimated ? `, ${t('printer.estimatedPower')}` : ''}`"
+      :title="printer.name" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
       <OuiIcon :icon="I.printer" :size="14" />
-      <span class="model oui-truncate">{{ model }}</span>
+      <span class="model oui-truncate">{{ printer.name }}</span>
       <span class="w num"><span aria-hidden="true">· </span>{{ wattText }}</span>
     </Button>
-    <OuiStatus v-if="source === 'match' && estimated" class="est" state="warn">{{ t("printer.estimatedPower") }}</OuiStatus>
+    <OuiStatus v-if="estimated" class="est" state="warn">{{ t("printer.estimatedPower") }}</OuiStatus>
     <Popover :open="open" :anchor="anchor" :label="t('printer.power')" @close="close">
       <div class="pc">
-        <NumberField :model-value="watts" :label="t('printer.power')" :scale="1" :step="10" :min="1" :max="5000" unit="W" :helper="t('printer.powerHelp')" required @update:model-value="save" />
+        <NumberField v-if="printer.id !== null" :model-value="printer.watts" :label="t('printer.power')" :scale="1" :step="10" :min="1" :max="5000" unit="W" :helper="t('printer.powerHelp')" required @update:model-value="save" />
+        <p v-else class="unl">{{ t("printers.unlistedNote", { model: printer.name, watts: wattText }) }}</p>
         <p class="oui-meta sugg">{{ t("printer.suggested", { watts: match.watts, how: t(`printer.how.${match.how}`) }) }}</p>
         <div class="oui-row acts">
-          <Button v-if="source === 'saved'" severity="secondary" type="button" @click="useSuggested">{{ t("printer.useSuggested") }}</Button>
+          <Button v-if="printer.id === null" severity="secondary" type="button" data-testid="chip-add-printer" @click="addPrinter(printer.model ?? '')"><OuiIcon :icon="I.plus" :size="14" /><span>{{ t("printers.addToList") }}</span></Button>
+          <Button v-else-if="printer.source === 'saved'" severity="secondary" type="button" @click="useSuggested">{{ t("printer.useSuggested") }}</Button>
           <Button text severity="secondary" type="button" @click="more">{{ t("printer.moreSettings") }}</Button>
         </div>
       </div>
@@ -52,6 +57,7 @@ const more = () => { close(); gotoSettings("settings-printers"); };
 .model { flex: 0 1 auto; min-width: 6ch; } /* never shrinks to nothing: at least the start of the model shows */
 .w { flex: none; }
 .sugg { margin-top: var(--oui-s2); }
+.unl { margin: 0; max-width: 36ch; white-space: normal; }
 .acts { margin-top: var(--oui-s2); justify-content: space-between; }
 /* the full text (model, watts, estimated) stays in the button's accessible name; what is drawn gives way to the tabs */
 @container oui-appbar (max-width: 1439px) { .est { display: none; } }

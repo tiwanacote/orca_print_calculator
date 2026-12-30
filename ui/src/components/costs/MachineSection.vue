@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
-// Machine and energy (docs/ux.md §5.3). Printer-scoped fields save to the printer profile; the rest are overridable defaults.
+// Machine and energy (docs/ux.md §5.3). The fields of a printer save to the shop's list; the rest are overridable defaults. A quote
+// whose plates were printed on several printers shows each of them with its plates.
 import { computed } from "vue";
 import { intlLocale, t } from "../../i18n";
-import { money } from "../../format";
-import { currency, derived, digits, pricingHost, pricingSettings, store } from "../../state/store";
-import { machineOf, savedMachine } from "../../state/derive";
+import { money, watts } from "../../format";
+import { currency, derived, digits, store } from "../../state/store";
+import { hasWear, machineOf, savedMachine, type PlatePrinter } from "../../state/printers";
 import type { OverridableKey } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
 import PercentField from "../base/PercentField.vue";
+import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
+import { addPrinter } from "../settings/printerOps";
 import Section from "../base/Section.vue";
 import FrozenNote from "./FrozenNote.vue";
 import { unknownLines } from "../price/unknownLines";
@@ -23,18 +26,28 @@ const fixed = useDefault("fixedPerPrintHourMinor");
 const failure = useDefault("failureBp");
 
 const { open, set: setOpen } = useOpen("machine", () => store.settings.onboarded && store.settings.defaults.energyPerKwh === null);
-const model = computed(() => pricingHost.value.printerModel);
-const machine = computed(() => machineOf({ host: pricingHost.value, settings: pricingSettings.value, currency: currency.value }));
-// An open saved quote shows (read-only) the printer it was priced with, not today's profile.
-const frozen = computed(() => store.draft.frozenInput?.costs.machine ?? null);
-const locked = computed(() => !!frozen.value || (!!store.draft.applied && foreignCurrency.value));
-const watts = computed(() => (frozen.value ? frozen.value.wattsW10 / 10 : p.value.watts));
-const price = computed(() => (frozen.value ? frozen.value.acquisitionCents || null : machine.value.acquisitionMinor));
-const life = computed(() => (frozen.value ? frozen.value.lifetimeHours || null : machine.value.lifetimeHours));
-const p = computed(() => derived.value.printer);
+// An open saved quote shows (read-only) the printers it was priced with, not today's profiles.
+const frozen = computed(() => !!store.draft.frozenInput);
+const locked = computed(() => frozen.value || (!!store.draft.applied && foreignCurrency.value));
+/** The printers of the plates in the quote (the one selected in OrcaSlicer while there are none), each with its plates. */
+const printers = computed(() => {
+  const { quoteInput, printers: on, printer } = derived.value;
+  const out = new Map<string, { p: PlatePrinter; plates: number[] }>();
+  for (const { index } of quoteInput.plates.filter((x) => x.include)) {
+    const p = on[index];
+    if (!p) continue;
+    const key = p.id !== null && !frozen.value ? p.id : `${p.name} ${JSON.stringify(machineOf(p))}`;
+    out.set(key, { p, plates: [...(out.get(key)?.plates ?? []), index + 1] });
+  }
+  if (!out.size) out.set("", { p: printer, plates: [] });
+  return [...out].map(([key, x]) => ({ key, ...x }));
+});
+const several = computed(() => printers.value.length > 1);
+/** The price field a "Set" shortcut goes to: the first printer whose wear is not counted. */
+const priceField = computed(() => { const own = printers.value.filter((x) => frozen.value || x.p.id !== null); return (own.find((x) => !hasWear(machineOf(x.p))) ?? own[0])?.key; });
+const onPlates = (plates: number[]): string => (plates.length === 1 ? t("plate.title", { n: plates[0]! }) : `${t("plates.title")} ${plates.join(", ")}`);
 const step = computed(() => 10 ** digits.value);
 const e = computed(() => ({ digits: digits.value + 2 }));
-const savedFor = computed(() => t("field.savedFor", { model: model.value ?? "" }));
 
 const summary = computed(() => {
   const loc = intlLocale();
@@ -60,20 +73,28 @@ const amount = computed(() => sectionAmount("energy", "depreciation", "maintenan
 <template>
   <Section id="machine" help="machine" :icon="I.zap" tone="orange" :amount="amount.amount" :partial="amount.partial" :title="t('section.machine')" :summary="summary" :open="open" :overridden="hasOverride(KEYS)" :invalid="hasProblem('costs')" @update:open="setOpen">
     <div class="form-grid">
-      <template v-if="model || frozen">
-        <FrozenNote class="wide" />
-        <NumberField
-          :model-value="watts" :label="t('field.watts')" :scale="1" :step="10" :min="1" :max="5000" unit="W" :helper="frozen ? undefined : savedFor" :readonly="locked"
-          @update:model-value="(v) => v !== null && !locked && patchPrinter(model!, { watts: v }, true)"
-        />
-        <MoneyField
-          id="field-acquisitionMinor" :model-value="price" :label="t('field.printerPrice')" :digits="digits" :currency="currency" :step="step" :max="1e9 * step" nullable :helper="frozen ? undefined : savedFor" :readonly="locked || foreignCurrency"
-          @update:model-value="(v) => !locked && !foreignCurrency && patchPrinter(model!, { acquisitionMinor: savedMachine(v) }, true)"
-        />
-        <NumberField
-          :model-value="life" :label="t('field.lifetime')" :scale="1" :step="100" :max="200000" unit="h" nullable :helper="frozen ? undefined : savedFor" :readonly="locked"
-          @update:model-value="(v) => !locked && patchPrinter(model!, { lifetimeHours: savedMachine(v) }, true)"
-        />
+      <FrozenNote v-if="frozen || printers.some((x) => x.p.name)" class="wide" />
+      <template v-for="{ key, p, plates } in printers" :key="key">
+        <h4 v-if="several" class="wide ph oui-strong" data-machine-printer><OuiIcon :icon="I.printer" :size="14" /><span>{{ p.name || t("header.noPrinter") }}</span><span class="oui-meta">{{ onPlates(plates) }}</span></h4>
+        <template v-if="p.id !== null || frozen">
+          <NumberField
+            :model-value="p.watts" :label="t('field.watts')" :scale="1" :step="10" :min="1" :max="5000" unit="W" :helper="frozen ? undefined : t('field.savedFor', { model: p.name })" :readonly="locked"
+            @update:model-value="(v) => v !== null && !locked && patchPrinter(p.id!, { watts: v }, true)"
+          />
+          <MoneyField
+            :id="key === priceField ? 'field-acquisitionMinor' : undefined" :model-value="p.acquisitionMinor" :label="t('field.printerPrice')" :digits="digits" :currency="currency" :step="step" :max="1e9 * step" nullable :helper="frozen ? undefined : t('field.savedFor', { model: p.name })" :readonly="locked || foreignCurrency"
+            @update:model-value="(v) => !locked && !foreignCurrency && patchPrinter(p.id!, { acquisitionMinor: savedMachine(v) }, true)"
+          />
+          <NumberField
+            :model-value="p.lifetimeHours" :label="t('field.lifetime')" :scale="1" :step="100" :max="200000" unit="h" nullable :helper="frozen ? undefined : t('field.savedFor', { model: p.name })" :readonly="locked"
+            @update:model-value="(v) => !locked && patchPrinter(p.id!, { lifetimeHours: savedMachine(v) }, true)"
+          />
+        </template>
+        <div v-else-if="p.model" class="wide unl sm" data-machine-unlisted>
+          <span class="oui-muted">{{ t("printers.unlistedNote", { model: p.model, watts: watts(p.watts, intlLocale()) }) }}</span>
+          <Button v-if="!locked" severity="secondary" size="small" type="button" @click="addPrinter(p.model, true)"><OuiIcon :icon="I.plus" :size="14" /><span>{{ t("printers.addToList") }}</span></Button>
+        </div>
+        <p v-else class="wide sm oui-muted nomodel">{{ t("header.noPrinter") }}</p>
       </template>
       <MoneyField
         id="field-energyPerKwh" :model-value="energyUnits(energy.value.value, digits)" :label="t('field.energy')" :digits="e.digits" :currency="currency" :step="step" :max="maxEnergyUnits(digits)" unit="/kWh" nullable
@@ -93,13 +114,14 @@ const amount = computed(() => sectionAmount("energy", "depreciation", "maintenan
         @update:model-value="(v) => failure.set(v ?? 0)" @reset="failure.reset"
       />
     </div>
-    <p v-if="!model" class="sm oui-muted nomodel">{{ t("header.noPrinter") }}</p>
     <div v-if="hasOverride(KEYS) && !foreignCurrency" class="foot hairline"><Button text type="button" @click="saveSectionDefaults(KEYS)">{{ t("section.saveDefaults") }}</Button></div>
   </Section>
 </template>
 
 <style scoped>
-.nomodel { margin-top: var(--oui-s2); }
+.nomodel { margin: 0; }
+.ph { display: flex; align-items: center; gap: 6px; margin: var(--oui-s2) 0 0; }
+.unl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--oui-s2); }
 .wide { grid-column: 1 / -1; }
 .foot { margin-top: var(--oui-s3); padding-top: var(--oui-s2); }
 </style>

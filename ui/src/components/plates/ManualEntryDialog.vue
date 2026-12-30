@@ -9,9 +9,11 @@ import { computed, ref, watch } from "vue";
 import { colorName } from "../../colorName";
 import { t } from "../../i18n";
 import { MAX_PIECES } from "../../state/items";
-import { closeManualEntry, dropManual, entryOf, manualDialog, manualEntryError, MAX_GRAMS, MAX_HOURS, MAX_NAME, putManual } from "../../state/manual";
+import { closeManualEntry, dropManual, entryOf, manualDialog, manualEntryError, MAX_GRAMS, MAX_HOURS, MAX_NAME, manualPlate, putManual } from "../../state/manual";
 import { invalidFields } from "../../state/invalid";
-import { currency, digits, store } from "../../state/store";
+import { currency, derived, digits, pricingHost, pricingSettings, setPlateControl, store } from "../../state/store";
+import { listPrinters, platePrinter } from "../../state/printers";
+import SelectField from "../costs/SelectField.vue";
 import MoneyField from "../base/MoneyField.vue";
 import NumberField from "../base/NumberField.vue";
 import { useDialogFocus } from "../base/dialogFocus";
@@ -28,7 +30,16 @@ const price = ref<number | null>(null);
 const color = ref<string | null>(null); // "#rrggbb"
 const pieces = ref(1);
 const tried = ref(false);
+/** The printer it was, or will be, made on: a key of the shop's list; "" while that is not known. An open saved quote keeps its own. */
+const printer = ref("");
+const shop = computed(() => ({ settings: pricingSettings.value, host: pricingHost.value, currency: currency.value }));
+const listed = computed(() => (store.draft.frozenInput || store.draft.byPlates ? [] : listPrinters(shop.value)));
+const printers = computed(() => [
+  ...listed.value.map((p) => ({ value: p.id!, label: p.name })),
+  ...(listed.value.some((p) => p.id === printer.value) ? [] : [{ value: "", label: pricingHost.value.printerModel ?? t("header.noPrinter") }]),
+]);
 
+const NEW = manualPlate(0, { name: "", grams: 0, seconds: 0, material: "", priceMinor: null, color: null, pieces: 1 }, "");
 const focus = useDialogFocus();
 watch(() => manualDialog.open, (open) => {
   if (!open) return;
@@ -42,6 +53,7 @@ watch(() => manualDialog.open, (open) => {
   price.value = e?.priceMinor ?? null;
   color.value = e?.color ?? null;
   pieces.value = e?.pieces ?? 1;
+  printer.value = (editing.value ? derived.value.printers[editing.value.index]?.id : platePrinter(shop.value, NEW).id) ?? "";
   tried.value = false;
 }, { flush: "sync" });
 
@@ -56,7 +68,8 @@ const error = computed(() => (Object.keys(invalidFields).some((k) => k.startsWit
 function save(): void {
   tried.value = true;
   if (error.value) return;
-  putManual(store, entry.value, editing.value ? manualDialog.index : null, currency.value);
+  const index = putManual(store, entry.value, editing.value ? manualDialog.index : null, currency.value);
+  if (printer.value && listed.value.length) setPlateControl(index, { printer: { id: printer.value, slice: "" } }); // it stays, whatever OrcaSlicer selects next
   closeManualEntry();
 }
 function remove(): void {
@@ -94,6 +107,7 @@ const onVisible = (v: boolean): void => { if (!v) closeManualEntry(); };
           <NumberField v-model="minutes" :label="t('manual.minutes')" unit="min" :scale="1" :step="5" :max="59" nullable width="sm" id="me-minutes" data-testid="manual-minutes" />
         </div>
       </fieldset>
+      <SelectField v-if="listed.length" v-model="printer" :label="t('printers.one')" :options="printers" data-testid="manual-printer" />
       <NumberField :model-value="pieces" :label="t('parts.piecesShort')" :scale="1" :step="1" :min="1" :max="MAX_PIECES" width="sm" :helper="t('manual.piecesHelp')" required id="me-pieces" data-testid="manual-pieces" @update:model-value="(v) => (pieces = v ?? 1)" />
       <MoneyField v-model="price" :label="t('manual.price')" unit="/kg" :digits="digits" :currency="currency" :step="10 ** digits" nullable width="md" :helper="t('manual.priceHelp')" id="me-price" data-testid="manual-price" />
       <p v-if="tried && error" class="sm me-error" role="alert" data-testid="manual-error">{{ t(error) }}</p>

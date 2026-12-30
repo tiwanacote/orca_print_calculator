@@ -18,19 +18,89 @@ beforeEach(() => { resetStore(); settingsTab.value = "spoolman"; });
 afterEach(() => { unmountComponent(); vi.useRealTimers(); });
 
 describe("printer profiles", () => {
-  test("current printer first, suggestion shown, reset returns to suggestion", async () => {
+  const row = (root: HTMLElement, name: string) => [...root.querySelectorAll<HTMLElement>("[data-printer]")].find((r) => r.querySelector(".pp-name")?.textContent === name)!;
+  const dialog = () => document.querySelector<HTMLElement>(".printer-dialog")!;
+  const input = (label: string) => { const l = [...dialog().querySelectorAll("label")].find((x) => x.textContent?.trim() === label)!; return document.getElementById(l.htmlFor) as HTMLInputElement; };
+
+  test("the list names the current printer; its window shows the suggestion and reset returns to it", async () => {
     installHost();
     store.host = { ...store.host, printerModel: "Snapmaker U1", printerVendor: "Snapmaker" };
     store.settings = { ...store.settings, printers: { "Aaa Printer": { watts: 90, acquisitionMinor: null, lifetimeHours: null }, "Snapmaker U1": { watts: 300, acquisitionMinor: 450000, lifetimeHours: 5000 } } };
     const root = mountComponent(PrinterProfiles);
-    const titles = [...root.querySelectorAll(".pp-head .lg")].map((e) => e.textContent);
-    expect(titles).toEqual(["Snapmaker U1", "Aaa Printer"]);
-    expect(root.querySelector(".pp-card")?.textContent).toContain("Current");
-    expect(root.querySelector(".pp-card")?.textContent).toContain("Suggested:");
-    (root.querySelector(".pp-card button[aria-label^='Reset']") as HTMLElement).click();
-    await flush();
+    expect([...root.querySelectorAll(".pp-name")].map((e) => e.textContent)).toEqual(["Aaa Printer", "Snapmaker U1"]);
+    expect(row(root, "Snapmaker U1").textContent).toContain("Current");
+    expect(row(root, "Snapmaker U1").textContent).toMatch(/300 W · \$4,500(\.00)? · 5,000 h/);
+    expect(row(root, "Aaa Printer").textContent).not.toContain("Current");
+    row(root, "Snapmaker U1").querySelector<HTMLElement>("button[aria-label='Edit Snapmaker U1']")!.click(); await flush();
+    expect(dialog().textContent).toContain("Suggested:");
+    dialog().querySelector<HTMLElement>("button[aria-label^='Reset']")!.click(); await flush();
     expect(store.settings.printers["Snapmaker U1"]!.watts).toBeNull();
     expect(store.settings.printers["Snapmaker U1"]!.acquisitionMinor).toBe(450000);
+    dialog().querySelector<HTMLElement>("[data-testid=printer-done]")!.click(); await flush();
+  });
+
+  const model = () => dialog().querySelector<HTMLInputElement>("[data-testid=printer-model] [role=combobox]")!;
+  const choices = async () => { dialog().querySelector<HTMLElement>("[data-testid=printer-model] .oui-select-dropdown")!.click(); await flush(); return [...document.querySelectorAll<HTMLElement>("[role=option]")]; };
+  test("a new printer opens in its window and takes a model from the printers in OrcaSlicer", async () => {
+    installHost();
+    store.host = { ...store.host, printerModel: "Snapmaker U1", printerVendor: "Snapmaker", printerModels: ["Bambu Lab A1 mini", "Prusa MK4S", "Snapmaker U1"] };
+    store.settings = { ...store.settings, printers: { "Prusa MK4S": { watts: 120, acquisitionMinor: 1, lifetimeHours: 1 } } };
+    const root = mountComponent(PrinterProfiles);
+    root.querySelector<HTMLElement>("[data-testid=printer-add]")!.click(); await flush();
+    expect(dialog().textContent).toContain(t("printers.known"));
+    expect(dialog().textContent).toContain(`${t("printers.modelList")} ${t("printers.modelHelp")}`);
+    type(input("Name"), "Front desk"); await flush();
+    const offered = await choices();
+    expect(offered.map((o) => o.textContent)).toEqual(["Snapmaker U1Current", "Bambu Lab A1 mini"]); // the Prusa is already in the list
+    offered[0]!.click(); await flush();
+    const added = Object.entries(store.settings.printers).filter(([k]) => k !== "Prusa MK4S").map(([, p]) => p);
+    expect(added).toEqual([{ watts: null, acquisitionMinor: null, lifetimeHours: null, name: "Front desk", model: "Snapmaker U1" }]);
+    expect(model().value).toBe("Snapmaker U1");
+    dialog().querySelector<HTMLElement>("[data-testid=printer-done]")!.click(); await flush();
+    expect(row(root, "Front desk").textContent).toContain("Current");
+  });
+
+  test("a printer nobody named goes by its model, chosen or typed; a name of one's own stays", async () => {
+    installHost();
+    store.host = { ...store.host, printerModel: null, printerModels: ["Bambu Lab A1 mini", "Prusa MK4S"] };
+    const root = mountComponent(PrinterProfiles);
+    root.querySelector<HTMLElement>("[data-testid=printer-add]")!.click(); await flush();
+    const names = () => [...root.querySelectorAll(".pp-name")].map((e) => e.textContent);
+    expect(names()).toEqual([t("printers.newName")]);
+    (await choices())[0]!.click(); await flush();
+    expect(names()).toEqual(["Bambu Lab A1 mini"]);
+    expect(dialog().textContent).toContain("Suggested: 60 W"); // the power follows the model
+    type(model(), "Voron 2.4"); await flush();
+    expect(names()).toEqual(["Voron 2.4"]);
+    type(input("Name"), "Back room"); await flush();
+    type(model(), "Voron Trident"); await flush();
+    expect(names()).toEqual(["Back room"]);
+    expect(Object.values(store.settings.printers)).toMatchObject([{ name: "Back room", model: "Voron Trident" }]);
+  });
+
+  test("with no printers from OrcaSlicer the model is typed", async () => {
+    installHost();
+    const root = mountComponent(PrinterProfiles);
+    root.querySelector<HTMLElement>("[data-testid=printer-add]")!.click(); await flush();
+    expect(dialog().querySelector("[role=combobox]")).toBeNull();
+    expect(dialog().textContent).not.toContain(t("printers.modelList")); // there is no list to speak of
+    type(input(t("printers.model")), "Prusa MK4S"); await flush();
+    expect(Object.values(store.settings.printers)[0]).toMatchObject({ model: "Prusa MK4S" });
+  });
+
+  test("a printer OrcaSlicer reports and the list lacks is added with one click", async () => {
+    installHost();
+    store.host = { ...store.host, printerModel: "Snapmaker U1", printerVendor: "Snapmaker" };
+    const root = mountComponent(PrinterProfiles);
+    expect(root.textContent).toContain(t("printers.empty"));
+    const missing = root.querySelector<HTMLElement>("[data-printer-missing]")!;
+    expect(missing.textContent).toContain("Snapmaker U1");
+    missing.querySelector("button")!.click(); await flush();
+    expect(store.settings.printers).toEqual({ "Snapmaker U1": { watts: null, acquisitionMinor: null, lifetimeHours: null } });
+    expect(root.querySelector("[data-printer-missing]")).toBeNull();
+    expect(row(root, "Snapmaker U1").textContent).toMatch(/\$800(\.00)? · 5,000 h/); // the starting values for USD
+    lastToast()!.action!.run(); await flush();
+    expect(dialog().textContent).toContain("Edit Snapmaker U1");
   });
 
   test("remove shows an undo that restores the profile", async () => {

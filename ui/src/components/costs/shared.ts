@@ -6,6 +6,7 @@ import { kwhE4 } from "../../engine/money";
 import { clearOverride, derived, patchDefaults, patchDraft, patchPricing, patchSettings, result, setOverride, setSectionOpen, setView, store } from "../../state/store";
 import { openSettingsTab } from "../../state/settingsTab";
 import { inThisDraft } from "../../state/draftUndo";
+import { newProfile } from "../../state/printers";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import type { Defaults, OverridableKey, PrinterProfile } from "../../state/types";
 import { money } from "../../format";
@@ -71,10 +72,10 @@ export function useOpen(id: string, initial: () => boolean): { open: ComputedRef
 /** Does any engine problem path start with one of the prefixes? (auto-expands the section) */
 export const hasProblem = (...prefixes: string[]): boolean => Object.keys(derived.value.fieldErrors).some((p) => prefixes.some((x) => p === x || p.startsWith(`${x}.`)));
 
-/** Printer-scoped values save to settings.printers[model] at once (debounced persist), never as overrides. */
-export function patchPrinter(model: string, patch: Partial<PrinterProfile>, fromQuote = false): void {
+/** Values of a listed printer save to settings.printers[id] at once (debounced persist), never as overrides. */
+export function patchPrinter(id: string, patch: Partial<PrinterProfile>, fromQuote = false): void {
   const save = fromQuote ? patchPricing : patchSettings;
-  save((s) => ({ printers: { ...s.printers, [model]: { ...(s.printers[model] ?? { watts: null, acquisitionMinor: null, lifetimeHours: null }), ...patch } } }));
+  save((s) => ({ printers: { ...s.printers, [id]: { ...(s.printers[id] ?? newProfile()), ...patch } } }));
 }
 
 /** Settings anchors are buttons, never links (docs/ux.md §7.10). */

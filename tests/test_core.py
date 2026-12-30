@@ -310,8 +310,14 @@ class SliceInfo(unittest.TestCase):
         cfg = {"filament_settings_id": ["A @X", "B"], "filament_cost": ["25.5", "x"], "filament_notes": ["n", 3],
                "filament_type": ["PLA", "PETG"]}
         got = core.read_sliced_3mf(self.zip_with({"Metadata/project_settings.config": json.dumps(cfg)}))[1]
-        self.assertEqual(got, {"filament_presets": ["A @X", "B"], "filament_cost": [25.5, None],
+        self.assertEqual(got, {"printer_model": None,
+                               "filament_presets": ["A @X", "B"], "filament_cost": [25.5, None],
                                "filament_notes": ["n", ""], "filament_colour": None, "filament_type": ["PLA", "PETG"]})
+
+    def test_project_printer(self):
+        for said, model in ((" Bambu Lab P1S ", "Bambu Lab P1S"), (" ", None), (["odd"], None)):
+            got = core.read_sliced_3mf(self.zip_with({"Metadata/project_settings.config": json.dumps({"printer_model": said})}))[1]
+            self.assertEqual(got["printer_model"], model)
 
     def test_project_filaments_best_effort(self):
         fields = lambda files: core.read_sliced_3mf(self.zip_with(files))[1]  # noqa: E731

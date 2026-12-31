@@ -44,7 +44,7 @@ export type PlatePart = { key: string; name: string; pieces: number; volume: num
 /** A row of the quote the user built or edited (state/items.ts). `id`: "prod:" and an id of its own, or "part:" and the part's key.
  *  A name or quantity not typed is absent: a loose part then follows its plates. `of[].name`: what a part was called, to tell which
  *  one is missing when its plate goes. */
-export type DraftRow = { id: string; name?: string; quantity?: number; of: { key: string; name: string; units: number }[] };
+export type DraftRow = { id: string; name?: string; quantity?: number; /** Typed for the whole row, or for one part of a product. Absent: worked out. */ markupBp?: number; of: { key: string; name: string; units: number; markupBp?: number }[] };
 /** What the user set on one plate. `copies`: only quotes from before items. `pieces`: typed for a plate nobody could count.
  *  `printer`: the listed printer picked for it, and the model the plate was sliced for then (state/printers.ts slicedFor). */
 export type PlateControl = { include: boolean; copies: number; pieces?: number; printer?: { id: string; slice: string } };
@@ -75,6 +75,9 @@ export type Defaults = {
   maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
   laborPerHourMinor: number | null; laborMinutes: number; setupMinutes: number;
   targetMarginBp: number; targetMarkupBp?: number; pretty: PrettyMode; minOrderMinor: number;
+  /** The profit asked of each printer a day (0 = none: the markup sets the prices), and the hours of that day, in hundredths:
+   *  with somebody to change the plates, and with nobody (engine/daily.ts). */
+  dailyProfitMinor: number; workday: { attended: number; unattended: number };
   shipping: { mode: ShippingMode; minor: number }; discountTiers: DiscountTier[];
   /** The customer's tax; a rate of 0 is none (the name and the choices are kept for when it is set). */
   tax: QuoteTax;
@@ -168,6 +171,8 @@ export type Draft = {
   /** The rows the user built or edited, and the parts taken out of the quote. The other rows are worked out (state/items.ts). */
   rows?: DraftRow[];
   out?: string[];
+  /** Pieces a full plate takes of a part, by its key, typed when the plate quoted is not full (QuotePlatePart.full). */
+  full?: Record<string, number>;
   /** An open quote from before items: priced by runs of its plates, with `quantity`, `unitsPerSet` and the plates' copies. */
   byPlates?: boolean;
   overrides: Partial<{ [K in OverridableKey]: Defaults[K] }>; // keys of Defaults the user changed for this quote

@@ -170,7 +170,7 @@ function draftFromQuote(q: SavedQuote): Draft | undefined {
     return {
       ...newDraft(store.settings), quoteId: q.id, quoteRevision: stable(q), title: q.title, customer: q.customer, note: q.note, details: q.details, channelId: q.channelId,
       quantity: q.input.quantity, unitsPerSet: q.input.unitsPerSet ?? 1, ...(q.input.mode === "items" ? rowsFrom(q.input, q.plates) : { byPlates: true }), plates, extras: q.input.extras, discountTiers: q.input.discountTiers,
-      needsReview: q.needsReview, overrides: {}, frozenPlates: q.plates, currency: q.currency, frozenInput: q.input, frozenDefaults: defaultsFromInput(q.input, safeDigits(q.currency)),
+      needsReview: q.needsReview, overrides: {}, frozenPlates: q.plates, currency: q.currency, frozenInput: q.input, frozenDefaults: defaultsFromInput(q.input, safeDigits(q.currency), store.settings.defaults.workday),
     };
   } catch (e) {
     console.error("openQuote", e);
@@ -198,8 +198,8 @@ function acceptReceipt(save: DraftSave, submitted: Draft, q: SavedQuote): void {
     save.resume = undefined;
   }
   save.suspended = undefined;
-  const { gen, title, customer, note, quantity, unitsPerSet, rows, out, extras, discountTiers, plates } = local;
-  const form = { gen, title, customer, note, quantity, unitsPerSet, rows, out, extras, discountTiers };
+  const { gen, title, customer, note, quantity, unitsPerSet, rows, out, full, extras, discountTiers, plates } = local;
+  const form = { gen, title, customer, note, quantity, unitsPerSet, rows, out, full, extras, discountTiers };
   // A live slice may have disappeared while waiting. Keep its issued controls and any later edits to them.
   const controls = { ...frozen.plates, ...plates };
   const next: Draft = stable(local) === stable({ ...submitted, ...form, plates }) && Object.keys(plates).every((i) => i in frozen.plates)

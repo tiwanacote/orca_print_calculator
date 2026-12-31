@@ -11,12 +11,18 @@ import { isRec } from "./validate";
 
 export const DEFAULT_PRETTY = "round" as const; // engine exports no PRETTY_DEFAULT; "round" is the closest to the spec's "whole"
 
+/** An 8-hour shift with an hour lost in it, and the night until the next one: in hundredths of an hour. */
+export const WORKDAY: Defaults["workday"] = { attended: 700, unattended: 1300 };
+/** The hours of a day, in the same unit. */
+export const DAY_HOURS = 2400;
+
 /** `currency`: fill energy and labor with typical values for it (BRL, USD, EUR); other currencies start not set. */
 export const defaultDefaults = (currency?: string | null): Defaults => ({
   energyPerKwh: presetFor(currency)?.energyPerKwh ?? null, failureBp: 500,
   maintenancePerHourMinor: 0, fixedPerPrintHourMinor: 0,
   laborPerHourMinor: presetFor(currency)?.laborPerHourMinor ?? null, laborMinutes: 10, setupMinutes: 0,
   targetMarginBp: 5000 /* 100% markup */, pretty: DEFAULT_PRETTY, minOrderMinor: 0,
+  dailyProfitMinor: 0, workday: { ...WORKDAY },
   shipping: { mode: "none", minor: 0 }, discountTiers: [], tax: { ...NO_TAX },
 });
 
@@ -98,6 +104,7 @@ const SHAPES: { [K in keyof Defaults]-?: (v: unknown) => boolean } = {
   maintenancePerHourMinor: int(0, BIG), fixedPerPrintHourMinor: int(0, BIG), laborPerHourMinor: (v) => v === null || int(0, BIG)(v),
   laborMinutes: int(0, 6000), setupMinutes: int(0, 6000), targetMarginBp: int(0, MAX_MARGIN_BP), targetMarkupBp: int(0, MAX_MARKUP_BP),
   pretty: (v) => (PRETTY_MODES as readonly unknown[]).includes(v), minOrderMinor: int(0, BIG),
+  dailyProfitMinor: int(0, BIG), workday: (v) => isRec(v) && int(0, DAY_HOURS)(v.attended) && int(0, DAY_HOURS)(v.unattended) && (v.attended as number) + (v.unattended as number) <= DAY_HOURS,
   shipping: (v) => isRec(v) && (v.mode === "none" || v.mode === "customer" || v.mode === "absorbed") && int(0, BIG)(v.minor),
   discountTiers: (v) => Array.isArray(v) && v.length <= 20 && v.every((t) => isRec(t) && int(1, 1_000_000)(t.minQty) && int(0, 9999)(t.discountBp)),
   tax: (v) => isRec(v) && typeof v.name === "string" && v.name.length <= TAX_NAME_MAX && int(0, MAX_TAX_BP)(v.bp) && bool(v.included) && bool(v.shipping),

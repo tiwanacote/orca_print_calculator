@@ -25,14 +25,16 @@ export const plates = (): HostPlate[] => [
 ];
 
 /** Plates whose pieces were counted: 12 of one part, a second part on its own plate, and one that mixes it with a third; then the
- *  sides and the bases of a desk organizer, each on its own plate, and a plate with every piece of a lamp. */
-export const countedPlates = (which: readonly ("sku" | "clip" | "mixed" | "sides" | "bases" | "lamp")[]): HostPlate[] => {
+ *  sides and the bases of a desk organizer, each on its own plate, and a plate with every piece of a lamp; and a wide, low tray (2 in
+ *  3 h) and a small hook (20 in 10 h), which fill a night so differently. */
+export const countedPlates = (which: readonly ("sku" | "clip" | "mixed" | "sides" | "bases" | "lamp" | "trays" | "hooks")[]): HostPlate[] => {
   const sku = { key: "5b1f0c2a9d3e", name: "SKU 3-452", pieces: 12, volumeMm3: 9200 }, clip = { key: "a07c44e1b6f2", name: "Clip", pieces: 30, volumeMm3: 1150 };
   const of = { sku: [sku], clip: [clip], mixed: [{ key: "c93e5d7f1a48", name: "SKU 5-210", pieces: 4, volumeMm3: 8400 }, { ...clip, pieces: 10 }],
     sides: [{ key: "51de00000001", name: "Side", pieces: 12, volumeMm3: 24000 }], bases: [{ key: "ba5e00000001", name: "Base", pieces: 6, volumeMm3: 41000 }],
+    trays: [{ key: "72a400000001", name: "Tray", pieces: 2, volumeMm3: 48000 }], hooks: [{ key: "400c00000001", name: "Hook", pieces: 20, volumeMm3: 7000 }],
     lamp: [["1a0000000001", "Lamp foot", 1, 60000], ["1a0000000002", "Lamp arm", 2, 22000], ["1a0000000003", "Shade", 1, 75000], ["1a0000000004", "Hinge", 4, 1800]].map(([key, name, pieces, volumeMm3]) => ({ key, name, pieces, volumeMm3 }) as HostPart) };
-  const grams = { sku: 142, clip: 45, mixed: 62, sides: 357, bases: 305, lamp: 232 }, seconds = { sku: 21600, clip: 7200, mixed: 9600, sides: 28800, bases: 25200, lamp: 31500 };
-  return which.map((k, index) => ({ ...plates()[0]!, index, shape: k, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
+  const grams = { sku: 142, clip: 45, mixed: 62, sides: 357, bases: 305, lamp: 232, trays: 120, hooks: 175 }, seconds = { sku: 21600, clip: 7200, mixed: 9600, sides: 28800, bases: 25200, lamp: 31500, trays: 10800, hooks: 36000 };
+  return which.map((k, index) => ({ ...plates()[0]!, index, shape: k === "trays" ? "bases" : k === "hooks" ? "clip" : k, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
 };
 
 export const spooler = (): SpoolerInfo => ({ url: "http://192.168.1.10:7912", presetToFilament: { [PLA]: 3 } });

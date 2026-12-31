@@ -26,24 +26,28 @@
 // prices products and loose parts instead (items.ts): no runs, no copies and no leftovers, and labor is paid per printed plate.
 import { computeCost, computeRunsCost, type CostBreakdown, type EngineInput, type MaterialRate } from "./costs";
 import { MAX_MARKUP_BP } from "../state/markup";
+import { DAY_S, type QuoteDay } from "./daily";
 import { computeItems, pricedPlates, type ItemRow } from "./items";
 import { ceilDiv, engineCosts, engineExtras, EXACT_COST_CALC, FAILURE_RATE_CALC, isPiece, LEGACY_CALC, MARKUP_CALC, mergeMaterials, orderLines, overflow, PART_RATE_CALC, perPieceShares, PIECE_CALC, PLATE_PARTS_CALC,
   plateRow, PRECISE_CALC, pricingRules, safe, TIER_RECOVERY_CALC } from "./quoteCosts";
 import { duplicateThresholds, MAX_TAX_BP, PRETTY_MODES, priceChannel, type ChannelOk, type ChannelQuote, type DiscountTier, type PrettyMode, type QuoteChannel, type QuoteTax } from "./quotePricing";
 
 export { CALC_VERSION, EXACT_COST_CALC, FAILURE_RATE_CALC, LEGACY_CALC, MARKUP_CALC, PART_RATE_CALC, perPieceShares, PIECE_CALC, plateFailBp, PLATE_PARTS_CALC, plateRisk, PRECISE_CALC, RATE_ON_COST, TIER_RECOVERY_CALC } from "./quoteCosts";
-export type { ItemPartRow, ItemRow, PieceCost } from "./items";
+export type { QuoteDay, Workday } from "./daily";
+export type { DayUse, ItemPartRow, ItemRow, MarkupOf, PieceCost, RowDays } from "./items";
 export type { ChannelOk, ChannelQuote, DiscountTier, PrettyMode, QuoteChannel, QuoteTax } from "./quotePricing";
 export type QuoteSlot = { n: number; gramsMg: number; pricePerKgMinor: number; rate?: MaterialRate; label: string; key: string };
-/** Pieces of one part on one print of a plate. `volume`: one piece's, in any one unit (only the shares count); 0 = not known. */
-export type QuotePlatePart = { key: string; pieces: number; volume: number };
+/** Pieces of one part on one print of a plate. `volume`: one piece's, in any one unit (only the shares count); 0 = not known.
+ *  `full`: the pieces of it a full plate takes, when this one is not full; it only counts for the plate left printing at night. */
+export type QuotePlatePart = { key: string; pieces: number; volume: number; full?: number };
 /** The printer of a plate as it is priced: its power (W × 10), price and lifetime. */
 export type QuoteMachine = EngineInput["machine"];
 /** `parts`: the pieces counted on this plate. Absent = nobody counted them.
  *  `machine`: by items, the printer of this plate when it is not `costs.machine`. Absent on every plate = one printer for all. */
 export type QuotePlate = { index: number; name?: string; seconds: number; include: boolean; copies: number; slots: QuoteSlot[]; parts?: QuotePlatePart[]; machine?: QuoteMachine };
-/** A row of the quote. A product takes `units` pieces of each of its parts; a loose part is a row of one part and one unit. */
-export type QuoteItem = { id: string; name: string; quantity: number; of: { key: string; units: number }[] };
+/** A row of the quote. A product takes `units` pieces of each of its parts; a loose part is a row of one part and one unit.
+ *  `markupBp`: typed for the whole row, or for one of its parts. Absent: worked out (items.ts). */
+export type QuoteItem = { id: string; name: string; quantity: number; markupBp?: number; of: { key: string; units: number; markupBp?: number }[] };
 /** `catalogKey`: the catalog item this row came from (optional: rows saved without it are matched by name).
  *  `item`: by items, a "piece" extra is paid per unit of this row only. Absent: per unit of every row. */
 export type QuoteExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order"; catalogKey?: string; item?: string };
@@ -72,6 +76,8 @@ export type QuoteInput = {
    *  costs.labor.minutes are for each printed plate. Absent: a quote from before items, priced by runs of its plates. */
   mode?: "items";
   items?: QuoteItem[];
+  /** By items: the hours of a day and the profit asked of each. Absent, or with no goal: the markup sets the prices. */
+  day?: QuoteDay;
 };
 export type ProblemCode =
   | "not_integer" | "negative" | "quantity_min" | "units_per_set_min" | "copies_min" | "no_plates"
@@ -117,6 +123,7 @@ function shapeProblems(input: unknown): Problem[] {
   need(i.shipping, "shipping");
   each(i.plates, "plates", (pl, at) => { each(pl.slots, `${at}.slots`); if (pl.parts !== undefined) each(pl.parts, `${at}.parts`); if (pl.machine !== undefined) need(pl.machine, `${at}.machine`); });
   if (i.items !== undefined) each(i.items, "items", (x, at) => each(x.of, `${at}.of`));
+  if (i.day !== undefined) need(i.day, "day");
   each(i.extras, "extras");
   each(i.channels, "channels", (c, at) => each(c.tiers, `${at}.tiers`));
   each(i.discountTiers, "discountTiers");
@@ -156,15 +163,19 @@ function ruleProblems(i: QuoteInput): Problem[] {
   at(!["markup", "expected_waste", "plate_waste"].includes(i.costs.failure.mode), "invalid_option", "costs.failure.mode");
   at(i.mode !== undefined && i.mode !== "items", "invalid_option", "mode");
   i.plates.forEach((x, k) => x.parts?.forEach((y, j) => at(x.include && y.pieces < 1, "pieces_min", `plates.${k}.parts.${j}.pieces`)));
+  const markup = (v: number | undefined): boolean => v === undefined || (Number.isSafeInteger(v) && v <= MAX_MARKUP_BP);
+  at(i.day !== undefined && (![i.day.attendedS, i.day.unattendedS, i.day.goalMinor].every(Number.isSafeInteger) || i.day.attendedS + i.day.unattendedS > DAY_S), "invalid_option", "day");
+  i.plates.forEach((x, k) => x.parts?.forEach((y, j) => at(y.full !== undefined && !Number.isSafeInteger(y.full), "invalid_option", `plates.${k}.parts.${j}.full`)));
   if (i.mode === "items") {
     const items = i.items ?? [], on = new Set(i.plates.flatMap((x) => (x.include ? (x.parts ?? []).map((y) => y.key) : [])));
     at(!items.length && i.plates.some((x) => x.include), "no_items", "items");
     at(new Set(items.map((x) => x.id)).size < items.length, "invalid_option", "items");
     items.forEach((x, k) => {
       at(x.quantity < 1, "quantity_min", `items.${k}.quantity`);
+      at(!markup(x.markupBp), "invalid_option", `items.${k}.markupBp`);
       at(!x.of.length, "part_missing", `items.${k}.of`);
       at(new Set(x.of.map((o) => o.key)).size < x.of.length, "invalid_option", `items.${k}.of`);
-      x.of.forEach((o, j) => { at(o.units < 1, "pieces_min", `items.${k}.of.${j}.units`); at(!on.has(o.key), "part_missing", `items.${k}.of.${j}`); });
+      x.of.forEach((o, j) => { at(o.units < 1, "pieces_min", `items.${k}.of.${j}.units`); at(!markup(o.markupBp), "invalid_option", `items.${k}.of.${j}.markupBp`); at(!on.has(o.key), "part_missing", `items.${k}.of.${j}`); });
     });
   }
   return p;

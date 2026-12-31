@@ -32,12 +32,15 @@ export const plateParts = (p: Plate, ctl?: Pick<PlateControl, "pieces">): PlateP
 
 /** A plate as the rows see it. */
 export type RowPlate = { index: number; include: boolean; manual: boolean; parts: readonly PlatePart[] };
-export type RowPart = { key: string; name: string; units: number; /** No included plate has it. */ missing: boolean; /** The included plates that print it. */ plates: number[] };
+export type RowPart = { key: string; name: string; units: number; /** No included plate has it. */ missing: boolean; /** The included plates that print it. */ plates: number[]; /** Typed for this part of the product. */ markupBp?: number };
 /** `touched`: kept in the draft; the others follow the plates and the setting. */
-export type QuoteRow = { id: string; name: string; quantity: number; product: boolean; touched: boolean; parts: RowPart[] };
+export type QuoteRow = { id: string; name: string; quantity: number; product: boolean; touched: boolean; /** Typed for the whole row. */ markupBp?: number; parts: RowPart[] };
 /** A part the included plates print, and the pieces on them. */
 export type OnPlates = { key: string; name: string; pieces: number; plates: number[] };
 export type Rows = { rows: QuoteRow[]; parts: OnPlates[]; /** Parts on the included plates that no row takes. */ unquoted: OnPlates[] };
+
+/** A typed markup, or nothing: a row or part without one has no such key. */
+const typed = ({ markupBp }: { markupBp?: number }): { markupBp?: number } => (markupBp === undefined ? {} : { markupBp });
 
 export function partsOn(plates: readonly RowPlate[]): OnPlates[] {
   const out = new Map<string, OnPlates>();
@@ -51,11 +54,11 @@ export function partsOn(plates: readonly RowPlate[]): OnPlates[] {
 export function quoteRows(plates: readonly RowPlate[], draft: Pick<Draft, "rows" | "out">, start: QuoteStart): Rows {
   const parts = partsOn(plates), on = new Map(parts.map((p) => [p.key, p]));
   const rows: QuoteRow[] = [], taken = new Set(draft.out ?? []), ids = new Set<string>(), opened = new Set<string>();
-  const loose = (p: OnPlates, r?: DraftRow): QuoteRow => ({ id: looseId(p.key), name: r?.name ?? p.name, quantity: r?.quantity ?? p.pieces, product: false, touched: !!r, parts: [{ key: p.key, name: p.name, units: 1, missing: false, plates: p.plates }] });
+  const loose = (p: OnPlates, r?: DraftRow): QuoteRow => ({ id: looseId(p.key), name: r?.name ?? p.name, quantity: r?.quantity ?? p.pieces, product: false, touched: !!r, ...typed(r ?? {}), parts: [{ key: p.key, name: p.name, units: 1, missing: false, plates: p.plates }] });
   for (const r of draft.rows ?? []) {
     ids.add(r.id);
     for (const o of r.of) { taken.add(o.key); if (isProduct(r.id)) opened.add(o.key); }
-    if (isProduct(r.id)) rows.push({ id: r.id, name: r.name ?? "", quantity: r.quantity ?? 1, product: true, touched: true, parts: r.of.map((o) => ({ key: o.key, name: on.get(o.key)?.name ?? o.name ?? "", units: o.units, missing: !on.has(o.key), plates: on.get(o.key)?.plates ?? [] })) });
+    if (isProduct(r.id)) rows.push({ id: r.id, name: r.name ?? "", quantity: r.quantity ?? 1, product: true, touched: true, ...typed(r), parts: r.of.map((o) => ({ key: o.key, name: on.get(o.key)?.name ?? o.name ?? "", units: o.units, missing: !on.has(o.key), plates: on.get(o.key)?.plates ?? [], ...typed(o) })) });
     else { const p = on.get(r.of[0]?.key ?? ""); if (p) rows.push(loose(p, r)); } // its plate is not in the quote: neither is the part
   }
   for (const p of plates) {
@@ -79,13 +82,13 @@ export function quoteRows(plates: readonly RowPlate[], draft: Pick<Draft, "rows"
   return { rows: sorted, parts, unquoted: parts.filter((p) => !used.has(p.key)) };
 }
 
-export const toItems = (rows: readonly QuoteRow[]): QuoteItem[] => rows.map((r) => ({ id: r.id, name: r.name, quantity: r.quantity, of: r.parts.map(({ key, units }) => ({ key, units })) }));
+export const toItems = (rows: readonly QuoteRow[]): QuoteItem[] => rows.map((r) => ({ id: r.id, name: r.name, quantity: r.quantity, ...typed(r), of: r.parts.map((p) => ({ key: p.key, units: p.units, ...typed(p) })) }));
 
 const without = <T extends object>(o: T, k: string): T => Object.fromEntries(Object.entries(o).filter(([x]) => x !== k)) as T;
 type RowsOf = Pick<Rows, "rows">;
 type Edited = Pick<Draft, "rows" | "out">;
 /** A row as the draft keeps it. A loose part's untyped name and quantity stay out: they follow the plates. */
-const kept = (r: QuoteRow): DraftRow => ({ id: r.id, ...(r.product ? { ...(r.name ? { name: r.name } : {}), quantity: r.quantity } : {}), of: r.parts.map(({ key, name, units }) => ({ key, name, units })) });
+const kept = (r: QuoteRow): DraftRow => ({ id: r.id, ...(r.product ? { ...(r.name ? { name: r.name } : {}), quantity: r.quantity } : {}), ...typed(r), of: r.parts.map((p) => ({ key: p.key, name: p.name, units: p.units, ...typed(p) })) });
 const put = (rows: readonly DraftRow[] | undefined, row: DraftRow): DraftRow[] => (rows?.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...(rows ?? []), row]);
 
 /** Keep a row as it is now, so that it no longer follows the setting (it was edited, or an extra was assigned to it). */
@@ -100,22 +103,33 @@ export function editRow(draft: Edited, now: RowsOf, id: string, patch: { name?: 
   const next = { ...row, ...patch };
   return { ...d, rows: put(d.rows, next.name?.trim() ? { ...next, name: next.name.trim().slice(0, ITEM_NAME_MAX) } : without(next, "name")) };
 }
+/** Type the markup of a row, or of one part of a product (`key`); null goes back to the one worked out. A row's is for everything in
+ *  it: the ones its parts had go. */
+export function setMarkup(draft: Edited, now: RowsOf, id: string, bp: number | null, key?: string): Edited {
+  const d = keepRow(draft, now, id), row = d.rows?.find((r) => r.id === id);
+  if (!row) return draft;
+  const own = typed(bp === null ? {} : { markupBp: bp });
+  return { ...d, rows: put(d.rows, key === undefined ? { ...without(row, "markupBp"), ...own, of: row.of.map((o) => without(o, "markupBp")) }
+    : { ...row, of: row.of.map((o) => (o.key === key ? { ...without(o, "markupBp"), ...own } : o)) }) };
+}
 export type ProductEdit = { id: string; name: string; quantity: number; of: { key: string; name: string; units: number }[] };
-/** Add a product, or change one. The parts it takes stop being loose, unless they were already sold loose beside it. */
+/** Add a product, or change one. The parts it takes stop being loose, unless they were already sold loose beside it. A typed markup
+ *  stays: the product's, its parts' and the one a part had when it was loose. */
 export function putProduct(draft: Edited, { rows }: RowsOf, p: ProductEdit): Edited {
-  const before = new Set(rows.find((r) => r.id === p.id)?.parts.map((x) => x.key));
+  const was = rows.find((r) => r.id === p.id), before = new Set(was?.parts.map((x) => x.key));
   const joining = new Set(p.of.map((o) => o.key).filter((k) => !before.has(k)).map(looseId));
   const name = p.name.trim().slice(0, ITEM_NAME_MAX);
-  const row: DraftRow = { id: p.id, ...(name ? { name } : {}), quantity: p.quantity, of: p.of };
+  const own = (key: string) => typed((before.has(key) ? was!.parts.find((x) => x.key === key) : rows.find((r) => r.id === looseId(key))) ?? {});
+  const row: DraftRow = { id: p.id, ...(name ? { name } : {}), quantity: p.quantity, ...typed(was ?? {}), of: p.of.map((o) => ({ ...o, ...own(o.key) })) };
   const keys = new Set(p.of.map((o) => o.key));
   return { rows: put(draft.rows?.filter((r) => !joining.has(r.id)), row), out: draft.out?.filter((k) => !keys.has(k)) };
 }
-/** Break a product up: its parts are loose again, except those another product still takes. */
+/** Break a product up: its parts are loose again, except those another product still takes. Each keeps the markup typed for it. */
 export function splitProduct(draft: Edited, now: Rows, id: string): Edited {
   const row = now.rows.find((r) => r.id === id);
   if (!row) return draft;
   const others = new Set(now.rows.filter((r) => r.id !== id).flatMap((r) => r.parts.map((p) => p.key))), on = new Set(now.parts.map((p) => p.key));
-  const freed = row.parts.filter((p) => !others.has(p.key) && on.has(p.key)).map((p): DraftRow => ({ id: looseId(p.key), of: [{ key: p.key, name: p.name, units: 1 }] }));
+  const freed = row.parts.filter((p) => !others.has(p.key) && on.has(p.key)).map((p): DraftRow => ({ id: looseId(p.key), ...typed(p.markupBp === undefined ? row : p), of: [{ key: p.key, name: p.name, units: 1 }] }));
   return { rows: [...(draft.rows ?? []).filter((r) => r.id !== id), ...freed], out: draft.out };
 }
 /** Quote a part on its own, whatever else takes it. */
@@ -130,12 +144,14 @@ export function dropLoose(draft: Edited, id: string): Edited {
 }
 
 /** What a saved quote's rows say, as a draft: every row as saved, and what they leave out of its included plates stays out. */
-export function rowsFrom(input: Pick<QuoteInput, "items" | "plates">, plates: readonly PlateSnapshot[]): Edited {
+export function rowsFrom(input: Pick<QuoteInput, "items" | "plates">, plates: readonly PlateSnapshot[]): Edited & Pick<Draft, "full"> {
   const names = new Map(plates.flatMap((p) => (p.parts ?? []).map((x) => [x.key, x.name] as const))), items = input.items ?? [];
   const taken = new Set(items.flatMap((i) => i.of.map((o) => o.key)));
   const out = [...new Set(input.plates.flatMap((p) => (p.include ? (p.parts ?? []).map((x) => x.key) : [])))].filter((k) => !taken.has(k));
+  const full = Object.fromEntries(input.plates.flatMap((p) => (p.parts ?? []).flatMap((x) => (x.full === undefined ? [] : [[x.key, x.full] as const]))));
   return {
-    rows: items.map((i) => ({ id: i.id, ...(i.name ? { name: i.name } : {}), quantity: i.quantity, of: i.of.map((o) => ({ ...o, name: names.get(o.key) ?? "" })) })),
+    ...(Object.keys(full).length ? { full } : {}),
+    rows: items.map((i) => ({ id: i.id, ...(i.name ? { name: i.name } : {}), quantity: i.quantity, ...typed(i), of: i.of.map((o) => ({ ...o, name: names.get(o.key) ?? "" })) })),
     ...(out.length ? { out } : {}),
   };
 }
@@ -152,7 +168,7 @@ export function settleRows(draft: Pick<Draft, "rows" | "out" | "plates">, plates
  * them. A product keeps the parts that are gone, to be told; a loose part goes with its part. `deleted`: a plate the host removed,
  * so the later ones, and the parts named after their place, moved down by one.
  */
-type Carried = Pick<Draft, "rows" | "out" | "extras" | "details">;
+type Carried = Pick<Draft, "rows" | "out" | "full" | "extras" | "details">;
 export function carryRows(draft: Carried, was: readonly Plate[], now: readonly Plate[], deleted?: number): Carried {
   const names = (list: readonly Plate[]): Map<string, string> => new Map(list.flatMap((p) => plateParts(p).map((x) => [x.key, x.name] as const)));
   const old = names(was), fresh = names(now);
@@ -170,7 +186,7 @@ export function carryRows(draft: Carried, was: readonly Plate[], now: readonly P
     const id = isProduct(r.id) ? r.id : looseId(of[0]?.key ?? "");
     if (rows.some((x) => x.id === id)) continue;
     ids.set(r.id, id);
-    rows.push({ ...r, id, of: of.filter((o, k) => of.findIndex((x) => x.key === o.key) === k).map(({ key, name, units }) => ({ key, name, units })) });
+    rows.push({ ...r, id, of: of.filter((o, k) => of.findIndex((x) => x.key === o.key) === k).map((o) => ({ key: o.key, name: o.name, units: o.units, ...typed(o) })) });
   }
   const out = (draft.out ?? []).flatMap((k) => find(k) ?? []);
   // What the sheet says of a loose part (its photo, a name typed there) goes with it. A part that is gone keeps it, should it come
@@ -179,8 +195,9 @@ export function carryRows(draft: Carried, was: readonly Plate[], now: readonly P
     const key = id.startsWith(looseId("")) ? id.slice(looseId("").length) : null, to = key === null ? key : find(key);
     return key === null || (to === undefined && !isOwn(key)) ? [[id, r] as const] : to ? [[looseId(to), r] as const] : [];
   });
+  const full = Object.entries(draft.full ?? {}).flatMap(([k, n]) => { const to = find(k); return to === undefined ? [] : [[to, n] as const]; });
   return {
-    rows: rows.length ? rows : undefined, out: out.length ? out : undefined,
+    rows: rows.length ? rows : undefined, out: out.length ? out : undefined, full: full.length ? Object.fromEntries(full) : undefined,
     details: draft.details?.rows ? { ...draft.details, rows: Object.fromEntries(sheet) } : draft.details,
     extras: draft.extras.some((e) => e.item !== undefined && ids.get(e.item) !== undefined && ids.get(e.item) !== e.item) ? draft.extras.map((e) => (e.item === undefined ? e : { ...e, item: ids.get(e.item) ?? e.item })) : draft.extras,
   };

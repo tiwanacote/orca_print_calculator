@@ -85,7 +85,7 @@ export function isDirty(): boolean {
 const workOf = (d: Draft) => ({
   title: d.title, customer: d.customer, note: d.note, channelId: d.channelId, quantity: d.quantity, unitsPerSet: d.unitsPerSet,
   plates: Object.fromEntries(Object.entries(d.plates).filter(([, c]) => !(c.include && c.copies === 1 && !c.pieces && !c.printer))),
-  rows: d.rows, out: d.out, details: cleanDetails(d.details),
+  rows: d.rows, out: d.out, full: d.full, details: cleanDetails(d.details),
   overrides: d.overrides, extras: d.extras, discountTiers: d.discountTiers, frozenPlates: d.frozenPlates, frozenInput: d.frozenInput ?? null,
 });
 

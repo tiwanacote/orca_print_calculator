@@ -44,6 +44,8 @@ export type PricingContext = {
   targetMarginBp: number;
   /** Calc 3: the target is this markup on cost, profit after fees and tax (targetMarginBp is then unused). Absent: margin on price (calc 1-2). */
   targetMarkupBp?: number;
+  /** The target is this profit on one unit, whatever its cost: it wins over the other two. */
+  targetProfitMinor?: number;
   /** Preserve the exact old tier and minimum behavior on records saved through calc 6. */
   legacyMinimum?: boolean;
   /** Through calc 7, compare tier endpoints and stop at the first recovery. */
@@ -154,7 +156,9 @@ const zoneAt = (zones: Zones, p: number) => zones.find((z) => p >= z.fromCents &
 const meets = (profit: number, price: number, targetBp: number) => BigInt(profit) * 10000n >= BigInt(targetBp) * BigInt(price);
 /** The one "on target" test for a context: suggestPrice, the pretty-price search and the belowTarget flag all use it. */
 type Target = (profit: number, price: number) => boolean;
-const targetOf = (x: PricingContext): Target => (x.targetMarkupBp === undefined
+const targetOf = (x: PricingContext): Target => (x.targetProfitMinor !== undefined
+  ? (profit) => profit >= x.targetProfitMinor!
+  : x.targetMarkupBp === undefined
   ? (profit, price) => meets(profit, price, x.targetMarginBp)
   : (profit) => BigInt(profit) * 10000n >= BigInt(x.targetMarkupBp!) * BigInt(x.unitCostAtQuantity));
 
@@ -219,9 +223,10 @@ export function priceChannel(ch: QuoteChannel, x: PricingContext): ChannelQuote 
     if (duplicateThresholds(x.discountTiers).size) return fail("channel_invalid");
     // Calc 3: profit >= markup x cost <=> net >= ceil(cost x (1 + markup)) (net is whole minor units), i.e. break-even on
     // that raised cost. It reuses the engine's exact search: tier bounds, dead zones and fee rounding included.
-    const raised = x.targetMarkupBp === undefined ? null : cost * (10000 + x.targetMarkupBp);
+    const wanted = x.targetProfitMinor === undefined ? null : cost + x.targetProfitMinor;
+    const raised = wanted ?? (x.targetMarkupBp === undefined ? null : cost * (10000 + x.targetMarkupBp));
     if (raised !== null && !Number.isSafeInteger(raised)) return fail("overflow");
-    const markupCost = raised === null ? null : ceilDiv(raised, 10000);
+    const markupCost = wanted ?? (raised === null ? null : ceilDiv(raised, 10000));
     if (!boundedSearch(ch, markupCost ?? cost, markupCost === null ? x.targetMarginBp : 0, !x.legacyMinimum)) return fail("search_bound_exceeded");
     const checkDips = !x.legacyMinimum && !x.legacyRecovery && ch.taxBp > 0 && ch.tiers.some((t) => t.pctBp > 0);
     const zones = checkDips ? recoveryZones(ch) : deadZones(ch, !x.legacyMinimum);

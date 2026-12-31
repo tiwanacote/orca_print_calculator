@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // What is being quoted, one row each: a product (parts from any plate, with how many of each it takes) or a loose part. The name and
-// the ordered quantity are typed here. A product opens to show what each of its parts costs: that is for the shop, the customer's
-// sheet only has the row. Below, the parts of the plates that no row takes, so that nothing is left out unseen.
+// the ordered quantity are typed here. Under it, its own markup and what it makes a day on one printer (RowDaily.vue). A row opens to
+// show what each of its parts costs and makes: that is for the shop, the customer's sheet only has the row. Below, the parts of the
+// plates that no row takes, so that nothing is left out unseen.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import InputText from "@orca-plugins/ui-foundation/src/ui/InputText.vue";
 import { computed, nextTick, ref } from "vue";
@@ -23,6 +24,8 @@ import { m, missingCount, orderedCount, pct, priced, signed } from "./priceState
 import { extraIcon, partIcon, productIcon } from "./itemIcons";
 import ItemPhoto from "./ItemPhoto.vue";
 import ProductDialog from "./ProductDialog.vue";
+import RowDaily from "./RowDaily.vue";
+import { priceWeights } from "./dailyView";
 
 const labels = computed(() => itemLabels(quoteItems.value.rows, store.draft.title));
 /** The rows that show what is in their price. */
@@ -31,7 +34,7 @@ const rows = computed(() => quoteItems.value.rows.map((r) => {
   const row = result.value.ok ? result.value.items?.find((x) => x.id === r.id) : undefined;
   const ch = row?.channels.find((c) => c.id === derived.value.selectedChannelId);
   const ok = ch?.ok ? ch : null;
-  const opens = r.product || !!row?.others.length; // a loose part has something to tell when its price has more than its printing
+  const opens = r.product || !!row; // a loose part has something to tell once it has a cost
   return { ...r, shown: labels.value.get(r.id)!, row, ok, opens, opened: opens && !!open.value[r.id], notes: notesOf(r, row, ok), missing: r.parts.filter((p) => p.missing).map((p) => p.name || "—") };
 }));
 const plateList = (plates: readonly number[]): string => plates.map((i) => i + 1).join(", ");
@@ -55,7 +58,7 @@ const LOOK = { extras: { icon: extraIcon, tone: "violet" }, orderExtras: { icon:
 /** What each part of a row costs and puts into its price, and then what is not a part: each extra it pays for and the order's own costs. */
 function detailOf(r: (typeof rows.value)[number]) {
   const others = r.row?.others ?? [];
-  const shares = r.row && r.ok ? splitLargestRemainder(r.ok.price, [...r.row.parts, ...others].map((x) => x.share)) : null;
+  const shares = r.row && r.ok ? splitLargestRemainder(r.ok.price, priceWeights(r.row)) : null;
   return {
     parts: r.parts.map((p, k) => {
       const c = r.row?.parts.find((x) => x.key === p.key);
@@ -128,7 +131,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
           </tr>
         </thead>
         <tbody v-for="p in rows" :key="p.id" role="rowgroup" :data-item="p.id">
-          <tr role="row" :class="{ opened: p.opened }">
+          <tr role="row" :class="{ opened: p.opened || p.ok }">
             <td role="cell" class="who">
               <div class="line">
                 <OuiIcon class="kind" :icon="p.product ? productIcon : partIcon" :tone="p.product ? 'lime' : 'cobalt'" :data-kind="p.product ? 'product' : 'part'" />
@@ -156,6 +159,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
             <td role="cell" class="oui-num num" data-cell="totalProfit" :class="{ bad: p.ok && p.ok.orderProfit < 0 }"><span class="cap" aria-hidden="true">{{ t("parts.totalProfit") }}</span><span>{{ p.ok ? signed(p.ok.orderProfit) : "—" }}</span></td>
             <td role="cell" class="ph"><ItemPhoto :id="p.id" :name="p.shown" /></td>
           </tr>
+          <tr v-if="p.ok" role="row" class="day" :class="{ opened: p.opened }"><td role="cell" colspan="7"><RowDaily :id="p.id" :name="p.shown" :product="p.product" /></td></tr>
           <tr v-if="p.opened" role="row" class="more" data-testid="item-parts">
             <td role="cell" colspan="7">
               <ul class="made" :aria-label="p.product ? t('parts.title') : t('items.showPart', { name: p.shown })">
@@ -164,6 +168,7 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
                   <span class="fig num"><span class="oui-meta">{{ t("items.costEach") }}</span>{{ x.cost }}</span>
                   <span class="fig num"><span class="oui-meta">{{ t("items.inPrice") }}</span>{{ x.share }}</span>
                   <span class="act"><Button v-if="!x.loose && !x.missing" text severity="secondary" size="small" type="button" data-testid="item-also-loose" @click="quotePart(x.key)">{{ t("items.alsoLoose") }}</Button></span>
+                  <RowDaily v-if="p.ok && !x.missing" class="pday" :id="p.id" :name="x.shown" :product="p.product" :part="x.key" :bare="!p.product" />
                 </li>
                 <li v-for="x in detailOf(p).others" :key="x.id" :data-other="x.id">
                   <span class="mp"><OuiIcon :icon="x.icon" :tone="x.tone" /><span><strong>{{ x.shown }}</strong><span class="oui-meta">{{ x.note }}</span></span></span>
@@ -222,7 +227,9 @@ const addAll = (): void => { for (const p of quoteItems.value.unquoted) quotePar
 .cap { display: none; }
 .bad { color: var(--oui-danger); }
 .pt tr.opened > td { border-bottom: 0; }
+.day > td { padding-top: 0; padding-inline-start: calc(var(--oui-s3) + 24px); } /* in line with the name field, as the notes */
 .more > td { background: var(--oui-inset); }
+.made .pday { grid-column: 1 / -1; padding: var(--oui-s1) 0 var(--oui-s2) 24px; }
 .made { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: var(--oui-s2) var(--oui-s5); margin: 0; padding: 0; list-style: none; }
 .made li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
 .mp { min-width: 0; overflow-wrap: anywhere; }
@@ -246,7 +253,8 @@ tfoot th { text-align: start; }
   .pt tfoot { border-top: 1px solid var(--oui-border); }
   .pt td, .pt th { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; text-align: start; }
   .pt tfoot, .pt tr.more { background: var(--oui-inset); }
-  .who, .more > td { grid-column: 1 / -1; }
+  .who, .more > td, .day > td { grid-column: 1 / -1; }
+  .pt tr.day { padding-top: 0; }
   .pt tr:has(> .ph) > .who { grid-row: 1; padding-inline-end: 56px; }
   .pt td.ph { grid-row: 1; grid-column: 1 / -1; justify-self: end; align-self: start; width: 44px; }
   .pt .skip { display: none; }

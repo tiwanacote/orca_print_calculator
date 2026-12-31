@@ -380,6 +380,26 @@ Enter markup with up to two decimal places. A minimum order can raise the price 
 </details>
 
 <details>
+<summary>How much does each part make a day, and can each have its own markup?</summary>
+
+The line under each row of the **Quote** table says it: **Markup**, **Profit per day** on one printer, **Pieces per day** and **Machine hour**, the price divided by the print time.
+
+By day somebody changes the plates, so the printer never stops. At night only the plate left printing counts. With 7 hours with someone there and 13 with nobody:
+
+| | Tray, 2 in 3 h | Hook, 20 in 10 h |
+| --- | --- | --- |
+| Time of one piece | 1.5 h | 0.5 h |
+| Pieces by day | 7 ÷ 1.5 = 4.67 | 7 ÷ 0.5 = 14 |
+| Pieces at night | 2 | 20 |
+| **Pieces per day** | **6.67** | **34** |
+| Profit per day at a 100% markup, if each costs $20 | 6.67 × $20 = $133 | 34 × $20 = $680 |
+
+Type what you expect each printer to earn in a day under **Settings › Pricing › Profit per day**, and the markup of each part is worked out to reach it. For $300 a day the tray needs $45 of profit, a 225% markup, and the hook $8.83, a 44% one. Type another markup on any row, or on one part of a product, and the line shows what it makes; the orange arrow goes back to the one worked out. What you type is saved with that quote only.
+
+**Price** has the same amount and hours for one quote, for a day with overtime, for example. It also goes back to one markup for all with **Fixed markup**. With no amount, nothing changes in your prices. The customer sees none of this.
+</details>
+
+<details>
 <summary>How are channel fees charged on an order of several pieces?</summary>
 
 Fees are worked out on the price of one product or part and multiplied by its quantity. The fixed fee is charged per unit sold, not once per order, and price tiers pick their band from the unit price.

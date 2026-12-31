@@ -56,7 +56,7 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
   for (const e of d.items ? lostExtras(d.quoteInput.extras, d.items.rows) : []) bad.push({ id: `extraLost-${e.key}`, tone: "bad", text: t("flag.extraLost", { extra: e.label || t("field.extraName") }) });
   // by items the channel's row is the whole order: a loss or a missed target is named by the row it happens in
   const items = d.result.ok && d.result.items ? d.result.items : [], labels = itemLabels(items, opts.title ?? "");
-  const parts = items.flatMap((p) => { const c = p.channels.find((x) => x.id === sel?.id); return c?.ok ? [{ name: labels.get(p.id)!, c }] : []; });
+  const parts = items.flatMap((p) => { const c = p.channels.find((x) => x.id === sel?.id); return c?.ok ? [{ row: p, name: labels.get(p.id)!, c }] : []; });
   const losing = parts.filter((p) => p.c.flags.belowBreakEven);
   if (sel && losing.length) bad.push({ id: "belowBreakEven", tone: "bad", text: t("flag.partsLoss", { channel: sel.name, parts: losing.map((p) => `${p.name} −${f.m(-p.c.profit)}`).join(", ") }) });
   else if (sel?.flags.belowBreakEven) bad.push({ id: "belowBreakEven", tone: "bad", text: t("flag.belowBreakEven", { channel: sel.name, amount: f.m(-sel.profit) }) });
@@ -87,7 +87,13 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
 
   if (sel) {
     const fl = sel.flags;
-    if (fl.belowTarget && !fl.belowBreakEven && !fl.orderBelowBreakEven) info.push({ id: "belowTarget", tone: "info", text: belowTargetText(parts.filter((p) => p.c.flags.belowTarget).sort((a, b) => (a.c.markupBp ?? a.c.marginBp) - (b.c.markupBp ?? b.c.marginBp))[0]?.c ?? sel, d.quoteInput, f.pct) });
+    if (fl.belowTarget && !fl.belowBreakEven && !fl.orderBelowBreakEven) {
+      const worst = parts.filter((p) => p.c.flags.belowTarget).sort((a, b) => (a.c.markupBp ?? a.c.marginBp) - (b.c.markupBp ?? b.c.marginBp))[0];
+      const days = worst?.row.markup.goal ? d.days.get(worst.row.id)?.unit?.days : undefined, goal = d.quoteInput.day?.goalMinor;
+      // a row priced by the day's profit misses that; one with a markup of its own, its own
+      info.push({ id: "belowTarget", tone: "info", text: worst && days && goal ? t("flag.belowDaily", { name: worst.name, amount: f.m(Math.round(worst.c.profit / days)), goal: f.m(goal) })
+        : belowTargetText(worst?.c ?? sel, worst ? { ...d.quoteInput, targetMarkupBp: worst.row.markup.bp } : d.quoteInput, f.pct) });
+    }
     if (fl.minimumApplied) info.push({ id: "minimum", tone: "info", text: t("flag.minimum", { amount: f.m(d.quoteInput.minOrderMinor) }) });
     if (fl.deadZoneJumped) {
       const zone = [...sel.deadZones].reverse().find((z) => z.untilCents < sel.price) ?? sel.deadZones[sel.deadZones.length - 1];

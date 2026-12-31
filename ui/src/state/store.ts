@@ -10,7 +10,7 @@ import { defaultSettings, keepPlateControls, mergeSettings, newDraft, resetNames
 import { deriveQuote, failedDerive, pruneSlotSpools, safeDigits } from "./derive";
 import { changeDraft } from "./draftUndo";
 import { keepManual } from "./manual";
-import { addLoose, carryRows, dropLoose, editRow, keepRow, putProduct, splitProduct, type ProductEdit, type Rows } from "./items";
+import { addLoose, carryRows, dropLoose, editRow, keepRow, putProduct, setMarkup, splitProduct, type ProductEdit, type Rows } from "./items";
 import { askAgain, followLanguage } from "./language";
 import { withoutRow, withPhoto } from "./sheet";
 import { revisionOf, settleReadReceipt, stable } from "./dirty";
@@ -168,7 +168,7 @@ function pinCurrency(): void {
   const s = store.settings;
   if (s.currency !== null) return;
   const d = s.defaults;
-  const hasMoney = d.energyPerKwh !== null || d.laborPerHourMinor !== null || d.maintenancePerHourMinor > 0 || d.fixedPerPrintHourMinor > 0 || d.minOrderMinor > 0 || d.shipping.minor > 0
+  const hasMoney = d.energyPerKwh !== null || d.laborPerHourMinor !== null || d.maintenancePerHourMinor > 0 || d.fixedPerPrintHourMinor > 0 || d.minOrderMinor > 0 || d.dailyProfitMinor > 0 || d.shipping.minor > 0
     || Object.keys(s.manualPrices).length > 0 || s.extrasCatalog.length > 0;
   if (hasMoney) store.settings = { ...s, currency: liveCurrency.value, defaultsCurrency: s.defaultsCurrency ?? liveCurrency.value };
 }
@@ -207,6 +207,14 @@ export function tryProduct(p: ProductEdit): { cost: number; price: number } | nu
 export const quoteItems = computed<Rows>(() => derived.value.items ?? { rows: [], parts: [], unquoted: [] });
 const patchRows = ({ rows, out }: Pick<Draft, "rows" | "out">): void => patchDraft({ rows: rows?.length ? rows : undefined, out: out?.length ? out : undefined });
 export const setRow = (id: string, patch: { name?: string; quantity?: number }): void => patchRows(editRow(store.draft, quoteItems.value, id, patch));
+/** The markup of a row, or of one part of a product; null goes back to the one worked out. */
+export const setRowMarkup = (id: string, bp: number | null, key?: string): void => patchRows(setMarkup(store.draft, quoteItems.value, id, bp, key));
+/** The pieces a full plate takes of a part; no more than the plate holds says nothing. */
+export function setFullPlate(key: string, n: number): void {
+  const { [key]: _was, ...rest } = store.draft.full ?? {}, held = Math.max(0, ...derived.value.quoteInput.plates.flatMap((p) => (p.include ? (p.parts ?? []).filter((x) => x.key === key).map((x) => x.pieces) : [])));
+  const full = n > held ? { ...rest, [key]: n } : rest;
+  patchDraft({ full: Object.keys(full).length ? full : undefined });
+}
 export const holdRow = (id: string): void => patchRows(keepRow(store.draft, quoteItems.value, id));
 export const saveProduct = (p: ProductEdit): void => patchRows(putProduct(store.draft, quoteItems.value, p));
 /** What the sheet said of the product goes with it. */

@@ -2,10 +2,12 @@
 import { toChannelInput, type ChannelDef } from "../engine/channels";
 import { currencyDigits, kwhE4 } from "../engine/money";
 import { materialRate, minorPerKg } from "../engine/costs";
-import { pricedPlates } from "../engine/items";
+import type { Workday } from "../engine/daily";
+import { itemDays, pricedPlates, type RowDays } from "../engine/items";
 import { decimalString } from "../format";
 import { inventoryRate, matchSlot, type SpoolmanFilament } from "../engine/match";
 import { CALC_VERSION, FAILURE_RATE_CALC, LEGACY_CALC, RATE_ON_COST, type ChannelQuote, type FailureRule, type QuoteChannel, type QuoteInput, type QuoteMachine, type QuotePlate, type QuoteResult, type QuoteSlot } from "../engine/quote";
+import { WORKDAY } from "./defaults";
 import { draftEstimate } from "./validate";
 import { snapshotGaps } from "./completeness";
 import { marginOf, markupTarget } from "./markup";
@@ -33,6 +35,8 @@ export type Derived = {
   printer: PlatePrinter;
   printers: Record<number, PlatePrinter>;
   quoteInput: QuoteInput; result: QuoteResult; selected: ChannelQuote | null;
+  /** The print time of one unit of each row and of one piece of each of its parts, and what they take of a printer's day. */
+  days: ReadonlyMap<string, RowDays>;
   notCounted: NotCounted[]; skippedChannels: ChannelDef[];
   fieldErrors: Record<string, string>;
 };
@@ -40,8 +44,12 @@ export type Derived = {
 export const safeDigits = (currency: string): number => {
   try { return currencyDigits(currency); } catch { return 2; }
 };
-/** The cost defaults a saved quote was priced with, read back from its frozen engine input (exact for every Defaults key). */
-export function defaultsFromInput(input: QuoteInput, digits: number): Defaults {
+/** Hundredths of an hour, to seconds. */
+const HOUR_S = 36;
+const hoursOf = (w: Defaults["workday"]): Workday => ({ attendedS: w.attended * HOUR_S, unattendedS: w.unattended * HOUR_S });
+/** The cost defaults a saved quote was priced with, read back from its frozen engine input (exact for every Defaults key).
+ *  `workday`: the hours to show for a quote that does not say its own; they are not in its prices. */
+export function defaultsFromInput(input: QuoteInput, digits: number, workday: Defaults["workday"] = WORKDAY): Defaults {
   const c = input.costs;
   const e4 = c.kwhE4 === 0 ? null : decimalString(c.kwhE4, digits + 2).replace(/\.?0+$/, "");
   const ship = input.shipping.mode === "customer" && input.shipping.minor === 0 ? { mode: "none" as const, minor: 0 } : input.shipping;
@@ -51,6 +59,8 @@ export function defaultsFromInput(input: QuoteInput, digits: number): Defaults {
     laborPerHourMinor: c.labor.perHourCents === 0 ? null : c.labor.perHourCents, laborMinutes: c.labor.minutes, setupMinutes: input.setup.minutes,
     targetMarginBp: input.targetMarginBp, pretty: input.pretty, minOrderMinor: input.minOrderMinor,
     ...(input.targetMarkupBp === undefined ? {} : { targetMarkupBp: input.targetMarkupBp }),
+    dailyProfitMinor: input.day?.goalMinor ?? 0,
+    workday: input.day ? { attended: Math.round(input.day.attendedS / HOUR_S), unattended: Math.round(input.day.unattendedS / HOUR_S) } : { ...workday },
     shipping: ship, discountTiers: input.discountTiers.map((t) => ({ ...t })), tax: { ...(input.tax ?? NO_TAX) },
   };
 }
@@ -229,7 +239,7 @@ export function deriveQuote(i: DeriveInput): Derived {
     const parts = byPlates ? countedParts(p) : plateParts(p, i.draft.plates[p.index]);
     if (!parts) return { snap: {}, quote: {} };
     counted.push({ index: p.index, include: ctl(p.index).include, manual: "slicedAt" in p ? p.source === "manual" : !!p.manual, parts });
-    return { snap: { parts }, quote: { parts: parts.map(({ key, pieces, volume }) => ({ key, pieces, volume })) } };
+    return { snap: { parts }, quote: { parts: parts.map(({ key, pieces, volume }) => ({ key, pieces, volume, ...((i.draft.full?.[key] ?? 0) > pieces ? { full: i.draft.full![key]! } : {}) })) } };
   };
 
   if (frozen) {
@@ -286,6 +296,9 @@ export function deriveQuote(i: DeriveInput): Derived {
   const labor = setupRate(defaults);
   const items = byPlates ? null : quoteRows(counted, i.draft, i.settings.quoteStart ?? "product");
 
+  // The day is in the quote when it sets its prices or was changed for it. Else nothing is: older quotes stay as saved.
+  const hours = hoursOf(defaults.workday), day = items && (defaults.dailyProfitMinor > 0 || fi?.day || i.draft.overrides.workday) ? { day: { ...hours, goalMinor: defaults.dailyProfitMinor } } : {};
+
   const quoteInput: QuoteInput = {
     ...calculationOf(i.draft),
     plates: qPlates,
@@ -297,11 +310,12 @@ export function deriveQuote(i: DeriveInput): Derived {
     ...(defaults.targetMarkupBp === undefined ? {} : { targetMarkupBp: defaults.targetMarkupBp }),
     discountTiers: i.draft.discountTiers,
     pretty: defaults.pretty, minOrderMinor: defaults.minOrderMinor,
+    ...day,
     ...(defaults.tax.bp > 0 ? { tax: { ...defaults.tax, name: defaults.tax.name.trim() } } : {}), // none leaves no trace: older quotes stay as saved
   };
   const result = run(quoteInput), charged = pricedPlates(quoteInput);
   return {
-    digits, defaults, selectedChannelId, items, charged, slotMatches, snapshots, printer, printers, quoteInput, result,
+    digits, defaults, selectedChannelId, items, charged, slotMatches, snapshots, printer, printers, quoteInput, result, days: result.ok && items ? itemDays(quoteInput, hours) : new Map(),
     selected: result.ok ? (result.channels.find((c) => c.id === selectedChannelId) ?? null) : null,
     notCounted: notCountedOf(quoteInput, defaults, snapshots, fi, charged), skippedChannels: skipped,
     fieldErrors: result.ok ? {} : Object.fromEntries(result.problems.map((p) => [p.path, p.code])),
@@ -327,7 +341,7 @@ export function failedDerive(currency: string, draft: Draft, defaults: Defaults)
   const quoteInput = { plates: [], quantity: draft.quantity, costs: {}, setup: { ratePerHourMinor: 0, minutes: 0 }, extras: [], shipping: { mode: "customer", minor: 0 }, channels: [], targetMarginBp: 0, discountTiers: [], pretty: "none", minOrderMinor: 0 } as unknown as QuoteInput;
   return {
     digits: safeDigits(currency), defaults, selectedChannelId: "", items: null, charged: new Set(), slotMatches: {}, snapshots: [], printer: { watts: 0, source: "default", match: null, id: null, name: "", model: null, acquisitionMinor: null, lifetimeHours: null, hotWatts: null, coldBedBp: 0, power: { watts: 0, hot: false, cold: false, materials: [] } } as unknown as Derived["printer"], printers: {},
-    quoteInput, result: { ok: false, problems: [{ code: "invalid_option", path: "settings" }] }, selected: null, notCounted: [], skippedChannels: [], fieldErrors: { settings: "invalid_option" },
+    quoteInput, result: { ok: false, problems: [{ code: "invalid_option", path: "settings" }] }, days: new Map(), selected: null, notCounted: [], skippedChannels: [], fieldErrors: { settings: "invalid_option" },
   };
 }
 

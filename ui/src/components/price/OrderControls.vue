@@ -1,15 +1,19 @@
 <script setup lang="ts">
 // Channel (2+ channels only) and target margin. Every product and loose part has its own quantity in the Quote table; a quote from
 // before items has one here, with what its runs print: its plates are priced by whole runs, as when it was saved.
-import { computed } from "vue";
+// What sets the prices of this quote: the profit each printer has to make a day, which works out the markup of every row, or one markup
+// for all. The hours of the day are the quote's own too, for a day with overtime.
+import { computed, ref, watch } from "vue";
 import { t } from "../../i18n";
 import MarkupField from "../base/MarkupField.vue";
+import Segmented from "../base/Segmented.vue";
 import Stepper from "../base/Stepper.vue";
-import { derived, patchDraft, pricingSettings, result, store } from "../../state/store";
+import { currency, derived, digits, patchDraft, pricingSettings, result, store } from "../../state/store";
 import { markupTarget } from "../../state/markup";
 import { byItems } from "./priceState";
 import { useDefault } from "../costs/shared";
 import ChannelSelect from "./ChannelSelect.vue";
+import DayFields from "./DayFields.vue";
 
 const multi = computed(() => (store.draft.frozenInput?.channels ?? pricingSettings.value.channels).length >= 2); // an open quote keeps its own channels
 const run = computed(() => {
@@ -25,6 +29,21 @@ const run = computed(() => {
 });
 const markup = useDefault("targetMarkupBp"), margin = useDefault("targetMarginBp");
 const original = computed(() => markupTarget(store.draft.frozenDefaults ?? store.settings.defaults));
+const goal = useDefault("dailyProfitMinor"), hours = useDefault("workday");
+/** The daily profit was chosen: its field stays while it is empty. */
+const chosen = ref(false);
+let last = 0; // so that a look at the fixed markup does not lose the amount
+watch(() => store.draft.gen, () => { chosen.value = false; last = 0; });
+const mode = computed(() => (goal.value.value > 0 || chosen.value ? "day" : "fixed"));
+const modes = computed(() => [{ value: "day" as const, label: t("daily.byDay") }, { value: "fixed" as const, label: t("daily.fixed") }]);
+function setGoal(minor: number): void { chosen.value = true; goal.set(minor); }
+function setMode(to: "day" | "fixed"): void {
+  if (to === mode.value) return;
+  if (to === "day") return setGoal(goal.base.value || last);
+  last = goal.value.value;
+  chosen.value = false;
+  goal.set(0);
+}
 const reset = () => store.draft.overrides.targetMarkupBp === undefined ? margin.reset() : markup.reset();
 </script>
 
@@ -39,10 +58,20 @@ const reset = () => store.draft.overrides.targetMarkupBp === undefined ? margin.
       <Stepper :model-value="store.draft.quantity" :min="1" :max="100000" :label="t('field.quantity')" @update:model-value="(v) => patchDraft({ quantity: v })" />
     </div>
     <p v-if="run" class="oui-meta oc-note" data-testid="qty-summary">{{ run.summary }}<template v-if="run.plates"><br>{{ run.plates }}</template></p>
+    <div v-if="byItems" class="oui-field oc-wide">
+      <span class="oc-lbl">{{ t("daily.mode") }}</span>
+      <Segmented :options="modes" :model-value="mode" :label="t('daily.mode')" data-testid="price-mode" @update:model-value="setMode" />
+    </div>
     <MarkupField
+      v-if="!byItems || mode === 'fixed'"
       id="price-margin" class="oc-markup" slider :model-value="markupTarget(derived.defaults)" :label="t('field.margin')" :helper="t('field.marginHelp')"
       :default-value="original" @update:model-value="markup.set" @reset="reset"
     />
+    <DayFields
+      v-if="byItems" :hours-only="mode === 'fixed'" :goal="goal.value.value" :base-goal="goal.base.value" :hours="hours.value.value" :base-hours="hours.base.value" :digits="digits" :currency="currency"
+      @goal="setGoal" @reset-goal="goal.reset" @hours="hours.set"
+    />
+    <p v-if="byItems && mode === 'day'" class="oui-meta oc-note" data-testid="day-note">{{ t(goal.value.value > 0 ? "daily.byDayHelp" : "daily.empty") }}</p>
   </div>
 </template>
 
@@ -50,6 +79,8 @@ const reset = () => store.draft.overrides.targetMarkupBp === undefined ? margin.
 .oc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oui-s3); align-items: start; }
 .oc-lbl { font-size: var(--oui-text-sm); font-weight: 600; color: var(--oui-muted); }
 .oc-note { grid-column: 1 / -1; white-space: normal; margin-top: calc(-1 * var(--oui-s1)); }
+.oc-wide, .oc :deep(.df-goal) { grid-column: 1 / -1; }
+.oc :deep(.df-goal) { max-width: 50%; }
 /* Markup: the field on the left, what it means beside it, so the one long explanation does not push the form down. The slider runs under both. */
 .oc-markup { grid-column: 1 / -1; }
 .oc-markup :deep(.nf) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--oui-s3); align-items: start; }

@@ -16,6 +16,7 @@ import { saveQuote } from "../src/state/quotes";
 import { EMPTY_BRAND } from "../src/state/sheet";
 import { draw, type PlateShape, solidsOf } from "../src/plateShape";
 import * as S from "../src/state/store";
+import { WORKDAY } from "../src/state/defaults";
 import { NO_TAX } from "../src/state/tax";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import type { HostPlate, SavedQuote, Settings } from "../src/state/types";
@@ -197,8 +198,8 @@ describe("boot through get_state", () => {
     const r = await boot(load("saved_spooler"), load("spoolman"));
     expect(S.store.status).toBe("ready");
     const { depreciationEnabled, failureMode, failureIncludesMachine, ...defaults } = inputSettings().defaults as Settings["defaults"] & Record<"depreciationEnabled" | "failureMode" | "failureIncludesMachine", unknown>;
-    expect([depreciationEnabled, failureMode, failureIncludesMachine]).toEqual([true, "expected_waste", false]); // an older file: its wear and failure choices are dropped, and without the customer's tax it gets none
-    expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: { ...defaults, tax: NO_TAX } });
+    expect([depreciationEnabled, failureMode, failureIncludesMachine]).toEqual([true, "expected_waste", false]); // an older file: its wear and failure choices are dropped, and without the customer's tax it gets none, nor a profit per day
+    expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: { ...defaults, tax: NO_TAX, dailyProfitMinor: 0, workday: WORKDAY } });
     expect(S.store.settings.sheet).toEqual({ ...EMPTY_BRAND, ...inputSettings().sheet }); // an older file without brand fields gets the empty brand
     expect(S.store.quotes).toEqual(inputQuotes());
     expect(S.store.spooler).toEqual({ url: "http://192.168.1.10:7912", presetToFilament: { "Generic PLA @U1": 3, "Generic PETG (#12)": 12 }, presetToSpool: {} });

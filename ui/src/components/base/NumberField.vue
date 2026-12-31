@@ -61,6 +61,8 @@ onBeforeUnmount(() => markInvalid(fid, false));
 const describedBy = computed(() => (shownError.value || helperText.value ? `${fid}-d` : undefined));
 
 function commitText(): void {
+  // the value it already has is never an error: one worked out by the program may pass what can be typed (a row's markup)
+  if (props.modelValue !== null && text.value === fmt(props.modelValue)) { localError.value = null; return; }
   const r = checkText(text.value, spec.value, bounds.value, intlLocale());
   localError.value = r.error ?? null;
   if (r.value !== undefined && r.value !== props.modelValue) emit("update:modelValue", r.value);

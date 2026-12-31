@@ -2,7 +2,7 @@
 import { BAMBU_HOST, HOST, countedPlates, plates, savedQuotes, settings, slicedOn, spooler } from "./fixtures";
 import type { HostPlate, HostState } from "../state/types";
 
-export const SCENARIO_NAMES = ["ok", "loading", "hostError", "empty", "stale", "noSpoolman", "offline", "unmatched", "impossible", "savedQuote", "firstRun", "narrow", "unknown", "imported", "legacyQuote", "parts", "partsMany", "partsMixed", "products", "printers", "power"] as const;
+export const SCENARIO_NAMES = ["ok", "loading", "hostError", "empty", "stale", "noSpoolman", "offline", "unmatched", "impossible", "savedQuote", "firstRun", "narrow", "unknown", "imported", "legacyQuote", "parts", "partsMany", "partsMixed", "products", "printers", "power", "daily"] as const;
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
 export type Behaviour = { hang?: boolean; fail?: boolean; spoolman: "ok" | "offline" };
 export type Scenario = { state: HostState; behaviour: Behaviour };
@@ -50,6 +50,10 @@ export function buildScenario(name: ScenarioName): Scenario {
     case "partsMany": return { state: base({ plates: countedPlates(["sku", "clip", "sku"]) }), behaviour: ok };
     case "partsMixed": return { state: base({ plates: countedPlates(["sku", "mixed"]) }), behaviour: ok };
     case "products": return { state: base({ plates: countedPlates(["sides", "bases", "lamp"]) }), behaviour: ok };
+    case "daily": { // each printer has to make R$ 300 a day: a part that wastes the night, one that fills it and a product
+      const s = settings();
+      return { state: base({ plates: countedPlates(["trays", "hooks", "lamp"]), settings: { ...s, defaults: { ...s.defaults, dailyProfitMinor: 30000 } } }), behaviour: ok };
+    }
     case "printers": { // a workshop with two printers, each with its plate, and a plate for one it does not list
       const sliced = [slicedOn(HOST), { model: "Prusa MK4S" }, slicedOn(BAMBU_HOST)];
       return { state: base({

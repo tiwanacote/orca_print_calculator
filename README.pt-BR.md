@@ -380,6 +380,26 @@ Digite o markup com até duas casas decimais. O pedido mínimo pode elevar o pre
 </details>
 
 <details>
+<summary>Quanto cada parte rende por dia, e cada uma pode ter o seu markup?</summary>
+
+A linha embaixo de cada item da tabela **Orçamento** diz: **Markup**, **Lucro por dia** em uma impressora, **Peças por dia** e **Hora de máquina**, o preço dividido pelo tempo de impressão.
+
+De dia alguém troca as mesas, então a impressora não para. À noite só conta a mesa que ficou imprimindo. Com 7 horas com alguém presente e 13 sem ninguém:
+
+| | Bandeja, 2 em 3 h | Gancho, 20 em 10 h |
+| --- | --- | --- |
+| Tempo de uma peça | 1,5 h | 0,5 h |
+| Peças de dia | 7 ÷ 1,5 = 4,67 | 7 ÷ 0,5 = 14 |
+| Peças à noite | 2 | 20 |
+| **Peças por dia** | **6,67** | **34** |
+| Lucro por dia com markup de 100%, se cada uma custa R$ 20 | 6,67 × R$ 20 = R$ 133 | 34 × R$ 20 = R$ 680 |
+
+Informe o que você espera que cada impressora renda em um dia em **Ajustes › Preço › Lucro por dia**, e o markup de cada parte é calculado para chegar lá. Para R$ 300 por dia, a bandeja precisa de R$ 45 de lucro, um markup de 225%, e o gancho de R$ 8,83, um de 44%. Digite outro markup em qualquer linha, ou em uma parte de um produto, e a linha mostra quanto ela rende; a seta laranja volta ao calculado. O que você digita fica salvo só naquele orçamento.
+
+O painel **Preço** tem o mesmo valor e as mesmas horas para um orçamento só, por exemplo para um dia com hora extra. Ele também volta a um markup único com **Markup fixo**. Sem valor informado, nada muda nos seus preços. O cliente não vê nada disso.
+</details>
+
+<details>
 <summary>Como as taxas do canal são cobradas num pedido de várias peças?</summary>
 
 As taxas são calculadas sobre o preço de um produto ou parte e multiplicadas pela quantidade dele. A taxa fixa vale por unidade vendida, não uma vez por pedido, e as faixas de preço escolhem a faixa pelo preço unitário.

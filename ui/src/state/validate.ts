@@ -10,6 +10,7 @@ const num = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v)
 const arr = (v: unknown): v is unknown[] => Array.isArray(v);
 
 const optBool = (v: unknown): boolean => v === undefined || typeof v === "boolean";
+const optNum = (v: unknown): boolean => v === undefined || num(v);
 const CONSUMPTION = ["known", "zero", "missing"];
 
 const machine = (v: unknown): boolean => isRec(v) && nums(v.wattsW10, v.acquisitionCents, v.lifetimeHours);
@@ -18,7 +19,7 @@ const orNull = (v: unknown): boolean => v === null || str(v);
 function isPlate(p: unknown): boolean {
   return isRec(p) && num(p.index) && num(p.seconds) && optBool(p.secondsKnown) && optBool(p.manual) && (p.consumption === undefined || CONSUMPTION.includes(p.consumption as string))
     && (p.machine === undefined || machine(p.machine)) && (p.printer === undefined || (isRec(p.printer) && str(p.printer.name) && [p.printer.id, p.printer.model].every(orNull)))
-    && (p.server === undefined || str(p.server)) && (p.bedTemp === undefined || num(p.bedTemp)) && (p.parts === undefined || each(p.parts, (x) => str(x.key) && nums(x.pieces, x.volume) && (x.name === undefined || str(x.name))))
+    && (p.server === undefined || str(p.server)) && (p.bedTemp === undefined || num(p.bedTemp)) && (p.parts === undefined || each(p.parts, (x) => str(x.key) && nums(x.pieces, x.volume) && optNum(x.full) && (x.name === undefined || str(x.name))))
     && arr(p.slots) && p.slots.every((s) => isRec(s) && num(s.n) && num(s.gramsMg) && num(s.pricePerKgMinor) && str(s.label) && str(s.key) && optBool(s.gramsKnown) && optBool(s.priceKnown)
       && (s.material == null || str(s.material)) && (s.spoolId == null || num(s.spoolId)) && optBool(s.spoolPinned)
       && (s.rate === undefined || (isRec(s.rate) && [s.rate.minor, s.rate.mg].every((n) => typeof n === "number" && Number.isSafeInteger(n) && n > 0)))
@@ -45,7 +46,8 @@ function isEngineInput(i: Rec): boolean {
   if (!str(c.failure.mode) || typeof c.failure.includesMachine !== "boolean" || typeof c.depreciationEnabled !== "boolean") return false;
   if (!isRec(i.setup) || !nums(i.setup.ratePerHourMinor, i.setup.minutes) || !isRec(i.shipping) || !str(i.shipping.mode) || !num(i.shipping.minor)) return false;
   if (!nums(i.targetMarginBp, i.minOrderMinor) || !(PRETTY_MODES as readonly unknown[]).includes(i.pretty) || (i.unitsPerSet !== undefined && !num(i.unitsPerSet)) || (i.calc !== undefined && !num(i.calc))) return false;
-  if (i.items !== undefined && !each(i.items, (x) => strs(x.id, x.name) && num(x.quantity) && each(x.of, (o) => str(o.key) && num(o.units)))) return false;
+  if (i.items !== undefined && !each(i.items, (x) => strs(x.id, x.name) && num(x.quantity) && optNum(x.markupBp) && each(x.of, (o) => str(o.key) && num(o.units) && optNum(o.markupBp)))) return false;
+  if (i.day !== undefined && !(isRec(i.day) && nums(i.day.attendedS, i.day.unattendedS, i.day.goalMinor))) return false;
   if (i.tax !== undefined && !(isRec(i.tax) && str(i.tax.name) && num(i.tax.bp) && typeof i.tax.included === "boolean" && typeof i.tax.shipping === "boolean")) return false;
   return each(i.extras, (e) => strs(e.key, e.label, e.per) && (e.item === undefined || str(e.item)) && nums(e.unitMinor, e.qtyE3))
     && each(i.discountTiers, (t) => nums(t.minQty, t.discountBp))

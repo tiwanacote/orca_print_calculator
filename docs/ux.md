@@ -478,6 +478,8 @@ type Defaults = {
   maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
   laborPerHourMinor: number | null; laborMinutes: number; setupMinutes: number;
   targetMarginBp: number; targetMarkupBp?: number; pretty: PrettyMode; minOrderMinor: number;
+  dailyProfitMinor: number;                                  // asked of each printer a day; 0 = none, the markup sets the prices
+  workday: { attended: number; unattended: number };         // hours of the day, in hundredths: with somebody to change the plates, and with nobody
   shipping: { mode: ShippingMode; minor: number }; discountTiers: DiscountTier[];
 };
 type Settings = {
@@ -515,7 +517,8 @@ type SavedQuote = {
 type Draft = {
   quoteId: string | null; title: string; customer: string; note: string;
   channelId: string;
-  rows?: { id: string; name?: string; quantity?: number; of: { key: string; name: string; units: number }[] }[]; // products ("prod:…") and loose parts ("part:<key>") the user touched
+  rows?: { id: string; name?: string; quantity?: number; markupBp?: number; of: { key: string; name: string; units: number; markupBp?: number }[] }[]; // products ("prod:…") and loose parts ("part:<key>") the user touched; markupBp: typed for the row, or for one part of a product
+  full?: Record<string, number>;                             // pieces a full plate takes of a part, by its key, when the plate quoted is not full
   out?: string[];                                            // keys of the parts taken out of the quote
   byPlates?: boolean; quantity: number; unitsPerSet: number; // only a quote saved before products: one quantity, runs of its plates
   plates: Record<number, { include: boolean; copies: number; pieces?: number; printer?: { id: string; slice: string } }>; // copies: only with byPlates; printer: picked on the card, for that slice
@@ -527,7 +530,7 @@ type Draft = {
 
 Initial `Defaults` (built-in, used until the user edits): `energyPerKwh null, failureBp 500, maintenancePerHourMinor 0,
 fixedPerPrintHourMinor 0, laborPerHourMinor null, laborMinutes 10, setupMinutes 0, targetMarginBp 3000, pretty
-(engine default, §12.13), minOrderMinor 0, shipping {none, 0}, discountTiers [], tax {name "", bp 0, included false, shipping true}`. Initial sheet: `shopName "", footer "",
+(engine default, §12.13), minOrderMinor 0, dailyProfitMinor 0, workday {700, 1300} (7 h and 13 h), shipping {none, 0}, discountTiers [], tax {name "", bp 0, included false, shipping true}`. Initial sheet: `shopName "", footer "",
 validityDays 15, nextNo 1`. Initial channels: one channel `{id: "direct", name: t("channel.directName"), taxBp 0,
 surchargeMinor 0, tiers [{0,0,0,0}], currency null, note "", sourceUrl "", asOf ""}`; compared = all; default
 `direct`. The UI does not call `channelsForCurrency` or read `DEFAULT_CHANNELS` presets. Initial `pretty` = the
@@ -645,9 +648,22 @@ discount when there is one. A product opens to its parts: units, plates, cost ea
 only. After them, one line for each extra it pays for ("4 × Screw") and for each cost of the
 order (setup, each extra once per order, shipping you pay), with what it costs and what it puts into the price; all the lines add up to the price each. Each line has its icon: the jigsaw piece
 for a part, a violet screw for an extra, and for setup and shipping the one of their section under Costs.
-A loose part opens the same way, but only when its price has more than its printing (an extra, or a cost of the order). Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
+A loose part opens the same way. Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
 that no row takes are listed under the table as "Not quoted", each with Add. A product with a part missing from the plates says which one,
 and there is no price until it is fixed. Under 840 px of panel each row becomes a block with a caption over each figure.
+
+**RowDaily** (`price/RowDaily.vue`, `price/dailyView.ts`; engine `daily.ts`, `items.ts`): a line under every row, for the shop only. Its own markup
+(`MarkupField`; typed, the orange arrow goes back to the one worked out, with Undo), Profit per day on one printer, Pieces per day ("Products" on a
+product) and Machine hour (price ÷ print time). An opened row shows the same for each part, with its pieces "4.67 by day + 2 at night" (not on a plate that mixes parts, whose night is
+not one part's) and "Fit on a full plate" (stepper from the count on the plate up; the count itself says nothing), which only changes the night.
+- A day: the time of one piece is the plate's time ÷ its pieces. By day somebody changes the plates, so the printer never stops: hours with someone ÷ that time. At
+  night one plate prints and nobody takes it out: its pieces, or those that fit in the hours with nobody if it takes longer.
+- The markup of a part is the first there is of: the one typed for it in a product, the one typed for its row, the one that makes the expected daily
+  profit (profit of one piece = expected ÷ pieces per day), the quote's own. Typing a row's drops the ones of its parts. A part of unknown time takes the quote's own.
+- With a daily profit, extras, setup and shipping you pay enter at cost, unless the row's markup is typed. A product makes the average of its parts,
+  weighted by their printer time.
+- The profit shown is the one of the price as sold (fees, tax, rounding and discount in it). Under the expected one: `--oui-warning` and "{amount} expected", in words too.
+- Without an expected profit no price moves, and `input.day` is saved only when it sets prices or the hours were changed for the quote.
 
 **ItemPhoto** (`price/ItemPhoto.vue`, last column; beside the name in the narrow layout): a 44 px square. It shows the user's photo, else the drawing of the row's pieces, with a pencil on it, and opens a window with the
 picture in full, **Remove photo** (with Undo), **Replace photo** and **Done**. Under a photo of the user's there is the drawing: the first
@@ -818,6 +834,9 @@ PriceSummary, top to bottom:
    box. The box still takes up to 1000%; above 500% the slider rests at its end and the value stays. The Settings markup
    has it too; the first-run checklist does not (its field is 128 px wide).
    Margin carries override dot/reset against defaults (quantity has no default; no dot).
+   In a quote by products and parts, "What sets the prices" (`Segmented`, the whole width) chooses between Daily profit (`DayFields.vue`: the amount expected per
+   day and printer; empty, a note says the markup still sets the prices) and Fixed markup (the field above). The two hours of the day are under either one. All are
+   overrides of the defaults, with their arrow; both hours add up to 24 at most.
 2. Hero label (`id="price-title"`, sm muted): "Suggested price · per piece" (incomplete: "Suggested price
    (incomplete) · per piece").
 3. **Hero number**: `selected.price` formatted, `--opc-fs-price` 600 `--opc-price` `.num`. The only amber.
@@ -825,7 +844,7 @@ PriceSummary, top to bottom:
    total for {q} pieces" + (shipping > 0 ? " incl. {s} shipping" : "") + (tax ? " incl. {amount} {tax}" : "").
 5. **Tiles** (grid 2 cols, 1px divider between, no boxes): "Profit per piece" → `selected.profit` (xl 600 fg;
    negative in `--opc-bad` with leading "−"), qualifier sm muted: q > 1 ? "{orderProfit} on the order" :
-   "{profitPerPrintHour}/print hour" (null → omitted). "Margin" → `marginBp` as percent 1 decimal (xl 600),
+   "{profitPerPrintHour}/print hour · {profitPerDay}/day" (null → omitted; the day only in a quote by products and parts). "Margin" → `marginBp` as percent 1 decimal (xl 600),
    qualifier "Break-even {breakEven}". This tile, the comparison, batch and Quotes "Margin" columns and the CSV `margin`
    row are margin on the sale price (profit / price), never the markup.
 
@@ -946,7 +965,7 @@ Groups (anchor ids `settings-<id>`):
    heading, a sentence or two on what the cost is and how to work it out, then its fields): Electricity (`zap`, orange), Maintenance (`wrench`, cobalt), Overhead (`home`, lime), Labor (`hand`, sky), Failures (`refresh`, magenta),
    Shipping (`truck`, cobalt: what each option does, one line each, then Segmented + amount, hidden for Not included).
 3. **pricing** — the same groups as Costs (`SettingGroup`), each with a sentence or two on what it does: After slicing (`plate`, cobalt: `quoteStart`, and what each choice does),
-   Profit (`wallet`, lime: markup with its slider), Price rounding (`ruler`, sky; each choice with an example worked out by the engine, in the user's currency), Minimum order (`target`, orange), Customer tax (`percent`, neutral), Discount
+   Profit (`wallet`, lime: markup with its slider), Profit per day (`calendar`, teal: `DayFields.vue`, the amount and the two hours), Price rounding (`ruler`, sky; each choice with an example worked out by the engine, in the user's currency), Minimum order (`target`, orange), Customer tax (`percent`, neutral), Discount
    tiers (`chart`, violet; DiscountTierEditor reused from T4.5 — import it, do not copy). What the group explains has no (i) on its field.
 4. **channels** — `ChannelEditor` (below).
 5. **printers** — the workshop's printers: a list sorted by name, each with its model, watts (both powers when it has them), price and lifetime, Badge "Current" on
@@ -1193,7 +1212,7 @@ Several not-counted items join into one flag: "Not counted yet: energy, labor." 
 |---|---|---|---|
 | `belowBreakEven` (per-piece profit < 0) | bad | `flag.belowBreakEven` | `amount` = −profit |
 | `orderBelowBreakEven` and not `belowBreakEven` (order-level costs sink the order) | bad | `flag.orderBelowBreakEven` | `amount` = −orderProfit |
-| `belowTarget` and not the two above (discount or minimum pushed the markup under target) | info | calc 3: `flag.belowMarkup`; calc 1-2: `flag.belowTarget` | `markup` = markupBp, `target` = markupTarget(defaults); calc 1-2: `margin` = marginBp, `target` |
+| `belowTarget` and not the two above (discount or minimum pushed the markup under target) | info | calc 3: `flag.belowMarkup`; calc 1-2: `flag.belowTarget` | `markup` = markupBp, `target` = markupTarget(defaults); calc 1-2: `margin` = marginBp, `target`. A row priced by the daily profit: `flag.belowDaily`, with its `name`, `amount` = its profit per day and `goal`; one with a typed markup: `target` is that one |
 | `minimumApplied` (per-piece price raised to `ceil(minOrder ÷ q)`) | info | `flag.minimum` | `amount` = minOrder |
 | `deadZoneJumped` | info | `flag.deadZone` | `price`, `from`/`until` = zone that contained the raw price (first zone with `untilCents < price`), `channel` |
 | `discounted` | info | `flag.discount` | `pct` = **`effectiveDiscountBp`** (what the customer actually gets), `q` = tier minQty |
@@ -1326,6 +1345,10 @@ Scope: D = default (overridable per quote), P = printer profile, S = preset, Q =
 | targetMarginBp | field.margin | % | bp | parseScaled ×100 | 100 | 0 | 9500 | D |
 | pretty | field.pretty | — | PrettyMode | select, options = `PRETTY_MODES` (§12.13) | — | — | — | D |
 | minOrderMinor | field.minOrder | money | minor | parseMoney | 1 major | 0 | — | D |
+| dailyProfitMinor | daily.goal | money/day | minor | parseMoney, empty = 0 | 1 major | 0 | — | D |
+| workday.attended / unattended | daily.attended / daily.unattended | h | hundredths | parseScaled ×100 | 50 | 0 | 2400 − the other | D |
+| rows[].markupBp, rows[].of[].markupBp | field.margin | % | bp | parseScaled ×100 | 500 | 0 | 100000 | per quote |
+| full[key] | daily.full | pieces | int | Stepper | 1 | pieces on the plate | 100000 | per quote |
 | shipping.mode / minor | field.shipping / field.shippingAmount | money | enum + minor | Segmented / parseMoney | 1 major | 0 | — | D |
 | discountTiers[].minQty | field.tierQty | pieces | int | Stepper | 1 | 2 | 100000 | D |
 | discountTiers[].discountBp | field.tierDiscount | % | bp | parseScaled ×100 | 100 | 0 | 9900 | D |
@@ -1638,6 +1661,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | tile.profit | Profit per piece | Lucro por peça |
 | tile.orderProfit | {amount} on the order | {amount} no pedido |
 | tile.perHour | {amount}/print hour | {amount}/hora de impressão |
+| tile.perDay | {amount}/day | {amount}/dia |
 | tile.margin | Margin | Margem |
 | tile.breakEven | Break-even {amount} | Empate em {amount} |
 | flag.belowBreakEven | Below break-even on {channel}: each piece loses {amount}. | Abaixo do empate em {channel}: cada peça perde {amount}. |
@@ -1645,6 +1669,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | flag.orderBelowBreakEven | The order loses {amount} once setup and order costs are counted. | O pedido perde {amount} quando entram a preparação e os custos do pedido. |
 | flag.filamentShort | Spoolman shows {have} of {filament} left; this quote prints {need}. | O Spoolman mostra {have} de {filament}; este orçamento imprime {need}. |
 | flag.belowMarkup | Markup {markup} is under the {target} you set, after discount or minimum. | O markup de {markup} fica abaixo dos {target} definidos, depois do desconto ou do mínimo. |
+| flag.belowDaily | {name} earns {amount} a day, under the {goal} you expect, after discount or minimum. | {name} rende {amount} por dia, abaixo dos {goal} que você espera, depois do desconto ou do mínimo. |
 | flag.belowTarget | Margin {margin} is under the {target} your markup aims for, after discount or minimum. | A margem de {margin} fica abaixo dos {target} que o seu markup busca, depois do desconto ou do mínimo. |
 | flag.minimum | Price per piece raised so the order reaches the {amount} minimum. | Preço por peça aumentado para o pedido chegar ao mínimo de {amount}. |
 | flag.discount | {pct} volume discount from {q} pieces. | Desconto de {pct} a partir de {q} peças. |
@@ -1830,6 +1855,31 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | start.partsHelp | Each part enters on its own row, with its price and the number of pieces on the plates. You can join them into a product later. | Cada parte entra em sua própria linha, com seu preço e a quantidade de peças que há nas placas. Depois você pode juntá-las em um produto. |
 | start.emptyHelp | The quote starts empty. The parts are listed below it, under "{list}", and you add the ones you want or build products with them. | O orçamento começa vazio. As partes aparecem abaixo dele, em "{list}", e você adiciona as que quiser ou monta produtos com elas. |
 | settings.pricing.profitHelp | What you earn over the cost of each order: with a 100% markup you sell for twice what it costs you, with 50% for one and a half times. The channel's fees and tax are added on top, so they do not lower your profit. | O que você ganha sobre o custo de cada pedido: com markup de 100% você vende pelo dobro do que custa, com 50% por uma vez e meia. As taxas e o imposto do canal entram por cima, então não reduzem o seu lucro. |
+| daily.title | Profit per day | Lucro por dia |
+| daily.help | What you expect each printer to earn in a day. The markup of every product and part is worked out to reach it: higher for wide, low pieces, which fill a plate with a few and leave the night half empty, and lower for the rest. You can still type another markup on any row of the quote. Left empty, the markup above sets the prices. | O que você espera que cada impressora renda em um dia. O markup de cada produto e parte é calculado para chegar lá: mais alto nas peças grandes e baixas, que enchem a placa com poucas e deixam a noite pela metade, e mais baixo nas demais. Você ainda pode digitar outro markup em qualquer linha do orçamento. Se ficar vazio, os preços saem do markup acima. |
+| daily.goal | Expected per day and printer | Esperado por dia e impressora |
+| daily.goalHelp | Your profit once the channel's fees and tax are paid. Left empty, the markup sets the prices. | O seu lucro depois de pagas as taxas e o imposto do canal. Se ficar vazio, os preços saem do markup. |
+| daily.hours | Hours of the day | Horas do dia |
+| daily.attended | Hours with someone there | Horas com alguém presente |
+| daily.attendedHelp | When a plate ends, someone takes it out and starts the next one. Leave out the time that is lost: 7 of an 8-hour shift, for example. | Quando uma placa termina, alguém a retira e começa a próxima. Desconte o tempo perdido: 7 de um turno de 8 horas, por exemplo. |
+| daily.unattended | Hours with nobody there | Horas sem ninguém |
+| daily.unattendedHelp | Nobody changes the plate, so only the one left printing counts. Both together cannot go over 24. | Ninguém troca a placa, então só conta a que ficou imprimindo. As duas juntas não podem passar de 24. |
+| daily.mode | What sets the prices | O que define os preços |
+| daily.byDay | Daily profit | Lucro diário |
+| daily.fixed | Fixed markup | Markup fixo |
+| daily.byDayHelp | The markup of each row is worked out to reach it. You can change any of them in the Quote table. | O markup de cada linha é calculado para chegar lá. Você pode mudar qualquer um na tabela Orçamento. |
+| daily.empty | Enter an amount. Until then, the markup sets the prices. | Informe um valor. Até lá, os preços saem do markup. |
+| daily.pieces | Pieces per day | Peças por dia |
+| daily.products | Products per day | Produtos por dia |
+| daily.split | {day} by day + {night} at night | {day} de dia + {night} à noite |
+| daily.hour | Machine hour | Hora de máquina |
+| daily.hourHelp | The price divided by the print time | O preço dividido pelo tempo de impressão |
+| daily.full | Fit on a full plate | Cabem em uma placa cheia |
+| daily.fullOf | How many {name} fit on a full plate | Quantas {name} cabem em uma placa cheia |
+| daily.fullHelp | For when the plate you quote with is not full. It only changes the pieces of the night. | Para quando a placa do orçamento não está cheia. Só muda as peças da noite. |
+| daily.under | {amount} expected | {amount} esperados |
+| daily.rowOf | Markup and profit per day, {name} | Markup e lucro por dia, {name} |
+| daily.average | The average of its parts. What you type here goes to all of them. | A média das suas partes. O que você digitar aqui vale para todas. |
 | settings.pricing.roundingHelp | Turns each price into a number that is easier to read and to charge. It always rounds up, so you lose no profit, and the step grows with the price. | Deixa cada preço em um número mais fácil de ler e de cobrar. Sempre arredonda para cima, então você não perde lucro, e o passo cresce com o preço. |
 | settings.pricing.minimum | Minimum amount | Valor mínimo |
 | settings.pricing.minimumHelp | The least you charge for an order. If the products and parts add up to less, their prices go up in the same proportion until they reach it. With 0 there is no minimum. | O mínimo que você cobra por um pedido. Se a soma dos produtos e partes ficar abaixo, os preços sobem na mesma proporção até chegar a ele. Com 0 não há mínimo. |

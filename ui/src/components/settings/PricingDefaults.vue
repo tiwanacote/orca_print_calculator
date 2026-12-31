@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Pricing: what enters the quote after slicing, markup, rounding, minimum order, the customer's tax and the discount tiers
+// Settings › Pricing: what enters the quote after slicing, markup, profit per day, rounding, minimum order, the customer's tax and the discount tiers
 // every new quote starts from, one subject under the other (docs/ux.md §5.3 Settings 3).
 import { computed } from "vue";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
@@ -14,6 +14,7 @@ import MoneyField from "../base/MoneyField.vue";
 import MarkupField from "../base/MarkupField.vue";
 import SelectField from "../costs/SelectField.vue";
 import TaxFields from "../costs/TaxFields.vue";
+import DayFields from "../price/DayFields.vue";
 import DiscountTierEditor from "../price/DiscountTierEditor.vue";
 import SettingGroup from "./SettingGroup.vue";
 
@@ -38,6 +39,11 @@ const startHelp = () => START.map((v) => ({ name: t(`start.${v}`), help: t(`star
     <SettingGroup :icon="I.wallet" tone="lime" :title="t('line.profit')" :help="t('settings.pricing.profitHelp')" data-price="profit">
       <div class="form-grid">
         <MarkupField slider :model-value="markupTarget(d)" :label="t('field.margin')" @update:model-value="(v) => patchDefaults({ targetMarkupBp: v, targetMarginBp: marginOf(v) })" />
+      </div>
+    </SettingGroup>
+    <SettingGroup :icon="I.calendar" tone="teal" :title="t('daily.title')" :help="t('daily.help')" data-price="daily">
+      <div class="form-grid">
+        <DayFields :goal="d.dailyProfitMinor" :hours="d.workday" :digits="digits" :currency="currency" @goal="(v) => patchDefaults({ dailyProfitMinor: v })" @hours="(v) => patchDefaults({ workday: v })" />
       </div>
     </SettingGroup>
     <SettingGroup :icon="I.ruler" tone="sky" :title="t('field.pretty')" :help="t('settings.pricing.roundingHelp')" :options="prettyHelp()" data-price="rounding">

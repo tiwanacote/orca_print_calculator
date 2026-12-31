@@ -15,6 +15,7 @@ import { gotoSettings } from "../costs/shared";
 import GapList from "../quotes/GapList.vue";
 import QuoteActions from "../quotes/QuoteActions.vue";
 import QuoteFields from "../quotes/QuoteFields.vue";
+import { orderPerDay } from "./dailyView";
 import BatchTable from "./BatchTable.vue";
 import BreakdownBars from "./BreakdownBars.vue";
 import ChannelComparison from "./ChannelComparison.vue";
@@ -60,7 +61,8 @@ const orderQualifier = computed(() => {
   const s = sel.value;
   if (!s) return "";
   if (!byItems.value && store.draft.quantity > 1) return t("tile.orderProfit", { amount: signed(s.orderProfit) });
-  return s.profitPerPrintHour === null ? "" : t("tile.perHour", { amount: signed(s.profitPerPrintHour) });
+  const day = byItems.value ? orderPerDay(s.orderProfit) : null;
+  return [...(s.profitPerPrintHour === null ? [] : [t("tile.perHour", { amount: signed(s.profitPerPrintHour) })]), ...(day === null ? [] : [t("tile.perDay", { amount: signed(day) })])].join(" · ");
 });
 const hasDetails = computed(() => hero.value.kind === "price" || (result.value.ok && result.value.channels.length >= 2));
 </script>

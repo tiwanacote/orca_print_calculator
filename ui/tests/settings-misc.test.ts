@@ -158,6 +158,7 @@ describe("costs", () => {
     expect(groups.map((g) => [document.getElementById(g.getAttribute("aria-labelledby")!)!.textContent, labels(g)])).toEqual([
       ["After slicing", ["After slicing"]], // the two lists keep their label for screen readers only: it is the title
       ["Profit", ["Markup"]],
+      ["Profit per day", ["Expected per day and printer", "Hours with someone there", "Hours with nobody there"]],
       ["Price rounding", ["Price rounding"]],
       ["Minimum order", ["Minimum amount"]],
       ["Customer tax", ["Tax name", "Tax rate"]],

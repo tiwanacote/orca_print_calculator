@@ -3,13 +3,14 @@ import type { OrcaHost } from "../bridge";
 import { languages } from "../i18n/languages";
 import type { HostPlate, Settings } from "../state/types";
 import { plates, spoolman } from "./fixtures";
+import { ownSpoolman, ownState, type OwnValues } from "./own";
 import { sampleShape } from "./shapes";
 import { buildScenario, type ScenarioName } from "./scenarios";
 
 const LATENCY = 120;
 
-export function createMockHost(name: ScenarioName): OrcaHost {
-  const { state, behaviour } = buildScenario(name);
+export function createMockHost(name: ScenarioName, own: OwnValues = {}): OrcaHost {
+  const { state: scenario, behaviour } = buildScenario(name), state = ownState(scenario, own);
   let settings: Settings | null = state.settings;
   let quotes = state.quotes;
   const kept = new Map<string, string>();
@@ -36,7 +37,7 @@ export function createMockHost(name: ScenarioName): OrcaHost {
         case "check_requirements": return ok({ spooler: state.spooler, spoolerLooked: state.spoolerLooked, spoolerState: state.spoolerState ?? (state.spooler ? "running" : "absent") });
         case "save_settings": settings = (m.args?.settings as Settings) ?? settings; return ok({}, 30);
         case "save_quotes": quotes = (m.args?.quotes as typeof quotes) ?? quotes; return ok({}, 30);
-        case "spoolman_fetch": return behaviour.spoolman === "offline" ? fail("unreachable", 400) : ok(spoolman(), 250);
+        case "spoolman_fetch": return behaviour.spoolman === "offline" ? fail("unreachable", 400) : ok(ownSpoolman(spoolman(), own), 250);
         case "import_sliced": return importSliced(String(m.args?.name ?? ""), ok, fail);
         case "plate_shape": { const shape = sampleShape(String(m.args?.id)); return shape ? ok(shape) : fail("missing"); }
         case "export_file": return ok({ path: `/mock/exports/${String(m.args?.name)}` });

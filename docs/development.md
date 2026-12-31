@@ -17,6 +17,20 @@ scripts/dev-install.sh               # build and copy into OrcaSlicer (macOS)
 
 `scripts/gen_contract.py` runs the real Python host against a fake `orca` module and writes the messages it exchanges to `tests/contract/*.json`. The UI tests replay those files through the real bridge and store, so the two sides cannot drift apart; `--check` fails when the committed files are stale. `scripts/dev_host.py` runs the same host behind a JSON-lines pipe, for browser smoke tests without OrcaSlicer.
 
+## Your own values on the dev page
+
+The scenarios of `pnpm -C ui dev` have sample costs, and the tests are written on them. To see every scenario with yours, on every reload, write `ui/src/mock/own.local.json`. Git ignores it, and it is not in the built page. It says only what you want to change (`OwnValues` in `ui/src/mock/own.ts`); amounts ending in `Minor` are in cents and percentages in hundredths:
+
+```json
+{
+  "currency": "EUR",
+  "defaults": { "energyPerKwh": "0.30", "targetMarkupBp": 5000, "targetMarginBp": 3333, "dailyProfitMinor": 9000 },
+  "defaultChannelId": "direct",
+  "printer": { "acquisitionMinor": 80000, "lifetimeHours": 5000 },
+  "filamentPerKg": 25
+}
+```
+
 ## Offline page checks
 
 Build the wheel first. For a fake-host run in the shared workspace, build the mock into its own empty output directory.

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Extras and accessories (docs/ux.md §5.3): rows live in the quote draft (per-quote only, no override dot).
 import { computed } from "vue";
-import { intlLocale, t } from "../../i18n";
-import { money } from "../../format";
-import { currency, store } from "../../state/store";
+import { t } from "../../i18n";
+import { amount as m } from "../../state/amounts";
+import { store } from "../../state/store";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import Section from "../base/Section.vue";
 import ExtrasEditor from "./ExtrasEditor.vue";
@@ -14,7 +14,7 @@ const n = computed(() => store.draft.extras.length);
 const summary = computed(() => {
   if (!n.value) return t("summary.none");
   const amount = perPiece("extras", "orderExtras");
-  return amount === null ? "" : t("summary.extras", { n: n.value, amount: money(amount, currency.value, intlLocale()) });
+  return amount === null ? "" : t("summary.extras", { n: n.value, amount: m(amount) });
 });
 const amount = computed(() => sectionAmount("extras", "orderExtras"));
 </script>

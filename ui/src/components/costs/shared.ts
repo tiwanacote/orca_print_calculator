@@ -9,8 +9,8 @@ import { inThisDraft } from "../../state/draftUndo";
 import { newProfile } from "../../state/printers";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import type { Defaults, OverridableKey, PrinterProfile } from "../../state/types";
-import { money } from "../../format";
-import { canApplySettings, currency, locale } from "../../state/store";
+import { amount } from "../../state/amounts";
+import { canApplySettings } from "../../state/store";
 import { unknownLines, type Unknown } from "../price/unknownLines";
 
 /** One overridable default: effective value, the saved default, set (writes an override) and reset (with Undo). */
@@ -116,5 +116,5 @@ export function sectionAmount(...ids: string[]): { amount: string | null; partia
   if (sum === null) return { amount: null, partial: false };
   const unknown = unknownLines(derived.value) as Unknown & Record<string, unknown>;
   const gap = ids.some((id) => unknown[id] !== undefined);
-  return gap && sum === 0 ? { amount: null, partial: false } : { amount: money(sum, currency.value, locale.value), partial: gap };
+  return gap && sum === 0 ? { amount: null, partial: false } : { amount: amount(sum), partial: gap };
 }

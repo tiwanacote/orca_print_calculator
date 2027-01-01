@@ -3,6 +3,7 @@
 import { splitLargestRemainder } from "../../engine/quoteCosts";
 import type { ChannelOk, DayUse, ItemRow, MarkupOf } from "../../engine/quote";
 import { intlLocale } from "../../i18n";
+import { numberFormat } from "../../engine/money";
 import { derived, result } from "../../state/store";
 
 /** `split`: the pieces of the day and those of the night; null for a product and for a part that shares its plate, whose night is
@@ -52,4 +53,4 @@ export function orderPerDay(profit: number): number | null {
 }
 
 /** "6.67", "34", "128": a rate says as much as it is worth reading. */
-export const rate = (n: number): string => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: n < 10 ? 2 : n < 100 ? 1 : 0 }).format(n);
+export const rate = (n: number): string => numberFormat(intlLocale(), { maximumFractionDigits: n < 10 ? 2 : n < 100 ? 1 : 0 }).format(n);

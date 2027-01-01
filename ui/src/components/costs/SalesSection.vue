@@ -3,7 +3,7 @@ import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 // Sales fee (docs/ux.md §5.3): the selected channel's own fees (channel-scoped, no override dot), then rounding and minimum order.
 import { computed } from "vue";
 import { intlLocale, t } from "../../i18n";
-import { money, percent } from "../../format";
+import { percent } from "../../format";
 import { PRETTY_MODES } from "../../engine/quotePricing";
 import { currency, derived, digits, patchPricing, pricingSettings, selected, store } from "../../state/store";
 import type { ChannelDef, OverridableKey, PrettyMode } from "../../state/types";
@@ -49,7 +49,7 @@ const summary = computed(() => {
   const tr = tier.value;
   if (!c || !tr || (!tr.pctBp && !tr.fixedMinor && !c.taxBp)) return t("summary.noFees");
   const loc = intlLocale();
-  return t("summary.sales", { pct: percent(tr.pctBp, loc), fixed: money(tr.fixedMinor, currency.value, loc), tax: percent(c.taxBp, loc) });
+  return t("summary.sales", { pct: percent(tr.pctBp, loc), fixed: m(tr.fixedMinor), tax: percent(c.taxBp, loc) });
 });
 const modes = computed(() => PRETTY_MODES.map((v) => ({ value: v, label: t(`pretty.${v}`) })));
 // what the channel takes from one piece at the price: its fees plus the tax

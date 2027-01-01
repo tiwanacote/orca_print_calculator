@@ -1,5 +1,5 @@
 // Pure number-entry rules shared by NumberField, MoneyField, PercentField and Stepper (docs/ux.md §7.4).
-import { parseMoney, parseScaled } from "../../engine/money";
+import { numberFormat, parseMoney, parseScaled } from "../../engine/money";
 import { decimalString, moneyError } from "../../format";
 
 export type NumSpec = {
@@ -24,7 +24,7 @@ export function fractionDigits(spec: NumSpec): number {
 export function formatNum(model: number, spec: NumSpec, locale: string): string {
   const fd = fractionDigits(spec);
   const o = { minimumFractionDigits: spec.money ? fd : 0, maximumFractionDigits: fd };
-  const nf = new Intl.NumberFormat(locale, o);
+  const nf = numberFormat(locale, o);
   if (!isPow10(spec.scale)) return nf.format(model / spec.scale);
   return nf.format(decimalString(model, Math.round(Math.log10(spec.scale))) as unknown as number);
 }
@@ -33,7 +33,7 @@ export const parseNum = (text: string, spec: NumSpec, locale: string): number | 
   spec.money ? parseMoney(text, spec.money.digits, locale, spec.money.currency) : parseScaled(text, spec.scale, locale, spec.maxDecimals);
 
 /** Example number in the locale, for "Enter a number, like 1.234,50." */
-export const exampleNum = (locale: string): string => new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(1234.5);
+export const exampleNum = (locale: string): string => numberFormat(locale, { minimumFractionDigits: 2 }).format(1234.5);
 
 export function checkText(text: string, spec: NumSpec, b: NumBounds, locale: string): TextResult {
   if (text.trim() === "") return b.nullable ? { value: null } : { value: undefined, error: { key: "field.error.required" } };

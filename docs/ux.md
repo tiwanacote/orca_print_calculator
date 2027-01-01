@@ -491,7 +491,7 @@ type Settings = {
   manualPrices: Record<string, number>;                     // key = preset; minor units per kg
   extrasCatalog: CatalogExtra[];
   sheet: { shopName: string; footer: string; validityDays: number; nextNo: number };
-  ui: { open: Record<string, boolean>; sheetMode: "itemized" | "summary" };
+  ui: { open: Record<string, boolean>; sheetMode: "itemized" | "summary"; wholeAmounts?: boolean };   // wholeAmounts: "Hide decimals"
 };
 type PlateSnapshot = {
   index: number; name: string | null; seconds: number; secondsKnown?: boolean;
@@ -827,6 +827,11 @@ show; a footer text button "Save as defaults" appears only when the section has 
 
 **PricePanel** = right column: bg `--opc-raised`, border, radius surface; PriceSummary (padding 16) + details
 (Sections `flush`, padding 0 16 16). Region `aria-labelledby="price-title"`.
+
+**Hide decimals** (checkbox in the head of PricePanel, beside the currency; `state/amounts.ts`, `Settings.ui.wholeAmounts`): every amount of the calculator
+page is shown in whole units, rounded half up, by `amount` (`m` in `price/priceState.ts`). An amount under one unit keeps its decimals, or a cost of 0.45
+would read as nothing. Nothing is worked out differently and the quote is not edited. What has to be exact uses `exactAmount` or `format.ts`: the fields, the
+warnings, the fee steps of a channel, "Rounded up from", Settings, saved quotes, the customer's sheet and the CSV. A currency with no decimals has no checkbox.
 
 PriceSummary, top to bottom:
 
@@ -1441,7 +1446,8 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | What | en (`en-US`) | pt-BR (`pt-BR`) | Rule |
 |---|---|---|---|
 | Money | `$1,234.50`, `R$1,234.50` | `R$ 1.234,50`, `US$ 1.234,50` | `formatMoney(minor, currency, locale)`; currency from Spoolman/settings, locale from UI language |
-| Money in fields | `1,234.50` + prefix symbol | `1.234,50` + prefix | `Intl.NumberFormat(locale, {minimumFractionDigits: digits, maximumFractionDigits: digits})` |
+| Money in fields | `1,234.50` + prefix symbol | `1.234,50` + prefix | `numberFormat(locale, {minimumFractionDigits: digits, maximumFractionDigits: digits})` |
+| Thousands | from four digits | from four digits | `numberFormat` (`engine/money.ts`): Spanish too (`1.510,00`), where Intl starts at five; Polish and Italian keep the rule of Intl |
 | Price per kWh | 2 extra fraction digits allowed: `$0.1450/kWh` | `R$ 0,9512/kWh` | trailing zeros trimmed down to `digits` |
 | Percent | `29.7%` | `29,7%` | `Intl.NumberFormat(locale, {style:"percent", maximumFractionDigits: 1})` of bp/10000 |
 | Duration | `2h 14m`, `1d 3h`, `45m`, `30s` | `2h 14min`, `1d 3h`, `45min`, `30s` | largest two units; < 1 min shows seconds |
@@ -2126,7 +2132,7 @@ other tasks request changes through the lead, except the reserved regions below.
 |---|---|---|
 | `theme.css` | T4.2 | tokens §4, base classes §4.5, print hiding hook `.app-chrome` |
 | `i18n.ts` | T4.2 | all keys §8; reserved regions `// region T4.3` … `// region T4.7` inside both `en` and `ptBR` objects for keys a task discovers it needs |
-| `format.ts` | T4.2 | `money`, `moneyPlain` (field text), `perUnit`, `percent`, `duration`, `grams`, `watts`, `date`, `quoteNo`, `count` per §8.1 |
+| `format.ts` | T4.2 | `money`, `wholeMoney` ("Hide decimals"), `moneyPlain` (field text), `perUnit`, `percent`, `duration`, `grams`, `watts`, `date`, `quoteNo`, `count` per §8.1 |
 | `bridge.ts`, `mock/fixtures.ts`, `mock/scenarios.ts` | T4.2 | mock host with every `?state=` from §6 (`ok`, `loading`, `hostError`, `empty`, `stale`, `noSpoolman`, `offline`, `unmatched`, `impossible`, `savedQuote`, `firstRun`, `narrow` = ok data, `unknown` = one plate with `seconds: null` and one slot with
 `grams: null` as from Bambu-vendor G-code, `imported` = plates with `source: "file"`; mock `import_sliced` errors
 by file name: `plain.3mf` → `no_slice_info`, `x.zip` → `not_zip`) plus `?theme=dark|light` and `?lang=` |

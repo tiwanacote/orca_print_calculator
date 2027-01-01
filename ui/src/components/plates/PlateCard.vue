@@ -3,14 +3,15 @@ import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import Checkbox from "@orca-plugins/ui-foundation/src/ui/Checkbox.vue";
 import { computed, nextTick, ref, useId, watch } from "vue";
 import { LEGACY_CALC, PIECE_CALC, type PlateRow } from "../../engine/quote";
-import { duration, grams, money, slicedTime, date } from "../../format";
+import { duration, grams, slicedTime, date } from "../../format";
 import { t } from "../../i18n";
+import { amount } from "../../state/amounts";
 import { plateGrams, plateSeconds } from "../../state/completeness";
 import { savedOf } from "../../state/dirty";
 import { isManual, openManualEntry } from "../../state/manual";
 import { MAX_PIECES, isOwn, ownKey } from "../../state/items";
 import { plateShares } from "../../engine/items";
-import { currency, derived, locale, quoteItems, setPlateControl, store } from "../../state/store";
+import { derived, locale, quoteItems, setPlateControl, store } from "../../state/store";
 import { mainColor, plateImage, usePicture } from "../../plateShape";
 import type { HostPlate, PlateSnapshot, SlotMatchView } from "../../state/types";
 import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
@@ -109,12 +110,12 @@ async function toggle(slotN: number): Promise<void> {
     <div class="side">
       <p class="cost num"><span v-if="unpriced" class="warn-icon"><OuiIcon :icon="I.error" :size="14" /><span class="oui-sr">{{ t("plate.missingPrice") }} </span></span>
         <span v-if="!include" class="oui-meta">{{ t("plate.excluded") }}</span>
-        <template v-else-if="row"><span class="oui-meta cost-cap">{{ t("a11y.costPrefix") }}</span><strong>{{ money(row.totalMinor, currency, locale) }}</strong></template>
+        <template v-else-if="row"><span class="oui-meta cost-cap">{{ t("a11y.costPrefix") }}</span><strong>{{ amount(row.totalMinor) }}</strong></template>
         <template v-else><span aria-hidden="true">{{ UNKNOWN }}</span><span class="oui-sr">{{ t("a11y.unknown") }}</span></template>
       </p>
       <span v-if="include && partial" class="oui-chip" data-tone="warn">{{ t("price.partial") }}</span>
       <p v-else-if="include && copies > 1" class="oui-meta num">{{ t("plate.costTimes", { n: copies }) }}</p>
-      <p v-if="perPiece !== null" class="oui-meta num" data-testid="plate-per-piece">{{ t("plate.perPiece", { amount: money(perPiece, currency, locale) }) }}</p>
+      <p v-if="perPiece !== null" class="oui-meta num" data-testid="plate-per-piece">{{ t("plate.perPiece", { amount: amount(perPiece) }) }}</p>
     </div>
     <ul v-if="counted.length" class="plist" :aria-label="t('parts.title')" data-testid="plate-parts">
       <li v-for="p in counted" :key="p.key"><span class="pn" :title="p.name">{{ p.name }}</span><span class="num oui-strong">{{ t("qty.pieces", { n: p.pieces }) }}</span></li>

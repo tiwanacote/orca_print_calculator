@@ -1,10 +1,16 @@
 // Locale formatting helpers (docs/ux.md §8.1). `locale` is the Intl tag ("en-US" | "pt-BR").
-import { currencyDigits, formatMoney, parseMoney } from "./engine/money";
-
-const nf = (locale: string, o: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, o);
+import { currencyDigits, formatMoney, numberFormat as nf, parseMoney } from "./engine/money";
 
 /** "R$ 1.234,50" */
 export const money = (minor: number, currency: string, locale: string): string => formatMoney(minor, currency, locale);
+
+/** Money to read at a glance: "1.235 €" for 1.234,50, half up. Under one unit it keeps its decimals: a cost of 0,45 is not zero. */
+export function wholeMoney(minor: number, currency: string, locale: string): string {
+  const unit = 10 ** currencyDigits(currency), abs = Math.abs(minor), rest = abs % unit;
+  if (unit === 1 || (abs > 0 && abs < unit)) return money(minor, currency, locale);
+  const whole = (abs - rest) / unit + (rest * 2 >= unit ? 1 : 0);
+  return nf(locale, { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(minor < 0 ? -whole : whole);
+}
 
 /** Decimal string of integer minor units at `digits` fraction digits, exact (no float). */
 export function decimalString(minor: number, digits: number): string {

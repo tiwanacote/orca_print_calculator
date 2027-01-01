@@ -17,6 +17,8 @@ export const it: Record<MessageKey, string> = {
   "costs.selling": "Vendita",
   "costs.sellingNote": "Si sottrae dal prezzo, non fa parte del costo.",
   "price.title": "Prezzo",
+  "price.hideDecimals": "Nascondi decimali",
+  "price.hideDecimalsHelp": "Solo in questa pagina: gli importi appaiono arrotondati e nessun calcolo cambia. Il preventivo del cliente mantiene i decimali.",
   "price.incompleteTitle_one": "Questo preventivo è incompleto: manca {n} dato.",
   "price.incompleteTitle_other": "Questo preventivo è incompleto: mancano {n} dati.",
   "price.incompleteBody": "Il prezzo resta parziale finché non sono noti.",

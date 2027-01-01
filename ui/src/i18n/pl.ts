@@ -18,6 +18,8 @@ export const pl: Record<MessageKey | PluralExtraKey, string> = {
   "costs.selling": "Sprzedaż",
   "costs.sellingNote": "Potrącane z ceny; nie wchodzi w koszt.",
   "price.title": "Cena",
+  "price.hideDecimals": "Ukryj miejsca dziesiętne",
+  "price.hideDecimalsHelp": "Tylko na tej stronie: kwoty są pokazane po zaokrągleniu, a obliczenia się nie zmieniają. Wycena dla klienta zachowuje miejsca dziesiętne.",
   "price.incompleteTitle_one": "Ta wycena jest niekompletna: brakuje {n} pozycji.",
   "price.incompleteTitle_few": "Ta wycena jest niekompletna: brakuje {n} pozycji.",
   "price.incompleteTitle_many": "Ta wycena jest niekompletna: brakuje {n} pozycji.",

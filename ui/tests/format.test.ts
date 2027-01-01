@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bytes, count, date, duration, grams, money, moneyError, moneyPlain, percent, perKwh, quoteNo, slicedTime, watts, currencySymbol } from "../src/format";
+import { bytes, count, date, duration, grams, money, moneyError, moneyPlain, percent, perKwh, quoteNo, slicedTime, watts, wholeMoney, currencySymbol } from "../src/format";
 
 describe("format", () => {
   test("money per locale and currency digits", () => {
@@ -7,6 +7,12 @@ describe("format", () => {
     expect(money(123450, "USD", "en-US")).toBe("$1,234.50");
     expect(money(1235, "JPY", "en-US")).toContain("1,235");
     expect(money(1500, "KWD", "en-US")).toContain("1.500");
+  });
+  test("whole money: rounded half up, and under one unit with its decimals", () => {
+    const whole = (minor: number, currency = "BRL", locale = "pt-BR") => wholeMoney(minor, currency, locale).replace(/\s/g, " ");
+    expect([123449, 123450, 123550, -123450, 199999].map((x) => whole(x))).toEqual(["R$ 1.234", "R$ 1.235", "R$ 1.236", "-R$ 1.235", "R$ 2.000"]);
+    expect([0, 45, 99, 100, 150].map((x) => whole(x))).toEqual(["R$ 0", "R$ 0,45", "R$ 0,99", "R$ 1", "R$ 2"]);
+    expect([whole(151050, "ARS", "es"), whole(1235, "JPY", "en-US"), whole(1500, "KWD", "en-US")]).toEqual(["1.511 ARS", "¥1,235", "KWD 2"]);
   });
   test("moneyPlain field text", () => {
     expect(moneyPlain(123450, 2, "pt-BR")).toBe("1.234,50");
@@ -73,7 +79,7 @@ describe("format in Spanish, German and Chinese", () => {
     expect(sp(money(123450, "BRL", "de-DE"))).toBe("1.234,50 R$");
     expect(sp(money(1235, "JPY", "de-DE"))).toBe("1.235 ¥");
     expect(sp(money(1234550, "EUR", "es"))).toBe("12.345,50 €");
-    expect(sp(money(123450, "EUR", "es"))).toBe("1234,50 €"); // Spanish groups from five digits
+    expect(sp(money(123450, "EUR", "es"))).toBe("1.234,50 €"); // four digits too, though Intl leaves them together in Spanish
     expect(sp(money(1234550, "USD", "es"))).toBe("12.345,50 US$");
     expect(money(123450, "CNY", "zh-CN")).toBe("¥1,234.50");
     expect(money(123450, "USD", "zh-CN")).toBe("US$1,234.50");
@@ -83,6 +89,7 @@ describe("format in Spanish, German and Chinese", () => {
   test("field text and currency symbol", () => {
     expect(moneyPlain(123450, 2, "de-DE")).toBe("1.234,50");
     expect(moneyPlain(1234550, 2, "es")).toBe("12.345,50");
+    expect(moneyPlain(123450, 2, "es")).toBe("1.234,50");
     expect(moneyPlain(123450, 2, "zh-CN")).toBe("1,234.50");
     expect(moneyPlain(5, 2, "de-DE")).toBe("0,05");
     expect([currencySymbol("EUR", "de-DE"), currencySymbol("EUR", "es"), currencySymbol("CNY", "zh-CN"), currencySymbol("USD", "zh-CN")]).toEqual(["€", "€", "¥", "US$"]);
@@ -142,7 +149,7 @@ describe("format in Polish", () => {
   const l = "pl-PL";
   test("money, field text, symbol, energy price and percent", () => {
     expect(sp(money(1234550, "PLN", l))).toBe("12 345,50 zł");
-    expect(sp(money(123450, "PLN", l))).toBe("1234,50 zł"); // Polish, like Spanish, groups from five digits
+    expect(sp(money(123450, "PLN", l))).toBe("1234,50 zł"); // Polish groups from five digits
     expect(sp(money(123450, "EUR", l))).toBe("1234,50 €");
     expect(sp(moneyPlain(1234550, 2, l))).toBe("12 345,50");
     expect(currencySymbol("PLN", l)).toBe("zł");

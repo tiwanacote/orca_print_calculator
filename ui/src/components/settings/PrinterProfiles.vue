@@ -4,6 +4,7 @@
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { computed } from "vue";
 import { money, wattsOf } from "../../format";
+import { numberFormat } from "../../engine/money";
 import { t } from "../../i18n";
 import { hasWear, listPrinters, machineOf, type PlatePrinter } from "../../state/printers";
 import { derived, liveCurrency as currency, locale } from "../../state/store";
@@ -23,7 +24,7 @@ const missing = computed(() => {
 const summary = (p: PlatePrinter): string => [
   ...(p.model && p.model !== p.name ? [p.model] : []), wattsOf(p, locale.value),
   ...(p.acquisitionMinor === null ? [] : [money(p.acquisitionMinor, currency.value, locale.value)]),
-  ...(p.lifetimeHours === null ? [] : [`${new Intl.NumberFormat(locale.value).format(p.lifetimeHours)} ${UNIT.hours}`]),
+  ...(p.lifetimeHours === null ? [] : [`${numberFormat(locale.value).format(p.lifetimeHours)} ${UNIT.hours}`]),
 ].join(" · ");
 </script>
 

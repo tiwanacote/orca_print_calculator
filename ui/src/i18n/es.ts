@@ -16,6 +16,8 @@ export const es: Record<MessageKey, string> = {
   "costs.selling": "Venta",
   "costs.sellingNote": "Se descuenta del precio; no forma parte del costo.",
   "price.title": "Precio",
+  "price.hideDecimals": "Ocultar decimales",
+  "price.hideDecimalsHelp": "Solo en esta página: los importes se ven redondeados y ningún cálculo cambia. El presupuesto del cliente conserva los decimales.",
   "price.incompleteTitle_one": "Este presupuesto está incompleto: falta {n} dato.",
   "price.incompleteTitle_other": "Este presupuesto está incompleto: faltan {n} datos.",
   "price.incompleteBody": "El precio es parcial hasta que se conozcan.",

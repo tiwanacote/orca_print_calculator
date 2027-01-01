@@ -4,6 +4,7 @@
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { computed } from "vue";
 import { t } from "../../i18n";
+import { exactAmount } from "../../state/amounts";
 import { derived, patchDraft, result } from "../../state/store";
 import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
@@ -24,7 +25,7 @@ const selectedId = computed(() => derived.value.selectedChannelId);
 
 const compact = useCompact(); // 340-440 px panel cannot fit seven columns
 
-const stepText = (c: Extract<ChannelQuote, { ok: true }>): string => c.deadZones.map((z) => t("compare.feeStep", { from: m(z.fromCents), until: m(z.untilCents) })).join("; ");
+const stepText = (c: Extract<ChannelQuote, { ok: true }>): string => c.deadZones.map((z) => t("compare.feeStep", { from: exactAmount(z.fromCents), until: exactAmount(z.untilCents) })).join("; ");
 const select = (id: string): void => patchDraft({ channelId: id });
 </script>
 

@@ -4,7 +4,8 @@ import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 // whose plates were printed on several printers shows each of them with its plates.
 import { computed } from "vue";
 import { intlLocale, t } from "../../i18n";
-import { money, watts } from "../../format";
+import { amount as m } from "../../state/amounts";
+import { watts } from "../../format";
 import { currency, derived, digits, store } from "../../state/store";
 import { COLD_BED_BP_MAX, COLD_BED_MAX, hasWear, machineOf, savedMachine, type PlatePower, type PlatePrinter } from "../../state/printers";
 import type { OverridableKey } from "../../state/types";
@@ -61,7 +62,6 @@ const e = computed(() => ({ digits: digits.value + 2 }));
 
 const summary = computed(() => {
   const loc = intlLocale();
-  const m = (n: number) => money(n, currency.value, loc);
   const parts: string[] = [];
   const en = perPiece("energy");
   const mc = perPiece("depreciation", "maintenance", "fixed");

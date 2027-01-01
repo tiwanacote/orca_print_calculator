@@ -16,6 +16,8 @@ export const zhCN: Record<MessageKey, string> = {
   "costs.selling": "销售",
   "costs.sellingNote": "从售价中扣除，不计入成本。",
   "price.title": "价格",
+  "price.hideDecimals": "隐藏小数",
+  "price.hideDecimalsHelp": "仅限本页：金额按四舍五入显示，计算不变。客户的报价单保留小数。",
   "price.incompleteTitle_one": "此报价不完整：缺少 {n} 项信息。",
   "price.incompleteTitle_other": "此报价不完整：缺少 {n} 项信息。",
   "price.incompleteBody": "在补全之前，价格只是部分金额。",

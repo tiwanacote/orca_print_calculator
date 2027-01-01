@@ -16,6 +16,8 @@ export const de: Record<MessageKey, string> = {
   "costs.selling": "Verkauf",
   "costs.sellingNote": "Wird vom Preis abgezogen und gehört nicht zu den Kosten.",
   "price.title": "Preis",
+  "price.hideDecimals": "Dezimalstellen ausblenden",
+  "price.hideDecimalsHelp": "Nur auf dieser Seite: Beträge erscheinen gerundet, gerechnet wird unverändert. Das Angebot für den Kunden behält die Dezimalstellen.",
   "price.incompleteTitle_one": "Dieses Angebot ist unvollständig: {n} Angabe fehlt.",
   "price.incompleteTitle_other": "Dieses Angebot ist unvollständig: {n} Angaben fehlen.",
   "price.incompleteBody": "Der Preis ist unvollständig, bis sie bekannt sind.",

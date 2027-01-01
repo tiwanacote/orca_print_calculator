@@ -11,6 +11,7 @@ import * as I from "@orca-plugins/ui-foundation/src/icons";
 import { splitLargestRemainder } from "../../engine/quoteCosts";
 import type { ChannelOk, ItemRow } from "../../engine/quote";
 import { count } from "../../format";
+import { numberFormat } from "../../engine/money";
 import { t } from "../../i18n";
 import { itemLabels, partName } from "../../itemLabels";
 import { inThisDraft } from "../../state/draftUndo";
@@ -56,7 +57,7 @@ function notesOf(r: QuoteRow, row: ItemRow | undefined, ch: ChannelOk | null): s
 }
 
 const looseKeys = computed(() => new Set(quoteItems.value.rows.filter((r) => !r.product).map((r) => r.parts[0]!.key)));
-const qty = (e3: number): string => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 3 }).format(e3 / 1000);
+const qty = (e3: number): string => numberFormat(locale.value, { maximumFractionDigits: 3 }).format(e3 / 1000);
 /** The order's own costs keep the icon of their section under Costs. */
 const LOOK = { extras: { icon: extraIcon, tone: "violet" }, orderExtras: { icon: extraIcon, tone: "violet" }, setup: { icon: I.hand, tone: "sky" }, shipping: { icon: I.truck, tone: "cobalt" } } as const;
 /** What each part of a row costs and puts into its price, and then what is not a part: each extra it pays for and the order's own costs. */

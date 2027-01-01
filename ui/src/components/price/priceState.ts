@@ -1,16 +1,18 @@
 // Shared view-model helpers for the price panel: formatting bound to the store, the hero state, the
 // remembered open state of detail sections, and focus helpers. Read-only over the store.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Ref, type WritableComputedRef } from "vue";
-import { money, percent } from "../../format";
+import { percent } from "../../format";
 import { t } from "../../i18n";
 import { feeFor } from "../../engine/costs";
 import type { ChannelOk, ChannelQuote } from "../../engine/quote";
 import { orderCharges } from "../../engine/items";
-import { currency, derived, locale, result, selected, setSectionOpen, setView, store } from "../../state/store";
+import { derived, locale, result, selected, setSectionOpen, setView, store } from "../../state/store";
+import { amount } from "../../state/amounts";
 import { lostExtras } from "../../state/items";
 import { slotsWithoutPrice } from "./flagList";
 
-export const m = (minor: number): string => money(minor, currency.value, locale.value);
+/** An amount as the page shows it: with no decimals while they are hidden. */
+export const m = amount;
 export const pct = (bp: number): string => percent(bp, locale.value);
 /** Money with a typographic minus for losses: "−R$ 1,20". */
 export const signed = (minor: number): string => (minor < 0 ? `−${m(-minor)}` : m(minor));

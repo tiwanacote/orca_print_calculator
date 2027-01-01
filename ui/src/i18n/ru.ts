@@ -20,6 +20,8 @@ export const ru: Record<MessageKey | PluralExtraKey, string> = {
   "costs.selling": "Продажа",
   "costs.sellingNote": "Берётся из цены, не входит в затраты.",
   "price.title": "Цена",
+  "price.hideDecimals": "Скрыть дробную часть",
+  "price.hideDecimalsHelp": "Только на этой странице: суммы показаны округлёнными, расчёты не меняются. В смете для клиента дробная часть остаётся.",
   "price.incompleteTitle_one": "Смета неполная: не хватает {n} позиции.",
   "price.incompleteTitle_few": "Смета неполная: не хватает {n} позиций.",
   "price.incompleteTitle_many": "Смета неполная: не хватает {n} позиций.",

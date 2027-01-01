@@ -3,12 +3,14 @@
 // figure is partial, as an error for a loss), profit, margin and break-even; then what the price depends on, where it goes, and the quote's actions.
 // The price itself is announced by the shared live region in App.vue (debounced), so the visible number is not live.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
+import Checkbox from "@orca-plugins/ui-foundation/src/ui/Checkbox.vue";
 import { computed } from "vue";
 import { OuiIcon, OuiPanel, OuiReadout } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import { computeQuote } from "../../engine/quote";
 import { t } from "../../i18n";
 import { exportBlock } from "../../quoteFlow";
+import { canHideDecimals, exactAmount, hideDecimals, hidesDecimals } from "../../state/amounts";
 import { currency, currencySource, derived, result, store } from "../../state/store";
 import { taxName } from "../../state/tax";
 import { gotoSettings } from "../costs/shared";
@@ -47,7 +49,7 @@ const exactPrice = computed<number | null>(() => {
 const sub = computed(() => {
   const s = sel.value;
   if (!s) return "";
-  if (!orderLine.value) return exactPrice.value !== null && exactPrice.value < s.price ? t("price.roundedUp", { price: m(exactPrice.value) }) : "";
+  if (!orderLine.value) return exactPrice.value !== null && exactPrice.value < s.price ? t("price.roundedUp", { price: exactAmount(exactPrice.value) }) : "";
   const tax = derived.value.quoteInput.tax;
   const incl = [
     ...(s.shippingCharged > 0 ? [t("price.inclShipping", { amount: m(s.shippingCharged) })] : []),
@@ -71,6 +73,11 @@ const hasDetails = computed(() => hero.value.kind === "price" || (result.value.o
   <OuiPanel class="panel" :icon="I.tag" tone="lime" data-price-panel>
     <template #title><span id="price-title">{{ t("price.title") }}</span></template>
     <template #actions>
+      <div v-if="canHideDecimals()" class="whole" :title="t('price.hideDecimalsHelp')">
+        <Checkbox input-id="hide-decimals" binary :model-value="hidesDecimals()" aria-describedby="hide-decimals-help" data-testid="hide-decimals" @update:model-value="hideDecimals" />
+        <label for="hide-decimals">{{ t("price.hideDecimals") }}</label>
+        <span id="hide-decimals-help" class="oui-sr">{{ t("price.hideDecimalsHelp") }}</span>
+      </div>
       <Button severity="secondary" text size="small" type="button" class="cur num" :title="source" :aria-label="t('a11y.currency', { currency, source })" @click="gotoSettings('settings-general')">{{ currency }}</Button>
     </template>
 
@@ -140,4 +147,5 @@ const hasDetails = computed(() => hero.value.kind === "price" || (result.value.o
 .details { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: var(--oui-s4); min-width: 0; }
 .naming { margin-top: var(--oui-s3); padding-top: var(--oui-s3); border-top: 1px solid var(--oui-border); }
 .cur { font-weight: 650; }
+.whole { display: flex; align-items: center; gap: var(--oui-s2); font-size: var(--oui-text-sm); }
 </style>

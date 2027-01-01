@@ -103,7 +103,7 @@ export type Settings = {
     templateId?: string; templates?: SheetTemplate[];
     /** Texts for the fields a design adds ({{field:Name}}), by name; a quote can override each. */
     fields?: Record<string, string> } & SheetBrand;
-  ui: { open: Record<string, boolean>; sheetMode: "itemized" | "summary" };
+  ui: { open: Record<string, boolean>; sheetMode: "itemized" | "summary"; /** The calculator shows amounts with no decimals (state/amounts.ts). */ wholeAmounts?: boolean };
   /** Rows from an older or hand-edited file that this version could not read. Written back untouched, never deleted. */
   invalid?: Record<string, unknown>;
 };

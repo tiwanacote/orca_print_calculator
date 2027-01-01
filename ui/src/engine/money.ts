@@ -4,6 +4,11 @@ export function currencyDigits(currency: string): number {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
 }
 
+/** `Intl.NumberFormat`, with the thousands mark from four digits on. Spanish by itself sets it from five ("1510,00", "15.100,00"), and here
+ *  amounts are read one under the other. An engine that does not know "always" takes it as true and keeps the language's own rule. */
+export const numberFormat = (locale: string, o: Intl.NumberFormatOptions = {}): Intl.NumberFormat =>
+  new Intl.NumberFormat(locale, /^es\b/.test(locale) ? { ...o, useGrouping: "always" as unknown as boolean } : o);
+
 const THOUSANDS = (sep: string) => new RegExp(`^\\d{1,3}(?:\\${sep}\\d{3})+$`);
 
 /** Split cleaned text into [integerDigits, fractionDigits], or null when the separators make no sense. */
@@ -120,7 +125,7 @@ export function formatMoney(minor: number, currency: string, locale: string): st
   // Decimal string input: exact on engines with Intl.NumberFormat v3; older ones (Safari < 15.4) convert it
   // to a Number first, still exact below ~1e15 minor units. Typed as number for the ES2020 lib.
   const value = (minor < 0 ? `-${decimal}` : decimal) as unknown as number;
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(value);
+  return numberFormat(locale, { style: "currency", currency }).format(value);
 }
 
 /** Engine energy rate: round(pricePerKwh * 10^(digits+2)), half-up; extra fraction digits are rounded, not refused. */

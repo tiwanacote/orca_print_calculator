@@ -3,7 +3,8 @@ import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 // Labor (docs/ux.md §5.3): rate, hands-on minutes per printed plate (per run in a quote from before items), setup minutes per order. All overridable defaults.
 import { computed } from "vue";
 import { intlLocale, t } from "../../i18n";
-import { count, money } from "../../format";
+import { amount as m } from "../../state/amounts";
+import { count } from "../../format";
 import { currency, derived, digits } from "../../state/store";
 import type { OverridableKey } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
@@ -20,7 +21,7 @@ const { open, set: setOpen } = useOpen("labor", () => false);
 
 const summary = computed(() => {
   const amount = perPiece("labor", "setup");
-  return amount === null ? "—" : t("summary.labor", { minutes: count(mins.value.value, intlLocale()), amount: money(amount, currency.value, intlLocale()) });
+  return amount === null ? "—" : t("summary.labor", { minutes: count(mins.value.value, intlLocale()), amount: m(amount) });
 });
 const perPlate = computed(() => derived.value.items !== null);
 const amount = computed(() => sectionAmount("labor", "setup"));

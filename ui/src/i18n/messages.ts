@@ -15,6 +15,8 @@ export const messages = {
   "costs.selling": ["Selling", "Venda"],
   "costs.sellingNote": ["Taken from the price, not part of the cost.", "Sai do preço; não entra no custo."],
   "price.title": ["Price", "Preço"],
+  "price.hideDecimals": ["Hide decimals", "Ocultar decimais"],
+  "price.hideDecimalsHelp": ["Only on this page: amounts show rounded, and nothing is worked out differently. The customer's quote keeps the decimals.", "Só nesta página: os valores aparecem arredondados e nenhum cálculo muda. O orçamento do cliente mantém os decimais."],
   "price.incompleteTitle_one": ["This quote is incomplete: {n} item is missing.", "Este orçamento está incompleto: falta {n} item."],
   "price.incompleteTitle_other": ["This quote is incomplete: {n} items are missing.", "Este orçamento está incompleto: faltam {n} itens."],
   "price.incompleteBody": ["The price is partial until they are known.", "O preço é parcial até que sejam conhecidos."],

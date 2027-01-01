@@ -5,7 +5,8 @@ import InputText from "@orca-plugins/ui-foundation/src/ui/InputText.vue";
 import Menu from "@orca-plugins/ui-foundation/src/ui/Menu.vue";
 import { computed, nextTick, ref } from "vue";
 import { intlLocale, t } from "../../i18n";
-import { money } from "../../format";
+import { amount as m } from "../../state/amounts";
+import { numberFormat } from "../../engine/money";
 import { itemLabels } from "../../itemLabels";
 import { currency, derived, digits, holdRow, patchDraft, patchSettings, quoteItems, store } from "../../state/store";
 import { catalogItemOf, demandByItem, planOf } from "../../state/extrasDemand";
@@ -47,12 +48,11 @@ const menuOpen = ref(false);
 const menu = ref<InstanceType<typeof Menu> | null>(null);
 const touched = ref<Set<string>>(new Set());
 const nameInvalid = (r: QuoteExtra) => touched.value.has(r.key) && !r.label.trim();
-const m = (n: number) => money(n, currency.value, intlLocale());
 
 const setRows = (extras: QuoteExtra[]) => patchDraft({ extras });
 const patchRow = (key: string, patch: Partial<QuoteExtra>) => setRows(rows.value.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 const inCatalog = (r: QuoteExtra) => catalog.value.some((c) => c.label === r.label); // by name: a renamed row can be saved as a new item
-const units = (e3: number): string => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 3 }).format(e3 / 1000);
+const units = (e3: number): string => numberFormat(intlLocale(), { maximumFractionDigits: 3 }).format(e3 / 1000);
 // What the whole quote needs of each catalog item (every row of it, every scope), computed once per change.
 const demand = computed(() => demandByItem(rows.value, catalog.value, planOf(derived.value.quoteInput)));
 /** Stock of the matching catalog item, and a shortage line when the quote's total need of that item exceeds it. Nothing is deducted. */

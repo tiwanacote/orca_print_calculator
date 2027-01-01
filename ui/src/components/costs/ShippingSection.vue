@@ -2,8 +2,8 @@
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 // Shipping (docs/ux.md §5.3): mode + amount; one overridable default object {mode, minor}.
 import { computed } from "vue";
-import { intlLocale, t } from "../../i18n";
-import { money } from "../../format";
+import { t } from "../../i18n";
+import { amount as m } from "../../state/amounts";
 import { currency, digits } from "../../state/store";
 import type { OverridableKey, ShippingMode } from "../../state/types";
 import MoneyField from "../base/MoneyField.vue";
@@ -18,7 +18,6 @@ const ship = useDefault("shipping");
 const { open, set: setOpen } = useOpen("shipping", () => false);
 const mode = computed(() => ship.value.value.mode);
 const edited = computed(() => hasOverride(KEYS));
-const m = (n: number) => money(n, currency.value, intlLocale());
 
 const options = computed(() => (["none", "customer", "absorbed"] as ShippingMode[]).map((value) => ({ value, label: t(`shipping.${value}`) })));
 const summary = computed(() => (mode.value === "none" ? t("shipping.none") : t(`summary.shipping.${mode.value}`, { amount: m(ship.value.value.minor) })));

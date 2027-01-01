@@ -1,9 +1,9 @@
 // Shared helpers for plate chips, material rows and the spool picker (docs/ux.md §5.3 T4.3).
-import { money } from "../../format";
+import { amount } from "../../state/amounts";
 import { minorPerKg, type MaterialRate } from "../../engine/costs";
 import { t } from "../../i18n";
 import { isFallback, manualOf, pickOf, slotSpoolKey } from "../../state/derive";
-import { digits, currency, locale, patchSettings, spoolmanDown, store } from "../../state/store";
+import { digits, currency, patchSettings, spoolmanDown, store } from "../../state/store";
 import type { HostSlot, SlotMatchView, SlotSpool } from "../../state/types";
 
 export const UNKNOWN = "—";
@@ -78,9 +78,9 @@ export function setSlotSpool(m: SlotMatchView, pick: { filamentId: number; spool
   });
 }
 
-export const kgMoney = (rate: MaterialRate): string => money(minorPerKg(rate), currency.value, locale.value);
+export const kgMoney = (rate: MaterialRate): string => amount(minorPerKg(rate));
 export const perKg = (price: number, rate?: MaterialRate): string =>
-  `${rate ? kgMoney(rate) : money(Math.round(price * 10 ** digits.value), currency.value, locale.value)}/kg`;
+  `${rate ? kgMoney(rate) : amount(Math.round(price * 10 ** digits.value))}/kg`;
 
 export function setSlotOverride(preset: string, value: { filamentId: number; spoolId?: number }): void {
   patchSettings((s) => ({ slotOverrides: { ...s.slotOverrides, [preset]: value } }));

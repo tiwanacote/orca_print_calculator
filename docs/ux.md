@@ -100,7 +100,7 @@ calculator body with the sheet and a toolbar (Back, Itemized/Summary, Print or s
 Visible by default on Calculator:
 
 - Plate list with filament chips, cost per plate, include toggle, the parts on each plate.
-- Quote table: products and loose parts, with price, quantity ordered, profit and totals.
+- Quote panel: products and loose parts, with price, quantity ordered, profit and totals.
 - Price panel: channel, markup, hero price, profit and margin tiles, flags, actions.
 - Breakdown bars (open), Batch pricing (collapsed unless quantity > 1 or tiers exist), Channel comparison
   (only with 2+ channels; collapsed by default).
@@ -640,22 +640,25 @@ A plate nobody counted (one Orca could not tell) has a pieces stepper: it is one
 manual entry says its pieces in its own window. A mixed plate carries `parts.mixed`: its cost is split by volume (`parts.mixedCount`:
 by number of pieces, when a volume is not known). It does not when one product takes the plate whole: that costs the plate, however split.
 
-**QuoteItems** (`price/QuoteItems.vue`, its own panel under Plates; `state/items.ts`): one row per product or loose part, in the order
-Product or part (name field), Price each, Profit each, Ordered (stepper), Total, Total profit, Photo; a "Whole order" row closes it. Before the
-name, an icon (`price/itemIcons.ts`): one jigsaw piece, cobalt as the plates, for a loose part; two pieces fitted together, lime as the
-quote, for a product. Under the name, small: what a product takes ("2 × Side + 1 × Base") or the pieces per plate of a loose part, and the volume
-discount when there is one. A product opens to its parts: units, plates, cost each and what they put into the price, for the shop
+**QuoteItems** (`price/QuoteItems.vue`, its own panel under Plates; `state/items.ts`): one card per product or loose part, and a "Whole order" bar
+that closes them. The head of a card: an icon (`price/itemIcons.ts`; one jigsaw piece, cobalt as the plates, for a loose part; two pieces fitted
+together, neutral, for a product), the name field, the chevron that opens it (inside the field on a product, after it on a loose part), its actions and its
+picture. Under the name, small: what a product takes ("Made of: 2 × Side + 1 × Base") or the pieces per plate of a loose part, and the volume discount when
+there is one. The body has two columns (`--side`, 200 to 264 px, for the second). Left, what comes out (`Fig.vue`): Price each, Total, Profit
+each, Total profit, and under a rule the day (RowDaily). Right, what is typed: Ordered (stepper) and Markup.
+A product opens to **Sub-parts**, one inner card each (`price/QuotePart.vue`): units and name, plates, its own picture, cost each, what it puts into the price
+and its day; at the right **Sell it loose too** (a toggle, `aria-pressed`; off takes the loose row out, with Undo), its markup and "Per full plate". For the shop
 only. After them, one line for each extra it pays for ("4 × Screw") and for each cost of the
-order (setup, each extra once per order, shipping you pay), with what it costs and what it puts into the price; all the lines add up to the price each. Each line has its icon: the jigsaw piece
+order (setup, each extra once per order, shipping you pay), with what it costs and what it puts into the price; all the lines add up to the price each. Each line has its icon: a box
 for a part, a violet screw for an extra, and for setup and shipping the one of their section under Costs.
 A loose part opens the same way. Actions: edit, break up (asks first, `OuiConfirm`; its parts go back to loose), remove a loose part; the last two with Undo. The parts of the included plates
-that no row takes are listed under the table as "Not quoted", each with Add. A product with a part missing from the plates says which one,
-and there is no price until it is fixed. Under 840 px of panel each row becomes a block with a caption over each figure.
+that no row takes are listed under the cards as "Not quoted", each with Add. A product with a part missing from the plates says which one,
+and there is no price until it is fixed. Under 560 px of panel the second column goes under the first.
 
-**RowDaily** (`price/RowDaily.vue`, `price/dailyView.ts`; engine `daily.ts`, `items.ts`): a line under every row, for the shop only. Its own markup
-(`MarkupField`; typed, the orange arrow goes back to the one worked out, with Undo), Profit per day on one printer, Pieces per day ("Products" on a
+**RowDaily** (`price/RowDaily.vue`, `price/dailyView.ts`; engine `daily.ts`, `items.ts`): one line of figures in every card, with a dot between each two (`FigStrip.vue`),
+for the shop only. Its own markup (`RowMarkup.vue`; typed, the orange arrow goes back to the one worked out, with Undo), Profit per day on one printer, Pieces per day ("Products" on a
 product) and Machine hour (price ÷ print time). An opened row shows the same for each part, with its pieces "4.67 by day + 2 at night" (not on a plate that mixes parts, whose night is
-not one part's) and "Fit on a full plate" (stepper from the count on the plate up; the count itself says nothing), which only changes the night.
+not one part's) and "Per full plate" (stepper from the count on the plate up; the count itself says nothing), which only changes the night.
 - A day: the time of one piece is the plate's time ÷ its pieces. By day somebody changes the plates, so the printer never stops: hours with someone ÷ that time. At
   night one plate prints and nobody takes it out: its pieces, or those that fit in the hours with nobody if it takes longer.
 - The markup of a part is the first there is of: the one typed for it in a product, the one typed for its row, the one that makes the expected daily
@@ -665,14 +668,15 @@ not one part's) and "Fit on a full plate" (stepper from the count on the plate u
 - The profit shown is the one of the price as sold (fees, tax, rounding and discount in it). Under the expected one: `--oui-warning` and "{amount} expected", in words too.
 - Without an expected profit no price moves, and `input.day` is saved only when it sets prices or the hours were changed for the quote.
 
-**ItemPhoto** (`price/ItemPhoto.vue`, last column; beside the name in the narrow layout): a 44 px square. It shows the user's photo, else the drawing of the row's pieces, with a pencil on it, and opens a window with the
+**ItemPhoto** (`price/ItemPhoto.vue`, at the right of each card and of each part of a product): a 56 px square. It shows the user's photo, else the drawing of the row's pieces, with a pencil on hover or focus, and opens a window with the
 picture in full, **Remove photo** (with Undo), **Replace photo** and **Done**. Under a photo of the user's there is the drawing: the first
 button is then **Use the drawing**. Removing the drawing leaves the row with no picture. With neither a photo nor a drawing the square is dashed,
-with a camera and a "+", and opens the file picker. It is the picture of the customer's sheet, so either place changes both.
+with a camera and a "+", and opens the file picker; a loose part that only has its drawing is dashed with a "+" too, to ask for a photo. It is the picture of the customer's sheet, so either place changes both.
 `Draft.details.rows[id]` says it (`state/sheet.ts` `shownPhoto`): `photo`, the user's; `drawing`, the one kept by the last save; `noPhoto`.
-Setting one keeps the row in `Draft.rows`; a new slice carries it with its part. A changed photo is unsaved work; a drawing is not.
+A part of a product has the id it would have sold loose (`part:<key>`), so it is the same picture on both; while no row is that part, only the shop sees it
+and the window says so (`photo.part`). Setting one keeps the row in `Draft.rows`; a new slice carries it with its part. A changed photo is unsaved work; a drawing is not.
 
-The drawing (`state/rowPictures.ts`, `plateShape.ts` `piecesImage`): one piece of a loose part, or the pieces one product takes, 360×360, each in the
+The drawing (`state/rowPictures.ts`, `plateShape.ts` `piecesImage`): one piece of a loose part or of a part of a product, or the pieces one product takes, 360×360, each in the
 main color of its plate. A plate taken whole stays as it lies; other pieces go side by side. No drawing when a part is missing or its
 plate has no `shape`, nor over 600,000 triangles. While the plates are OrcaSlicer's it follows them. A save first writes each one to `photos/` as a PNG and
 its id to `details`; the sheet and a quote opened again show that file. If the write fails, the quote is saved without it and a toast says so.
@@ -794,7 +798,7 @@ show; a footer text button "Save as defaults" appears only when the section has 
   A quote saved before products existed (`input.mode` absent) charges the time once per run and its field still says "per run".
 - **Extras and accessories** (`ExtrasEditor`): rows grid `minmax(0,1fr) 128px 96px minmax(0,1fr) 36px`: Name (text,
   required), Unit cost (money), Quantity (scale 1000, 3 decimals), Applies to (select: "Every product and
-  loose part" (default) / each row of the Quote table, with its icon / "Each printed plate" / "Once per order"), remove (`trash`, undo
+  loose part" (default) / each row of the Quote panel, with its icon / "Each printed plate" / "Once per order"), remove (`trash`, undo
   toast). The first two are per unit sold; one row is `per: "piece"` with `QuoteExtra.item`, the row's id. A quote from before products says
   "Each piece" and lists no rows. When the chosen row is gone the extra is not charged, says so (`extras.lost`, `flag.extraLost`), and the quote cannot be sent until it is settled. Under the rows: `[+ Extra]` opens a Popover menu
   listing `extrasCatalog` items (label + unit cost + scope) and "Custom extra" (empty row, focus name). Custom
@@ -829,7 +833,7 @@ PriceSummary, top to bottom:
 1. **OrderControls**: row 1 `ChannelSelect` full width (native select, options = the user's channels in
    settings order; problem channels suffixed " — no price"). **Rendered only when the user has 2+ channels**;
    with one channel the row is absent and the hero label carries no channel name. Row 2 grid `1fr 1fr`, gap 8:
-   Stepper "Quantity" (min 1, max 100000; only on a quote saved before products: the Quote table has one per row) and PercentField "Target margin" (min 0, max 9500, step 100 bp).
+   Stepper "Quantity" (min 1, max 100000; only on a quote saved before products: the Quote panel has one per row) and PercentField "Target margin" (min 0, max 9500, step 100 bp).
    `MarkupField` puts the foundation `Slider` under the box, over the full width: 0-500% in 5% steps, the same value as the
    box. The box still takes up to 1000%; above 500% the slider rests at its end and the value stays. The Settings markup
    has it too; the first-run checklist does not (its field is 128 px wide).
@@ -1867,14 +1871,14 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | daily.mode | What sets the prices | O que define os preços |
 | daily.byDay | Daily profit | Lucro diário |
 | daily.fixed | Fixed markup | Markup fixo |
-| daily.byDayHelp | The markup of each row is worked out to reach it. You can change any of them in the Quote table. | O markup de cada linha é calculado para chegar lá. Você pode mudar qualquer um na tabela Orçamento. |
+| daily.byDayHelp | The markup of each row is worked out to reach it. You can change any of them in the Quote panel. | O markup de cada linha é calculado para chegar lá. Você pode mudar qualquer um no painel Orçamento. |
 | daily.empty | Enter an amount. Until then, the markup sets the prices. | Informe um valor. Até lá, os preços saem do markup. |
 | daily.pieces | Pieces per day | Peças por dia |
 | daily.products | Products per day | Produtos por dia |
 | daily.split | {day} by day + {night} at night | {day} de dia + {night} à noite |
 | daily.hour | Machine hour | Hora de máquina |
 | daily.hourHelp | The price divided by the print time | O preço dividido pelo tempo de impressão |
-| daily.full | Fit on a full plate | Cabem em uma placa cheia |
+| daily.full | Per full plate | Por placa cheia |
 | daily.fullOf | How many {name} fit on a full plate | Quantas {name} cabem em uma placa cheia |
 | daily.fullHelp | For when the plate you quote with is not full. It only changes the pieces of the night. | Para quando a placa do orçamento não está cheia. Só muda as peças da noite. |
 | daily.under | {amount} expected | {amount} esperados |
@@ -2036,7 +2040,7 @@ explicit whitelist object (`SheetModel`), never by hiding fields of the internal
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- One line per row of the Quote table (`itemLabels.ts`: its name, else the quote's title when it is the only row, else "Product n" or its
+- One line per row of the Quote panel (`itemLabels.ts`: its name, else the quote's title when it is the only row, else "Product n" or its
   plate): quantity, unit price, amount. What a product is made of never appears. There is no Itemized/Summary choice: the two modes
   below are for quotes saved before products.
 - **Summary mode** (default): one line: title, quantity, unit price (`selected.price`), amount (`price × q`).

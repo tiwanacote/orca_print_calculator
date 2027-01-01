@@ -1,4 +1,4 @@
-// The photo of a row of the Quote table: added, changed and taken off there, saved with the quote and printed on the customer's sheet.
+// The photo of a row of the Quote panel: added, changed and taken off there, saved with the quote and printed on the customer's sheet.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { nextTick, type App } from "vue";
 import QuoteItems from "../src/components/price/QuoteItems.vue";
@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 afterEach(() => { app?.unmount(); root.remove(); delete window.orca; document.body.innerHTML = ""; });
 
-const cell = (id: string) => root.querySelector<HTMLElement>(`[data-item="${id}"] td.ph`)!;
+const cell = (id: string) => root.querySelector<HTMLElement>(`[data-item="${id}"] .ph`)!;
 const square = (id: string) => cell(id).querySelector<HTMLButtonElement>("[data-testid=item-photo]")!;
 const pick = async (id: string): Promise<void> => {
   const input = cell(id).querySelector<HTMLInputElement>("[data-testid=item-photo-file]")!;

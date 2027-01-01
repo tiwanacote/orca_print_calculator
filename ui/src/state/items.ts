@@ -132,10 +132,11 @@ export function splitProduct(draft: Edited, now: Rows, id: string): Edited {
   const freed = row.parts.filter((p) => !others.has(p.key) && on.has(p.key)).map((p): DraftRow => ({ id: looseId(p.key), ...typed(p.markupBp === undefined ? row : p), of: [{ key: p.key, name: p.name, units: 1 }] }));
   return { rows: [...(draft.rows ?? []).filter((r) => r.id !== id), ...freed], out: draft.out };
 }
-/** Quote a part on its own, whatever else takes it. */
+/** Quote a part on its own, whatever else takes it: a product the plates made by themselves is kept, or it would come apart. */
 export function addLoose(draft: Edited, now: Rows, key: string): Edited {
   const p = now.parts.find((x) => x.key === key);
-  return p ? { rows: put(draft.rows, { id: looseId(key), of: [{ key, name: p.name, units: 1 }] }), out: draft.out?.filter((k) => k !== key) } : draft;
+  const { rows } = now.rows.filter((r) => r.product && r.parts.some((x) => x.key === key)).reduce<Edited>((d, r) => keepRow(d, now, r.id), draft);
+  return p ? { rows: put(rows, { id: looseId(key), of: [{ key, name: p.name, units: 1 }] }), out: draft.out?.filter((k) => k !== key) } : draft;
 }
 /** Take a loose part out of the quote. It is listed as not quoted until it is added again. */
 export function dropLoose(draft: Edited, id: string): Edited {

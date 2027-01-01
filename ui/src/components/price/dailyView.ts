@@ -1,4 +1,4 @@
-// What a row, or one part of a product, makes a day on one printer, as the Quote table shows it. Read-only over the store. The profit
+// What a row, or one part of a product, makes a day on one printer, as the Quote panel shows it. Read-only over the store. The profit
 // is the one of the price as sold: after the channel's fees and tax, the rounding and any discount.
 import { splitLargestRemainder } from "../../engine/quoteCosts";
 import type { ChannelOk, DayUse, ItemRow, MarkupOf } from "../../engine/quote";

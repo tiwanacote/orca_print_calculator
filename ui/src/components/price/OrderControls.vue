@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Channel (2+ channels only) and target margin. Every product and loose part has its own quantity in the Quote table; a quote from
+// Channel (2+ channels only) and target margin. Every product and loose part has its own quantity in the Quote panel; a quote from
 // before items has one here, with what its runs print: its plates are priced by whole runs, as when it was saved.
 // What sets the prices of this quote: the profit each printer has to make a day, which works out the markup of every row, or one markup
 // for all. The hours of the day are the quote's own too, for a day with overtime.

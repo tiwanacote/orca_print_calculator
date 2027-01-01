@@ -1,4 +1,4 @@
-// The drawing of a row of the Quote table: the picture it starts with, there and on the customer's sheet, until the user picks a
+// The drawing of a row of the Quote panel: the picture it starts with, there and on the customer's sheet, until the user picks a
 // photo or leaves the row with none; and what a save keeps of it.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { nextTick, type App, type Component } from "vue";
@@ -122,6 +122,42 @@ describe("in the calculator", () => {
     inWindow("photo-drawing")!.click(); await settle();
     expect(image(root, SIDE)).toBe(drawing);
     expect(said(SIDE)).toBeUndefined();
+  });
+});
+
+describe("the parts of a product", () => {
+  const FOOT = "1a0000000001", ID = `part:${FOOT}`;
+  const ofPart = (root: HTMLElement) => root.querySelector<HTMLElement>(`[data-item="${LAMP}"] [data-part="${FOOT}"]`)!;
+  const shown = (root: HTMLElement) => ofPart(root).querySelector("[data-testid=item-photo] img")?.getAttribute("src") ?? "";
+  const opened = async (): Promise<HTMLElement> => {
+    const root = show(QuoteItems);
+    root.querySelector<HTMLElement>(`[data-item="${LAMP}"] [data-testid=item-toggle]`)!.click(); await nextTick();
+    return root;
+  };
+  test("each has its own picture, one piece of it, and a photo of its own that it keeps when sold loose too", async () => {
+    const root = await opened();
+    await vi.waitFor(() => expect([...root.querySelectorAll("[data-part] [data-testid=item-photo] img")]).toHaveLength(4));
+    expect(shown(root)).toBe(await piecesImage([{ ...takes(LAMP)[0]!, units: 1 }]));
+    await pick(ofPart(root).querySelector<HTMLInputElement>("[data-testid=item-photo-file]")!);
+    expect(shown(root)).toBe(PNG);
+    expect(image(root, LAMP)).not.toBe(PNG);
+    ofPart(root).querySelector<HTMLElement>("[data-testid=item-photo]")!.click(); await settle();
+    expect(document.querySelector("[role=dialog]")!.textContent).toContain(t("photo.part")); // the customer does not see it
+    inWindow("photo-done")!.click(); await settle();
+    ofPart(root).querySelector<HTMLElement>("[data-testid=item-also-loose]")!.click(); await nextTick();
+    expect(image(root, ID)).toBe(PNG);
+  });
+  test("they are saved with the quote, and its sheet shows only the product", async () => {
+    const root = await opened();
+    await vi.waitFor(() => expect(shown(root)).toBeTruthy());
+    const drawing = shown(root), q = await save();
+    expect(isDirty()).toBe(false);
+    expect(sheetFor(q)!.rows.map((r) => r.key)).not.toContain(ID);
+    expect(exportText(q, "html")!.text).not.toContain(drawing);
+    store.plates = [];
+    resetDraft(); await nextTick(); forgetFiles(); openQuote(q.id); await settle();
+    await vi.waitFor(() => expect(shown(root)).toBe(drawing));
+    expect(isDirty()).toBe(false);
   });
 });
 

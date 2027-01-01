@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The picture of one row of the Quote table, the same one the customer's sheet prints: the user's photo, else the drawing of its
-// pieces. With none, the square asks for a file; else it opens a window with the picture in full, to change it, take it off or go
+// The picture of one row of the quote, the same one the customer's sheet prints, or of one part of a product, for the shop: the user's
+// photo, else the drawing of its pieces. With none, the square asks for a file; else it opens a window with the picture in full, to change it, take it off or go
 // back to the drawing.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import Dialog from "@orca-plugins/ui-foundation/src/ui/Dialog.vue";
@@ -11,16 +11,20 @@ import { t } from "../../i18n";
 import { keepPhoto, PHOTO_TYPES } from "../../photoPick";
 import { inThisDraft } from "../../state/draftUndo";
 import { piecesImage, usePicture } from "../../plateShape";
-import { takesOf } from "../../state/rowPictures";
+import { pictured, takesOf } from "../../state/rowPictures";
 import { quoteItems, setRowPhoto, store } from "../../state/store";
 import { loadPhotos, photoData, photoLost } from "../../state/templates";
 import { useDialogFocus } from "../base/dialogFocus";
 import { partIcon } from "./itemIcons";
 
-const props = defineProps<{ id: string; name: string }>();
+/** `id`: the row's, or the one the part would have on its own: sold loose too, it is the same picture. `hint`: a drawing still asks for
+ *  a photo, as an empty square does. */
+const props = defineProps<{ id: string; name: string; hint?: boolean }>();
 const said = computed(() => store.draft.details?.rows?.[props.id]);
 const photo = computed(() => said.value?.photo);
-const takes = computed(() => takesOf(quoteItems.value.rows.find((r) => r.id === props.id)));
+const takes = computed(() => takesOf(pictured(quoteItems.value.rows).find((r) => r.id === props.id)));
+/** Only a part of a product: no row of the customer's sheet has this picture. */
+const inside = computed(() => !quoteItems.value.rows.some((r) => r.id === props.id));
 const live = usePicture(() => JSON.stringify(takes.value), () => piecesImage(takes.value));
 const drawing = computed(() => (store.draft.frozenPlates ? photoData(said.value?.drawing ?? "") : live.value ?? ""));
 const drawn = computed(() => !photo.value && !said.value?.noPhoto && !!drawing.value);
@@ -58,17 +62,17 @@ function remove(): void {
 </script>
 
 <template>
-  <Button text severity="secondary" type="button" class="ip" :class="{ has: src, drawn }" data-testid="item-photo" :aria-label="label" :title="label" :aria-busy="busy ? 'true' : undefined" @click="press">
+  <Button text severity="secondary" type="button" class="ip" :class="{ has: src, drawn, hint: hint && !photo }" data-testid="item-photo" :aria-label="label" :title="label" :aria-busy="busy ? 'true' : undefined" @click="press">
     <img v-if="src" :src="src" alt="">
     <OuiIcon v-else :icon="lost ? I.warning : I.camera" :size="18" />
-    <span class="ip-mark" aria-hidden="true"><OuiIcon :icon="photo || drawn ? I.edit : I.plus" :size="11" /></span>
+    <span class="ip-mark" aria-hidden="true"><OuiIcon :icon="photo || (drawn && !hint) ? I.edit : I.plus" :size="11" /></span>
   </Button>
   <input ref="file" type="file" :accept="PHOTO_TYPES" class="hidden" tabindex="-1" aria-hidden="true" data-testid="item-photo-file" @change="onPick">
   <Dialog v-model:visible="open" modal :draggable="false" :header="t('photo.title', { name })" class="photo-dialog app-chrome" @after-hide="focus.restore()">
     <div class="pf">
       <img v-if="src" :src="src" :alt="t('photo.title', { name })" data-testid="photo-full">
       <p v-else-if="lost" class="bad" role="status">{{ t("details.photoLost") }}</p>
-      <p class="oui-muted sm">{{ t(photo ? "photo.sheet" : drawn ? "photo.drawing" : "photo.none") }}</p>
+      <p class="oui-muted sm">{{ t(inside ? "photo.part" : photo ? "photo.sheet" : drawn ? "photo.drawing" : "photo.none") }}</p>
     </div>
     <template #footer>
       <Button v-if="drawing && !drawn" text severity="secondary" type="button" class="pf-remove" data-testid="photo-drawing" @click="photo ? remove() : setRowPhoto(id)"><OuiIcon :icon="partIcon" :size="14" /><span>{{ t("photo.useDrawing") }}</span></Button>
@@ -80,9 +84,10 @@ function remove(): void {
 </template>
 
 <style>
-.orca-ui .ip.oui-btn { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; overflow: visible; color: var(--oui-muted); border: 1px dashed var(--oui-border-strong, var(--oui-muted)); border-radius: var(--oui-radius); }
+.orca-ui .ip.oui-btn { position: relative; display: inline-grid; place-items: center; width: 56px; height: 56px; min-width: 0; min-height: 0; padding: 0; overflow: visible; color: var(--oui-muted); border: 1px dashed var(--oui-border-strong, var(--oui-muted)); border-radius: var(--oui-radius); }
 .orca-ui .ip.oui-btn:hover { color: var(--oui-text); border-color: var(--oui-primary-mark); }
-.orca-ui .ip.oui-btn.has { border-style: solid; border-color: var(--oui-border); }
+.orca-ui .ip.oui-btn.has:not(.hint) { border-style: solid; border-color: var(--oui-border); }
+.orca-ui .ip.oui-btn.has:not(.hint, :hover, :focus-visible) > .ip-mark { opacity: 0; } /* it has one: how to change it shows on reaching it */
 .ip > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; background: #fff; }
 .ip.drawn > img { background: var(--oui-inset); }
 .ip-mark { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 18px; height: 18px; color: var(--oui-text); background: var(--oui-raised); border: 1px solid var(--oui-border); border-radius: 50%; }

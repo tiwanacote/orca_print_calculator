@@ -72,7 +72,7 @@ export async function focusMissing(): Promise<void> {
 /** The selected channel when it has a price, else null. */
 export const priced = computed<ChannelOk | null>(() => (hero.value.kind === "price" ? hero.value.sel : null));
 
-/** Every quote but the ones from before items: the panel's amounts are the whole order's, and each product or part has its own in the Quote table. */
+/** Every quote but the ones from before items: the panel's amounts are the whole order's, and each product or part has its own in the Quote panel. */
 export const byItems = computed(() => derived.value.items !== null);
 /** Units ordered: every row's, or the quantity of a quote from before items. */
 export const orderedCount = computed(() => (derived.value.items ? derived.value.items.rows.reduce((n, r) => n + r.quantity, 0) : store.draft.quantity));

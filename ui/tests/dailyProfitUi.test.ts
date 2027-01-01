@@ -53,7 +53,7 @@ const save = async (): Promise<SavedQuote> => {
   return parseQuotes(JSON.parse(JSON.stringify([q]))).quotes[0]!;
 };
 
-describe("the Quote table", () => {
+describe("the Quote panel", () => {
   test("each row says what it makes a day, how many come out and what an hour of the printer is sold for", async () => {
     start();
     const el = await show(QuoteItems);
@@ -63,7 +63,7 @@ describe("the Quote table", () => {
     ]);
     expect(at(el, tray).getAttribute("aria-label")).toBe("Markup and profit per day, Tray");
     expect(derived.value.quoteInput.day).toBeUndefined(); // nothing of it sets a price: the quote is as before
-    expect(el.querySelector("[data-cell=under]")).toBeNull();
+    expect(el.querySelector("[data-cell=perDay] .fg-note")).toBeNull();
   });
   test("a typed markup changes only its row, and its arrow goes back to the one worked out, with Undo", async () => {
     start({ dailyProfitMinor: 30000 });
@@ -73,7 +73,7 @@ describe("the Quote table", () => {
     await type(markupOf(el, tray), "100");
     expect([price(tray), price(hook)]).toEqual([4000, was[1]]);
     expect(fig(el, tray, "perDay")).toBe(m(13333));
-    expect(txt(at(el, tray).querySelector("[data-cell=under]"))).toBe(`${m(30000)} expected`);
+    expect(txt(at(el, tray).querySelector("[data-cell=perDay] .fg-note"))).toBe(`${m(30000)} expected`);
     await press(at(el, tray).querySelector(".mf .nf-head button"));
     expect([markupOf(el, tray).value, price(tray)]).toEqual(["225", 6500]);
     toastList.list[0]!.action!.run(); await nextTick();
@@ -83,10 +83,10 @@ describe("the Quote table", () => {
     start({ dailyProfitMinor: 30000 }); set();
     const el = await show(QuoteItems);
     expect(fig(el, SET, "perDay")).toBe(m(30001)); // the cent it is rounded up to
-    expect(txt(at(el, SET).querySelector("[data-cell=units] .oui-meta"))).toBe("Products per day");
+    expect(txt(at(el, SET).querySelector("[data-cell=units] dt"))).toBe("Products per day");
     await press(el.querySelector("[data-testid=item-toggle]"));
     expect([TRAY, HOOK].map((k) => [markupOf(el, k).value, fig(el, k, "perDay")])).toEqual([["225", m(30000)], ["441.25", m(30005)]]); // two hooks ask for 17.65
-    expect(txt(at(el, TRAY).querySelector("[data-cell=split]"))).toBe("4.67 by day + 2 at night");
+    expect(txt(at(el, TRAY).querySelector("[data-cell=units] .fg-note"))).toBe("4.67 by day + 2 at night");
     const before = price(SET);
     await type(markupOf(el, TRAY), "100");
     expect(price(SET)).toBe(before - 2500);

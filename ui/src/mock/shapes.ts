@@ -18,6 +18,14 @@ const lathe = (rings: readonly (readonly [number, number])[], sides = 48, stretc
   return { v, t };
 };
 const box = (w: number, d: number, h: number): Mesh => lathe([[d / Math.SQRT2, 0], [d / Math.SQRT2, h]], 4, w / d);
+/** Solids put together into one piece, each moved by [x, y, z]. */
+const join = (...of: readonly (readonly [Mesh, number, number, number])[]): Mesh => {
+  const v: number[] = [], t: number[] = [];
+  for (const [mesh, ...by] of of) { const from = v.length / 3; v.push(...mesh.v.map((n, k) => n + by[k % 3]!)); t.push(...mesh.t.map((n) => n + from)); }
+  return { v, t };
+};
+const tray = join([box(110, 80, 3), 0, 0, 0], [box(110, 4, 14), 0, 38, 3], [box(110, 4, 14), 0, -38, 3], [box(4, 72, 14), 53, 0, 3], [box(4, 72, 14), -53, 0, 3]);
+const hook = join([box(5, 30, 6), 0, 0, 0], [box(16, 5, 6), 5.5, 17.5, 0], [box(5, 12, 6), 11, 9, 0], [box(16, 5, 6), -5.5, -17.5, 0], [box(5, 12, 6), -11, -9, 0]);
 
 /** Rows of `n` copies, `gap` mm apart. */
 const grid = (mesh: number, n: number, across: number, gap: readonly [number, number], from: readonly [number, number] = [0, 0]): Placed[] =>
@@ -36,6 +44,8 @@ const SAMPLES: Record<string, { meshes: Mesh[]; parts: string[]; items: Placed[]
     parts: ["1a0000000001", "1a0000000002", "1a0000000003", "1a0000000004"],
     items: [...grid(0, 1, 1, [0, 0]), ...grid(1, 2, 1, [0, 20], [36, 62]), ...grid(2, 1, 1, [0, 0], [82, 0]), ...grid(3, 4, 4, [24, 0], [-2, -52])],
   },
+  trays: { meshes: [tray], parts: ["72a400000001"], items: grid(0, 2, 1, [0, 92]) },
+  hooks: { meshes: [hook], parts: ["400c00000001"], items: grid(0, 20, 5, [36, 48]) },
   vase: { meshes: [vase], parts: ["vase"], items: grid(0, 2, 2, [58, 0]) },
 };
 export const sampleShape = (id: string): PlateShape | null => {

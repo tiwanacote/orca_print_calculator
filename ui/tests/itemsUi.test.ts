@@ -1,4 +1,4 @@
-// A quote by products and loose parts on the page: what enters by itself, the Quote table, the product window, extras for one row,
+// A quote by products and loose parts on the page: what enters by itself, the Quote panel, the product window, extras for one row,
 // saving and reopening, the customer sheet and the CSV.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { nextTick, type App } from "vue";
@@ -47,6 +47,8 @@ const r = (): QuoteOk => { const x = result.value; if (!x.ok) throw new Error("e
 const item = (id: string) => r().items!.find((p) => p.id === id)!;
 const sold = (id: string) => { const c = item(id).channels.find((x) => x.id === derived.value.selectedChannelId)!; if (!c.ok) throw new Error("no price"); return c; };
 const cell = (el: HTMLElement, id: string, name: string) => txt(el.querySelector(`[data-item="${id}"] [data-cell=${name}] > :last-child`));
+/** What a line of an opened row costs and puts into the price. */
+const figures = (li: Element) => ["cost", "share"].map((c) => txt(li.querySelector(`[data-cell=${c}] dd`)));
 const type = async (input: HTMLInputElement, v: string) => { input.value = v; input.dispatchEvent(new Event("input", { bubbles: true })); await nextTick(); };
 const press = async (el: Element | null | undefined) => { if (!el) throw new Error("nothing to press"); (el as HTMLElement).click(); await nextTick(); };
 const ids = () => quoteItems.value.rows.map((x) => x.id);
@@ -67,7 +69,7 @@ describe("after slicing", () => {
     expect(names.map((x) => [x.value, x.placeholder])).toEqual([["Side", "Side"], ["Base", "Base"], ["", "Product 1"]]);
     expect([...el.querySelectorAll("[data-kind]")].map((x) => x.getAttribute("data-kind"))).toEqual(["part", "part", "product"]);
     expect([...el.querySelectorAll<HTMLInputElement>(".stepper-input")].map((x) => x.value)).toEqual(["12", "6", "1"]);
-    expect(txt(el.querySelector(`[data-item="${LAMP}"] .small`))).toBe("1 × Lamp foot + 2 × Lamp arm + 1 × Shade + 4 × Hinge");
+    expect(txt(el.querySelector(`[data-item="${LAMP}"] .small`))).toBe("Made of: 1 × Lamp foot + 2 × Lamp arm + 1 × Shade + 4 × Hinge");
     expect(txt(el.querySelector(`[data-item="${loose(SIDE)}"] .small`))).toBe("loose part · 12 per plate");
   });
   test("the setting changes what enters, and nothing the user already touched", async () => {
@@ -96,7 +98,7 @@ describe("after slicing", () => {
   });
 });
 
-describe("the Quote table", () => {
+describe("the Quote panel", () => {
   test("price, quantity, profit and both totals in one row; an hour of printing under the name", async () => {
     load("parts", { settings: flat });
     const el = await show(QuoteItems), id = loose(SKU);
@@ -109,7 +111,7 @@ describe("the Quote table", () => {
     expect(cell(el, id, "totalProfit")).toBe(m(sold(id).orderProfit));
     expect(item(id).printSeconds).toBe(25 * 3600); // 12 pieces take 6 h, so 50 take 25 h
     expect(txt(el.querySelector("[data-item] .small"))).toBe("loose part · 12 per plate");
-    expect(txt(el.querySelector("[data-item-total] [data-cell=total] strong"))).toBe(m(each * 50));
+    expect(txt(el.querySelector("[data-item-total] [data-cell=total] dd"))).toBe(m(each * 50));
     expect(el.textContent).not.toMatch(/spare|run/i); // it quotes, it does not plan the production
   });
   test("a name is typed freely, and an empty one is the detected name again", async () => {
@@ -130,15 +132,28 @@ describe("the Quote table", () => {
     const toggle = el.querySelector("[data-item='prod:org'] [data-testid=item-toggle]")!;
     await press(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    const rows = [...el.querySelectorAll("[data-testid=item-parts] li")].map((li) => [txt(li.querySelector("strong")), ...[...li.querySelectorAll(".fig")].map((f) => f.lastChild!.textContent!.trim())]);
+    const rows = [...el.querySelectorAll("[data-testid=item-parts] li")].map((li) => [txt(li.querySelector("strong")), ...figures(li)]);
     // 12 sides and 6 bases, each plate R$ 1.200: 100 and 200 each
     expect(rows).toEqual([["2 × Side", m(10000), m(30000)], ["1 × Base", m(20000), m(30000)]]);
     expect(cell(el, "prod:org", "price")).toBe(m(60000));
     expect(cell(el, "prod:org", "total")).toBe(m(600000));
     expect(txt(el.querySelector("[data-testid=item-parts]"))).toContain("Only you see this.");
-    await press(el.querySelector(`[data-part="${SIDE}"] [data-testid=item-also-loose]`));
-    expect(ids()).toContain(loose(SIDE));
-    expect(el.querySelector(`[data-part="${SIDE}"] [data-testid=item-also-loose]`)).toBeNull();
+  });
+  test("a part is sold loose too, or no longer, from the product that takes it, which stays as it was", async () => {
+    load("products", { settings: flat }); free();
+    const el = await show(QuoteItems), FOOT = "1a0000000001", chip = () => el.querySelector(`[data-item="${LAMP}"] [data-part="${FOOT}"] [data-testid=item-also-loose]`)!;
+    await press(el.querySelector(`[data-item="${LAMP}"] [data-testid=item-toggle]`));
+    const lamp = item(LAMP), before = ids();
+    expect([txt(chip()), chip().getAttribute("aria-pressed")]).toEqual(["Sell it loose too", "false"]);
+    await press(chip());
+    expect(ids()).toEqual([...before, loose(FOOT)]); // the product the plate made by itself does not come apart
+    expect(item(LAMP).parts).toEqual(lamp.parts);
+    expect(chip().getAttribute("aria-pressed")).toBe("true");
+    await press(chip());
+    expect(ids()).toEqual(before);
+    expect(chip().getAttribute("aria-pressed")).toBe("false");
+    toastList.list[toastList.list.length - 1]!.action!.run(); await nextTick();
+    expect(ids()).toContain(loose(FOOT));
   });
   test("each extra of a product, and each cost of the order, has its own line in what the product opens to", async () => {
     load("products", { settings: flat }); free(); organizer();
@@ -146,12 +161,12 @@ describe("the Quote table", () => {
     patchDraft({ extras: [extra("s", "Screw", { qtyE3: 4000, item: "prod:org" }), extra("n", "Nut", { unitMinor: 500 }), extra("l", "Lamp cord", { item: LAMP }), extra("b", "Box", { per: "order", unitMinor: 10000 })] });
     const el = await show(QuoteItems);
     await press(el.querySelector("[data-item='prod:org'] [data-testid=item-toggle]"));
-    const lines = [...el.querySelectorAll("[data-item='prod:org'] [data-other]")].map((li) => [txt(li.querySelector("strong")), txt(li.querySelector(".mp .oui-meta")), li.querySelector(".fig")!.lastChild!.textContent!.trim()]);
+    const lines = [...el.querySelectorAll("[data-item='prod:org'] [data-other]")].map((li) => [txt(li.querySelector("strong")), txt(li.querySelector(".oui-meta")), figures(li)[0]]);
     expect(lines).toEqual([["4 × Screw", "Extra", m(1000)], ["1 × Nut", "Extra", m(500)], ["1 × Box", "Once per order", m(10000)]]);
-    const tones = [...el.querySelectorAll("[data-item='prod:org'] [data-testid=item-parts] li > .mp .oui-icon")].map((x) => x.getAttribute("data-tone"));
-    expect(tones).toEqual(["cobalt", "cobalt", "violet", "violet", "violet"]); // the two parts, then the extras
+    const tones = [...el.querySelectorAll("[data-item='prod:org'] [data-testid=item-parts] li > .oui-icon, [data-item='prod:org'] [data-part] .sub-icon")].map((x) => x.getAttribute("data-tone"));
+    expect(tones).toEqual([null, null, "violet", "violet", "violet"]); // the two parts, then the extras
     // what every line puts in adds up to the price of one
-    const amounts = [...el.querySelectorAll("[data-item='prod:org'] [data-testid=item-parts] li")].map((li) => Number([...li.querySelectorAll(".fig")][1]!.lastChild!.textContent!.replace(/\D/g, "")));
+    const amounts = [...el.querySelectorAll("[data-item='prod:org'] [data-testid=item-parts] li")].map((li) => Number(figures(li)[1]!.replace(/\D/g, "")));
     expect(amounts.reduce((x, y) => x + y, 0)).toBe(sold("prod:org").price);
   });
   test("a loose part opens the same way, to its printing and to what else its price has", async () => {
@@ -160,7 +175,7 @@ describe("the Quote table", () => {
     expect(toggle()!.getAttribute("aria-label")).toBe("What is in the price of Side");
     patchDraft({ extras: [{ key: "s", label: "Screw", unitMinor: 1000, qtyE3: 4000, per: "piece", item: id }] }); await nextTick();
     await press(toggle());
-    const lines = (of = at) => [...el.querySelectorAll(`${of} [data-testid=item-parts] li`)].map((li) => [txt(li.querySelector("strong")), ...[...li.querySelectorAll(".fig")].map((f) => f.lastChild!.textContent!.trim())]);
+    const lines = (of = at) => [...el.querySelectorAll(`${of} [data-testid=item-parts] li`)].map((li) => [txt(li.querySelector("strong")), ...figures(li)]);
     expect(lines()).toEqual([["1 × Side", m(10000), m(15000)], ["4 × Screw", m(1000), m(6000)]]); // markup 50%
     expect(sold(id).price).toBe(21000);
     expect(txt(el.querySelector(`${at} [data-testid=item-parts]`))).toContain("shows the part alone");
@@ -175,7 +190,7 @@ describe("the Quote table", () => {
     load("partsMany"); saveProduct({ id: "prod:kit", name: "Kit", quantity: 1, of: [{ key: SKU, name: "SKU 3-452", units: 1 }, { key: CLIP, name: "Clip", units: 2 }] });
     const el = await show(QuoteItems);
     await press(el.querySelector("[data-item='prod:kit'] [data-testid=item-toggle]"));
-    expect([SKU, CLIP].map((k) => txt(el.querySelector(`[data-item='prod:kit'] [data-part="${k}"] .mp .oui-meta`)))).toEqual(["Plates: 1, 3", "Plate: 2"]);
+    expect([SKU, CLIP].map((k) => txt(el.querySelector(`[data-item='prod:kit'] [data-part="${k}"] .sub-who .oui-meta`)))).toEqual(["Plates: 1, 3", "Plate: 2"]);
   });
   const dlg = (what: "cancel" | "confirm") => document.querySelector(`button[data-dlg=${what}]`);
   test("breaking a product up asks first: Cancel leaves it as it was", async () => {
@@ -223,7 +238,7 @@ describe("the Quote table", () => {
     expect(result.value.ok).toBe(false);
     expect(cell(el, "prod:org", "price")).toBe("—");
     expect(el.querySelector("[data-item-total]")).toBeNull();
-    expect(txt((await show(PricePanel)).querySelector("[data-testid=hero-sentence]"))).toBe("A product is missing one of its parts. Fix it in the Quote table to see a price.");
+    expect(txt((await show(PricePanel)).querySelector("[data-testid=hero-sentence]"))).toBe("A product is missing one of its parts. Fix it in the Quote panel to see a price.");
     setPlateControl(1, { include: true });
     expect(sold("prod:org").price).toBeGreaterThan(0);
   });

@@ -34,7 +34,7 @@ export const countedPlates = (which: readonly ("sku" | "clip" | "mixed" | "sides
     trays: [{ key: "72a400000001", name: "Tray", pieces: 2, volumeMm3: 48000 }], hooks: [{ key: "400c00000001", name: "Hook", pieces: 20, volumeMm3: 7000 }],
     lamp: [["1a0000000001", "Lamp foot", 1, 60000], ["1a0000000002", "Lamp arm", 2, 22000], ["1a0000000003", "Shade", 1, 75000], ["1a0000000004", "Hinge", 4, 1800]].map(([key, name, pieces, volumeMm3]) => ({ key, name, pieces, volumeMm3 }) as HostPart) };
   const grams = { sku: 142, clip: 45, mixed: 62, sides: 357, bases: 305, lamp: 232, trays: 120, hooks: 175 }, seconds = { sku: 21600, clip: 7200, mixed: 9600, sides: 28800, bases: 25200, lamp: 31500, trays: 10800, hooks: 36000 };
-  return which.map((k, index) => ({ ...plates()[0]!, index, shape: k === "trays" ? "bases" : k === "hooks" ? "clip" : k, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
+  return which.map((k, index) => ({ ...plates()[0]!, index, shape: k, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
 };
 
 export const spooler = (): SpoolerInfo => ({ url: "http://192.168.1.10:7912", presetToFilament: { [PLA]: 3 } });

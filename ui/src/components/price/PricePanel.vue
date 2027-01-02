@@ -23,7 +23,7 @@ import BreakdownBars from "./BreakdownBars.vue";
 import ChannelComparison from "./ChannelComparison.vue";
 import OrderControls from "./OrderControls.vue";
 import PriceFlags from "./PriceFlags.vue";
-import { byItems, editChannelFees, focusMissing, focusSelector, hasOrderTotal, hasPlates, hero, m, missingCount, orderedCount, pct, priceFromFallback, signed } from "./priceState";
+import { byItems, editChannelFees, focusMissing, focusSelector, hasOrderTotal, hasPlates, hero, m, missingCount, orderedCount, pct, signed } from "./priceState";
 
 const incomplete = computed(() => missingCount.value > 0);
 const label = computed(() => (byItems.value ? t(incomplete.value ? "price.labelOrderIncomplete" : "price.labelOrder") : t(incomplete.value ? "price.labelIncomplete" : "price.label")));
@@ -86,9 +86,8 @@ const hasDetails = computed(() => hero.value.kind === "price" || (result.value.o
         <div v-if="hero.kind === 'price' && sel" class="oui-hero hero-box" :data-tone="heroTone">
           <OuiReadout class="hero" size="hero" :label="label" :incomplete="incomplete">
             <span class="price-figure" :class="{ partial: incomplete }" data-testid="hero-price">{{ m(sel.price) }}</span>
-            <template v-if="sub || priceFromFallback" #sub>
-              <span v-if="sub" class="num sub" :class="{ 'order-line': orderLine }" data-testid="order-line">{{ sub }}</span>
-              <span v-if="priceFromFallback" class="origin" data-testid="price-origin">{{ t("price.originFallback") }}</span>
+            <template v-if="sub" #sub>
+              <span class="num sub" :class="{ 'order-line': orderLine }" data-testid="order-line">{{ sub }}</span>
             </template>
           </OuiReadout>
           <div class="tiles">

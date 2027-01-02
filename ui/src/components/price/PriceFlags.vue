@@ -6,23 +6,20 @@ import { t } from "../../i18n";
 import { exactAmount } from "../../state/amounts";
 import { derived, liveCurrency, store } from "../../state/store";
 import { requestPick } from "../plates/pickRequest";
-import { canPickSpool } from "../plates/slots";
 import { hasInvalidFields } from "../../state/invalid";
 import { OuiIcon } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
-import { filamentShortages } from "../../state/extrasDemand";
 import { buildFlags, type Flag, type FlagAction } from "./flagList";
 import { editChannelFees, focusSelector, pct } from "./priceState";
 import { addPrinter } from "../settings/printerOps";
 
 // Money defaults were typed in another currency than the one in use now: say so where the price is.
 const currencyFrom = computed(() => (!store.draft.frozenPlates && store.settings.defaultsCurrency && store.settings.defaultsCurrency !== liveCurrency.value ? store.settings.defaultsCurrency : null));
-// Stock is read only from a Spoolman that answered: an offline one keeps no filament list.
-const short = computed(() => (store.spoolman.state === "ok" ? filamentShortages(derived.value.quoteInput, derived.value.slotMatches, store.spoolman.data) : []));
-const flags = computed(() => buildFlags(derived.value, { m: exactAmount, pct }, { invalid: hasInvalidFields.value, currencyFrom: currencyFrom.value, short: short.value, spoolman: store.spoolman.state === "ok" && canPickSpool(), frozen: !!store.draft.frozenPlates, priced: !!store.draft.frozenInput, title: store.draft.title }));
+const flags = computed(() => buildFlags(derived.value, { m: exactAmount, pct }, { invalid: hasInvalidFields.value, currencyFrom: currencyFrom.value, frozen: !!store.draft.frozenPlates, priced: !!store.draft.frozenInput, title: store.draft.title }));
 
 // Field and chip ids are a contract with the cost and plate sections: #field-<key>, #chip-<plateIndex>-<slotN>.
 const FIELD: Record<NonNullable<FlagAction["item"]>, { id: string; section: string }> = {
+  filament: { id: "field-filamentPerKgMinor", section: "filament" },
   energy: { id: "field-energyPerKwh", section: "machine" },
   labor: { id: "field-laborPerHourMinor", section: "labor" },
   wear: { id: "field-acquisitionMinor", section: "machine" },
@@ -32,7 +29,7 @@ function run(f: Flag): void {
   if (!a) return;
   if (a.kind === "fees") editChannelFees();
   else if (a.kind === "printer") addPrinter(a.model ?? "", true);
-  else if (a.kind === "spool" && a.plate !== undefined && a.slot !== undefined) requestPick(a.plate, a.slot);
+  else if (a.kind === "filament" && a.plate !== undefined && a.slot !== undefined) requestPick(a.plate, a.slot);
   else if (a.item) void focusSelector(`#${FIELD[a.item].id}`, FIELD[a.item].section);
 }
 </script>

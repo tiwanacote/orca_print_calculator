@@ -6,11 +6,11 @@ import { t } from "../../i18n";
 import { locale } from "../../state/store";
 import type { HostSlot, SlotMatchView } from "../../state/types";
 import { OuiSwatch } from "@orca-plugins/ui-foundation/src/components";
-import { chipLabel, presetName, sourceText, sourceTone } from "./slots";
+import { chipLabel, presetName, sourceText } from "./slots";
 
 const props = defineProps<{ slot: HostSlot; match: SlotMatchView }>();
 defineEmits<{ toggle: [] }>();
-const swatch = computed(() => safeColor(props.slot.color));
+const swatch = computed(() => safeColor(props.match.filament?.color) ?? safeColor(props.slot.color)); // the real spool's, else the slicer's
 const g = computed(() => (props.slot.grams === null ? null : grams(props.slot.grams, locale.value)));
 const label = computed(() => t("a11y.chip", { preset: chipLabel(props.match), grams: g.value ?? t("a11y.unknown"), source: sourceText(props.match) }) + (swatch.value ? "" : `, ${t("a11y.colorUnknown")}`));
 </script>
@@ -20,8 +20,8 @@ const label = computed(() => t("a11y.chip", { preset: chipLabel(props.match), gr
     <OuiSwatch :color="swatch" />
     <span class="name oui-strong oui-truncate" aria-hidden="true">{{ chipLabel(match) }}</span>
     <span class="num" :class="g ? 'oui-muted' : 'gap'" aria-hidden="true">{{ g ?? t("a11y.unknown") }}</span>
-    <span v-if="match.source === 'preset' && sourceTone(match) === 'neutral'" class="oui-muted src" data-source="preset" aria-hidden="true">· {{ sourceText(match) }}</span>
-    <span v-else-if="sourceTone(match) !== 'neutral'" class="oui-chip src" :data-tone="sourceTone(match) === 'bad' ? 'danger' : 'warn'" aria-hidden="true">{{ sourceText(match) }}</span>
+    <span v-if="match.source === 'preset'" class="oui-muted src" data-source="preset" aria-hidden="true">· {{ sourceText(match) }}</span>
+    <span v-else-if="match.pricePerKg === null" class="oui-chip src" data-tone="danger" aria-hidden="true">{{ t("match.source.none") }}</span>
   </Button>
 </template>
 

@@ -208,11 +208,11 @@ describe("F9 empty state", () => {
 });
 
 describe("F10/F11 picker", () => {
-  test("Pick spool flag opens the plate rows and that slot's picker", async () => {
+  test("the Choose a filament flag opens the plate rows and that slot's list", async () => {
     load("unmatched");
     const el = await show(PlateList);
     const panel = await show(PriceFlags);
-    btn(panel, "Pick spool").click();
+    btn(panel, "Choose a filament").click();
     await flush();
     expect(el.querySelector(".rows")).not.toBeNull();
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
@@ -222,7 +222,7 @@ describe("F10/F11 picker", () => {
     const el = await show(PlateList);
     expect(txt(el)).toContain("missing filament price");
   });
-  test("Auto comes first, then the slot's own material, and focus returns to Change after a pick", async () => {
+  test("the general cost comes first, then the slot's own material, and focus returns to Change after a pick", async () => {
     load("ok");
     const el = await show(PlateList);
     el.querySelector<HTMLButtonElement>(".chip")!.click();
@@ -233,7 +233,7 @@ describe("F10/F11 picker", () => {
     await flush();
     await flush();
     const opts = [...document.querySelectorAll<HTMLElement>('[role="option"] .opt')];
-    expect(opts[0]?.textContent).toContain("Auto");
+    expect(opts[0]?.textContent).toContain("General cost");
     expect(opts[1]?.querySelector(".sub")?.textContent?.startsWith("PLA ·")).toBe(true);
     opts[1]!.click();
     await flush();
@@ -243,12 +243,13 @@ describe("F10/F11 picker", () => {
 });
 
 describe("F12 provenance and snapshot", () => {
-  test("filament id is persisted in the snapshot and the badge names its namespace", async () => {
+  test("the filament is kept whole in the snapshot, and no id shows", async () => {
     load("ok");
     const q = await saveQuote();
     expect(q).not.toBeNull();
-    const withId = q!.plates.flatMap((p) => p.slots).filter((s) => s.source === "name");
-    for (const s of withId) expect(typeof s.filamentId).toBe("number");
+    const chosen = q!.plates.flatMap((p) => p.slots).filter((s) => s.source === "list");
+    expect(chosen.length).toBeGreaterThan(0);
+    for (const s of chosen) expect(s.filament).toMatchObject({ key: expect.any(String), brand: expect.any(String), name: expect.any(String) });
     openQuote(q!.id);
     const el = await show(PlateList);
     expect(txt(el)).not.toMatch(/(^|\s)#(\s|$)/);

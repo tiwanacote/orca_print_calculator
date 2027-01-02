@@ -303,6 +303,18 @@ class Merges(unittest.TestCase):
         self.assertEqual(m({"l": [1]}, {"l": [1, 2]}, {"l": [3]}), {"l": [1, 2]})               # a list is one value
         self.assertEqual(m({"sheet": 1}, {"sheet": {"nextNo": 4}}, {"sheet": {"nextNo": 9}}), {"sheet": {"nextNo": 9}})
 
+    def test_filaments_added_in_two_windows(self):
+        """The shop's filaments are rows with a key: each window's own survives, and so does each choice and each edit."""
+        m = self.core.merge_settings
+        def doc(rows, picks):
+            return {"filaments": [dict(key=k, brand="Acme", name=n, minor=p) for k, n, p in rows], "filamentPicks": picks}
+        base = doc([("a", "Snow", 5000), ("b", "Coal", 5000)], {"PLA|#ffffff": "a"})
+        here = doc([("a", "Snow", 6000), ("b", "Coal", 5000), ("c", "Sky", 7000)], {"PLA|#ffffff": "a", "PLA|#00aaff": "c"})
+        there = doc([("a", "Snow", 5000), ("d", "Rust", 8000)], {"PLA|#ffffff": "a", "PETG|#aa3300": "d"})  # b removed, d added
+        out = m(base, here, there)
+        self.assertEqual({f["key"]: f["minor"] for f in out["filaments"]}, {"a": 6000, "c": 7000, "d": 8000})
+        self.assertEqual(out["filamentPicks"], {"PLA|#ffffff": "a", "PLA|#00aaff": "c", "PETG|#aa3300": "d"})
+
     def test_picks_follow_the_server(self):
         """Review r3: spool picks never merge across a Spoolman server switch made in one window."""
         m = self.core.merge_settings

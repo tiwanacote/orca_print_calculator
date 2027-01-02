@@ -10,14 +10,17 @@ export type View = "calc" | "quotes" | "stock" | "settings";
 export type { Lang };
 export type ShippingMode = "none" | "customer" | "absorbed"; // "none" maps to engine {mode:"customer", minor:0}
 
-/** `printerPreset`: the selected printer preset's name (absent from an older host): spool picks are kept per printer preset and slot.
+/** `printerPreset`: the selected printer preset's name (absent from an older host).
  *  `printerModels`: the models of the printers the user has in OrcaSlicer (absent from an older host). */
 export type HostInfo = { projectName: string | null; printerModel: string | null; printerVendor: string | null; printerPreset?: string | null; printerModels?: string[]; pluginVersion: string; appLanguage?: string | null };
 export type HostSlot = {
   n: number; preset: string; grams: number | null; color: string | null; costPerKg: number | null; notes: string; material: string | null;
   /** Page-only choices for a row with no preset identity. Replacing the plates discards them. */
-  manual?: { minor: number; currency: string }; pick?: SlotSpool & { server: string };
+  manual?: { minor: number; currency: string }; filament?: Filament;
 };
+/** A filament the shop buys (Settings › Costs). `name`: the maker's name for the color. `color`: "#rrggbb". `minor`: what a kg of it
+ *  costs; null = the general cost (Defaults.filamentPerKgMinor). A quote keeps its own copy, so changing the list never changes it. */
+export type Filament = { key: string; material: string; brand: string; name: string; color: string | null; minor: number | null };
 /** Filament use of a plate: `known` (a slot reported a weight), `zero` (the file states 0 g), `missing` (no usable data: never free). */
 export type Consumption = "known" | "zero" | "missing";
 export type HostPlate = {
@@ -70,6 +73,8 @@ export type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE
 export type SheetBrand = { logo: string; taxId: string; phone: string; email: string; website: string; address: string; payment: string; accent: string };
 export type SheetTemplate = { id: string; name: string };
 export type Defaults = {
+  /** A kg of any filament that is not chosen from the list, or has no price there; null = not set. */
+  filamentPerKgMinor: number | null;
   energyPerKwh: string | null; // canonical "0.95" (dot decimal, major units); null = not set
   failureBp: number;
   maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
@@ -94,7 +99,10 @@ export type Settings = {
   slotOverrides: Record<string, SlotOverride>; // key = filament preset name (picks made before slotSpools; still honoured)
   /** The spool (or a filament with no spool) picked for a filament slot, key = slotSpoolKey(printer preset, slot number). Absent in older files. */
   slotSpools: Record<string, SlotSpool>;
-  manualPrices: Record<string, number>; // key = preset; minor units per kg
+  filaments: Filament[];
+  /** The filament last chosen for an OrcaSlicer preset and color: pickKey() -> Filament.key. */
+  filamentPicks: Record<string, string>;
+  manualPrices: Record<string, number>; // key = preset; minor units per kg. Typed before `filaments`; they hold until one is chosen
   extrasCatalog: CatalogExtra[];
   /** Absent: "product". */
   quoteStart?: QuoteStart;
@@ -109,8 +117,9 @@ export type Settings = {
 };
 /** `preset`: the slot's filament preset when it was picked; a slot that now loads another preset ignores the pick. */
 export type SlotSpool = { filamentId: number; spoolId?: number; preset?: string };
-export type SlotSource = MatchSource | "manual";
-/** `filamentId` is optional so quotes saved before it existed still load (they show a generic "filament match" badge). */
+/** Where a slot's filament comes from: chosen from the list, or nothing chosen and priced by the general cost, a typed price or the OrcaSlicer preset. */
+export type SlotSource = "list" | "general" | "manual" | "preset" | "none";
+/** `filamentId`, `spoolId`, `spoolPinned`, `server` and the sources of MatchSource: quotes saved while Spoolman gave the prices. Never written now. */
 /**
  * `seconds`, `gramsMg` and `pricePerKgMinor` are the engine's numbers: an unknown value is stored as 0. The optional flags say
  * whether each was really known (absent on quotes saved before they existed: see state/completeness.ts).
@@ -130,7 +139,9 @@ export type PlateSnapshot = {
   /** The pieces on it with the names the host gave them; the quote's own names are in input.items. */
   parts?: PlatePart[];
   slots: (QuoteSlot & {
-    color: string | null; material?: string | null; source: SlotSource; priceSource?: SlotMatchView["priceSource"];
+    color: string | null; material?: string | null; source: SlotSource | MatchSource; priceSource?: SlotMatchView["priceSource"] | "spool" | "filament";
+    /** The filament chosen for it, as it was: what to buy again for the same order. */
+    filament?: Filament;
     filamentId?: number | null; spoolId?: number | null; spoolPinned?: boolean; gramsKnown?: boolean; priceKnown?: boolean;
   })[];
 };
@@ -176,6 +187,10 @@ export type Draft = {
   /** An open quote from before items: priced by runs of its plates, with `quantity`, `unitsPerSet` and the plates' copies. */
   byPlates?: boolean;
   overrides: Partial<{ [K in OverridableKey]: Defaults[K] }>; // keys of Defaults the user changed for this quote
+  /** Filaments with values of this quote's own, by key: edited for it, or not in the shop's list. */
+  filaments?: Record<string, Filament>;
+  /** Choices this quote makes over the remembered ones, by pickKey(); "" = the general cost. */
+  filamentPicks?: Record<string, string>;
   extras: QuoteExtra[]; discountTiers: DiscountTier[];
   frozenPlates: PlateSnapshot[] | null; // set when a saved quote is open
   /** Currency of the open saved quote: it renders and computes in its own currency, not today's. */
@@ -197,19 +212,12 @@ export type Draft = {
 
 export type SpoolmanState = "unset" | "connecting" | "ok" | "offline";
 
-/** One filament slot after matching, ready to render (chips, material rows). */
+/** One filament slot ready to render (chips, material rows). "saved": a quote's price from a source this version no longer has. */
 export type SlotMatchView = {
-  plateIndex: number; slot: HostSlot; key: string; source: SlotSource;
-  filamentId: number | null; spoolId: number | null;
+  plateIndex: number; slot: HostSlot; key: string; source: SlotSource | "saved"; filament: Filament | null;
   pricePerKg: number | null; // major units, null = no price
   rate?: QuoteSlot["rate"];
-  priceSource: "spool" | "filament" | "preset" | "manual" | null;
-  /** `spoolId` is a choice (picked or linked), so its remaining weight is the stock that counts. */
-  spoolPinned?: boolean;
-  /** The saved price stands, but today's inventory cannot verify this slot. */
-  stockUnverified?: boolean;
-  /** The spool (or filament) picked for this slot is archived or deleted in Spoolman: Auto prices it meanwhile. */
-  pickGone?: { kind: "spool" | "filament"; id: number };
+  priceSource: "list" | "general" | "manual" | "preset" | "saved" | null;
 };
 
 export type NotCounted =

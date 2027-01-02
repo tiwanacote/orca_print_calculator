@@ -4,7 +4,6 @@ import { createMockHost } from "../src/mock/host";
 import { SCENARIO_NAMES, buildScenario, isScenario } from "../src/mock/scenarios";
 import { deriveQuote } from "../src/state/derive";
 import { newDraft, mergeSettings, defaultSettings } from "../src/state/defaults";
-import { spoolman } from "../src/mock/fixtures";
 // host -> page delivery in the real injected shape (window.__orcaDispatch calls every registered callback)
 const dispatchToPage = (m: unknown): void => (window as unknown as { __orcaDispatch: (x: unknown) => void }).__orcaDispatch(m);
 
@@ -24,7 +23,7 @@ describe("mock host: every ?state= is defined", () => {
     const s = await run(call("get_state", {}));
     expect(Array.isArray(s.plates)).toBe(true);
     const settings = mergeSettings(s.settings, defaultSettings(null, "Direct"));
-    const d = deriveQuote({ settings, draft: newDraft(settings), plates: s.plates, host: s.host, spoolman: spoolman(), spooler: s.spooler, currency: "BRL" });
+    const d = deriveQuote({ settings, draft: newDraft(settings), plates: s.plates, host: s.host, currency: "BRL" });
     if (name === "empty") expect(d.result.ok).toBe(false);
     else expect(d.result.ok).toBe(true);
   });

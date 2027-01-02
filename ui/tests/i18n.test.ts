@@ -83,7 +83,7 @@ const SAME_AS_ENGLISH: Record<(typeof ADDED)[number], string[]> = {
   de: [...NAMES, ...SECONDS, "spoolman.offline", "summary.labor", "field.extraName", "extras.add", "line.filament", "line.extras", "bar.details", "field.name",
     "sheet.logo", "sheet.website", "stock.col.name", "about.version", "common.labelValue", "help.filament.title", "manual.material", "manual.name", "items.rename", "design.modern", "color.orange", "color.beige"],
   "zh-CN": NAMES,
-  pl: [...NAMES, ...SECONDS, "spoolman.offline", "match.price.filament", "summary.labor", "line.filament", "stock.col.name", "help.filament.title",
+  pl: [...NAMES, ...SECONDS, "spoolman.offline", "summary.labor", "line.filament", "stock.col.name", "help.filament.title",
     "sheet.logo", "common.labelValue", "summary.filament.kinds_one"],
   ru: [...NAMES, "common.labelValue"],
   it: [...NAMES, ...SECONDS, "summary.labor", "extras.add", "sheet.logo", "common.labelValue", "color.beige"],

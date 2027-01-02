@@ -88,7 +88,7 @@ describe("breakdown bars", () => {
     expect(btn.getAttribute("aria-expanded")).toBe("false");
     btn.click(); await nextTick();
     expect(btn.getAttribute("aria-expanded")).toBe("true");
-    expect(txt(el)).toContain("Generic PLA @U1");
+    expect(txt(el)).toContain("PLA · Sunlu Cotton White"); // the filament chosen, not the preset
   });
 });
 

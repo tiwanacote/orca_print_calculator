@@ -8,8 +8,7 @@ import { derived, patchDefaults, saveProduct, setPlates, setRow } from "../src/s
 import { plate, sale } from "./saleKit";
 
 const read = (name: string): string => readFileSync(join(process.cwd(), "..", name), "utf8");
-const QUOTED: MessageKey[] = ["match.pricedBy.spool", "match.pricedBy.filament", "req.spooler.notFound", "req.spooler.unreadable",
-  "req.connected"];
+const QUOTED: MessageKey[] = ["req.spooler.notFound", "req.spooler.unreadable", "req.connected"];
 const BOLD: MessageKey[] = ["items.title", "items.new", "quote.useCurrent", "plates.addManual"];
 const TAX_LABELS: MessageKey[] = ["section.tax", "section.sales", "field.taxName", "field.taxRate", "field.taxIncluded", "field.taxShipping", "batch.title", "nav.quotes"];
 

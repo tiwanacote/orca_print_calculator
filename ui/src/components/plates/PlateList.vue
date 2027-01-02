@@ -11,6 +11,7 @@ import { OuiEmpty, OuiIcon, OuiPanel } from "@orca-plugins/ui-foundation/src/com
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import ImportButton from "./ImportButton.vue";
 import { importState } from "./importFlow";
+import FilamentDialog from "../settings/FilamentDialog.vue";
 import ManualEntryDialog from "./ManualEntryDialog.vue";
 import { openManualEntry } from "../../state/manual";
 import PlateCard from "./PlateCard.vue";
@@ -56,6 +57,7 @@ const progress = computed(() => (importState.total ? Math.round((importState.loa
       />
     </div>
     <ManualEntryDialog />
+    <FilamentDialog />
   </OuiPanel>
 </template>
 

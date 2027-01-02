@@ -12,6 +12,7 @@ const arr = (v: unknown): v is unknown[] => Array.isArray(v);
 const optBool = (v: unknown): boolean => v === undefined || typeof v === "boolean";
 const optNum = (v: unknown): boolean => v === undefined || num(v);
 const CONSUMPTION = ["known", "zero", "missing"];
+const PRICED_BY = ["list", "general", "manual", "preset", "spool", "filament"]; // the last two: quotes from when Spoolman gave the prices
 
 const machine = (v: unknown): boolean => isRec(v) && nums(v.wattsW10, v.acquisitionCents, v.lifetimeHours);
 const orNull = (v: unknown): boolean => v === null || str(v);
@@ -23,7 +24,8 @@ function isPlate(p: unknown): boolean {
     && arr(p.slots) && p.slots.every((s) => isRec(s) && num(s.n) && num(s.gramsMg) && num(s.pricePerKgMinor) && str(s.label) && str(s.key) && optBool(s.gramsKnown) && optBool(s.priceKnown)
       && (s.material == null || str(s.material)) && (s.spoolId == null || num(s.spoolId)) && optBool(s.spoolPinned)
       && (s.rate === undefined || (isRec(s.rate) && [s.rate.minor, s.rate.mg].every((n) => typeof n === "number" && Number.isSafeInteger(n) && n > 0)))
-      && (s.priceSource == null || ["spool", "filament", "preset", "manual"].includes(s.priceSource as string)));
+      && (s.filament === undefined || (isRec(s.filament) && strs(s.filament.key, s.filament.material, s.filament.brand, s.filament.name) && orNull(s.filament.color) && (s.filament.minor === null || num(s.filament.minor))))
+      && (s.priceSource == null || PRICED_BY.includes(s.priceSource as string)));
 }
 
 const strs = (...vs: unknown[]): boolean => vs.every(str);

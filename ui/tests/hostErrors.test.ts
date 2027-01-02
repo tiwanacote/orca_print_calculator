@@ -7,7 +7,7 @@ vi.mock("../src/bridge", async (orig) => ({ ...(await orig<typeof import("../src
 import { BridgeError, call } from "../src/bridge";
 import FilamentChip from "../src/components/plates/FilamentChip.vue";
 import MaterialRow from "../src/components/plates/MaterialRow.vue";
-import { chipLabel, hasSlotChoice, presetName } from "../src/components/plates/slots";
+import { chipLabel, presetName } from "../src/components/plates/slots";
 import { errorText } from "../src/components/plates/importFlow";
 import { spoolmanErrorMessage } from "../src/components/settings/spoolmanError";
 import { setLocale, t, LOCALES } from "../src/i18n";
@@ -30,7 +30,7 @@ const realSlots = (): HostSlot[] => {
   }
   throw new Error("no plates event in slice_all.json");
 };
-const view = (slot: HostSlot): SlotMatchView => ({ plateIndex: 0, slot, key: `preset:${slot.preset}`, source: "preset", filamentId: null, spoolId: null, pricePerKg: 25, priceSource: "preset" });
+const view = (slot: HostSlot): SlotMatchView => ({ plateIndex: 0, slot, key: `preset:${slot.preset}`, source: "preset", filament: null, pricePerKg: 25, priceSource: "preset" });
 const calls = () => vi.mocked(call);
 
 beforeEach(() => { setLocale("en"); clearToasts(); calls().mockReset(); });
@@ -173,7 +173,3 @@ describe("host code `unreadable` (a saved file that can be neither read nor set 
   });
 });
 
-test("a preset named like an object key is not a saved slot choice", () => {
-  const m = view({ ...realSlots()[0]!, preset: "constructor" });
-  expect(hasSlotChoice(m)).toBe(false);
-});

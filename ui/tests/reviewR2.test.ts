@@ -65,20 +65,20 @@ describe("an open saved quote in another currency", () => {
   });
 });
 
-describe("an open saved quote offers no spool pick (its filament rows are read-only)", () => {
+describe("an open saved quote offers a filament for a slot with no price", () => {
   test("gap list", async () => {
     openSaved();
     unpriceFirstSlot();
     const root = await show(GapList);
     expect(root.querySelector("[data-gap^=price]")).not.toBeNull();
-    expect(root.querySelector("[data-gap-pick]")).toBeNull();
+    expect(root.querySelector("[data-gap-pick]")).not.toBeNull();
   });
   test("price flags", async () => {
     openSaved();
     unpriceFirstSlot();
     const root = await show(PriceFlags);
     expect(root.querySelector("[data-flag^=slotNoPrice]")).not.toBeNull();
-    expect(txt(root)).not.toContain(t("flag.pickSpool"));
+    expect(txt(root)).toContain(t("filament.choose"));
   });
 });
 

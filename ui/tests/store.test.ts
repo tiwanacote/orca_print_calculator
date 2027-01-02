@@ -92,11 +92,10 @@ describe("boot", () => {
     expect(S.store.settings.defaults.laborPerHourMinor).not.toBeNull();
     expect(S.store.settings.defaults.targetMarginBp).toBe(5000);
   });
-  test("offline: Spoolman marked offline with the host code, preset prices used", async () => {
+  test("offline: Spoolman marked offline with the host code", async () => {
     await boot("offline");
     expect(S.store.spoolman.state).toBe("offline");
     expect(S.store.spoolman.error).toBe("unreachable");
-    expect(S.slotMatches.value[0]![0]!.source).toBe("preset");
   });
   test("empty: no plates, result is a no_plates problem", async () => {
     await boot("empty");

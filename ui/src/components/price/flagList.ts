@@ -1,8 +1,6 @@
 // The flags under the hero price, as plain data in the spec's order (docs/ux.md §6.12): bad first, then info.
 import { LEGACY_CALC, MARKUP_CALC, PRECISE_CALC, plateRisk, type ChannelOk, type QuoteInput } from "../../engine/quote";
-import { grams } from "../../format";
 import { intlLocale, t } from "../../i18n";
-import type { FilamentShort } from "../../state/extrasDemand";
 import { itemLabels } from "../../itemLabels";
 import { isFallback, type Derived } from "../../state/derive";
 import { hasWear } from "../../state/printers";
@@ -12,7 +10,7 @@ import { taxName, taxRate } from "../../state/tax";
 import { presetName } from "../plates/slots";
 
 export type FlagTone = "bad" | "info";
-export type FlagAction = { label: string; kind: "spool" | "set" | "fees" | "printer"; plate?: number; slot?: number; item?: "energy" | "labor" | "wear"; model?: string };
+export type FlagAction = { label: string; kind: "filament" | "set" | "fees" | "printer"; plate?: number; slot?: number; item?: "filament" | "energy" | "labor" | "wear"; model?: string };
 export type Flag = { id: string; tone: FlagTone; text: string; action?: FlagAction };
 export type FlagFmt = { m: (minor: number) => string; pct: (bp: number) => string };
 
@@ -38,7 +36,7 @@ const itemText = (c: Derived["notCounted"][number]): string =>
       : c.kind === "grams" ? t("notCounted.grams", { slot: c.slot, n: c.plate })
         : t(`notCounted.${c.kind}`);
 
-export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; currencyFrom?: string | null; short?: readonly FilamentShort[]; spoolman?: boolean; frozen?: boolean; /** An open quote as it was saved: its printers are the ones it was priced with. */ priced?: boolean; title?: string }): Flag[] {
+export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; currencyFrom?: string | null; frozen?: boolean; /** An open quote as it was saved: its printers are the ones it was priced with. */ priced?: boolean; title?: string }): Flag[] {
   const bad: Flag[] = [];
   const info: Flag[] = [];
   const sel = d.selected && d.selected.ok ? d.selected : null;
@@ -51,7 +49,7 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
   }
 
   for (const s of slotsWithoutPrice(d)) {
-    bad.push({ id: `slotNoPrice-${s.plate}-${s.n}`, tone: "bad", text: presetName(s.preset) ? t("flag.slotNoPrice", { n: s.n, preset: presetName(s.preset) }) : t("flag.slotNoPriceBare", { n: s.n }), ...(opts.frozen ? {} : { action: { label: t("flag.pickSpool"), kind: "spool" as const, plate: s.plate, slot: s.n } }) });
+    bad.push({ id: `slotNoPrice-${s.plate}-${s.n}`, tone: "bad", text: presetName(s.preset) ? t("flag.slotNoPrice", { n: s.n, preset: presetName(s.preset) }) : t("flag.slotNoPriceBare", { n: s.n }), action: { label: t("filament.choose"), kind: "filament", plate: s.plate, slot: s.n } });
   }
   for (const e of d.items ? lostExtras(d.quoteInput.extras, d.items.rows) : []) bad.push({ id: `extraLost-${e.key}`, tone: "bad", text: t("flag.extraLost", { extra: e.label || t("field.extraName") }) });
   // by items the channel's row is the whole order: a loss or a missed target is named by the row it happens in
@@ -109,17 +107,8 @@ export function buildFlags(d: Derived, f: FlagFmt, opts: { invalid?: boolean; cu
   if (sel && tax && d.quoteInput.channels.find((c) => c.id === sel.id)?.taxBp === tax.bp) {
     info.push({ id: "taxTwice", tone: "info", text: t("flag.taxTwice", { channel: sel.name, rate: taxRate(tax.bp, intlLocale()), tax: taxName(tax) }), ...(opts.frozen ? {} : { action: { label: t("field.editChannelFees"), kind: "fees" as const } }) });
   }
-  if ([...includedIdx].some((idx) => d.slotMatches[idx]?.some((v) => v.stockUnverified))) {
-    info.push({ id: "stockUnverified", tone: "info", text: t("flag.stockUnverified") });
-  }
-  for (const s of opts.short ?? []) {
-    const filament = s.spoolId === undefined ? s.name : `${s.name} (${t("match.price.spool")})`;
-    const text = t("flag.filamentShort", { filament, have: grams(s.haveG, intlLocale()), need: grams(s.needG, intlLocale()) });
-    info.push({ id: s.spoolId === undefined ? `filamentShort-${s.filamentId}` : `spoolShort-${s.spoolId}`, tone: "info", text });
-  }
   if (opts.currencyFrom) info.push({ id: "currencyMismatch", tone: "info", text: t("currency.mismatch", { old: opts.currencyFrom }), action: { label: t("nav.settings"), kind: "fees" } });
-  // The Orca preset fallback: point at the first slot on it, so a spool can be picked from here.
-  const fallback = [...includedIdx].sort((a, b) => a - b).flatMap((i) => (d.slotMatches[i] ?? []).filter(isFallback))[0];
-  if (fallback) info.push({ id: "presetPrices", tone: "info", text: t("flag.presetPrices"), ...(opts.spoolman && !opts.frozen ? { action: { label: t("flag.pickSpool"), kind: "spool" as const, plate: fallback.plateIndex, slot: fallback.slot.n } } : {}) });
+  // The cost in the OrcaSlicer presets stands in for a general cost nobody set: its field is one press away.
+  if (!opts.frozen && [...includedIdx].some((i) => (d.slotMatches[i] ?? []).some(isFallback))) info.push({ id: "presetPrices", tone: "info", text: t("flag.presetPrices"), action: { label: t("flag.set"), kind: "set", item: "filament" } });
   return [...bad, ...info];
 }

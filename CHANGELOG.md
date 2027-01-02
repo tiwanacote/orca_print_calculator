@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Please test
+- In **Settings › Costs › Filament**, type a general cost and add two filaments, one with a price and one without. Slice two plates with the same filament, press its name on one of them and **Change**: choose the one with a price, and both plates take it. Change its price in **Costs › Filament** and save the quote. Then change that filament in Settings and open the quote: it has the filament and the price it was saved with.
 - Slice a plate with every part of one product: **Quote** has one product that costs what the plate costs. Type its name and the quantity ordered, and print it: the sheet has only that name, never its parts.
 - Slice two plates with parts of the same product. Press **New product**, type its name, say 2 of one part and 1 of the other, and 10 ordered: the window shows its cost and price while you choose, and those parts are no longer loose. Open the row: each part shows its cost and what it puts into the price. Save, close and reopen the quote.
 - Fill a plate with 12 copies of one part and slice it. **Plates** lists "12 × name" and **Quote** has it as a loose part with 12 ordered. Type 50: the price of each stays, and the row shows its profit and both totals.
@@ -26,6 +27,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - In **Settings › General**, pick each language: the whole page changes at once, and OrcaSlicer asks for no permission. Close the plugin's tab and open it again: it opens in the language you left, and English does not show first.
 
 ### Added
+- Filament as a cost of your own. **Settings › Costs › Filament** takes a general cost per kg, which prices every filament, and your list of filaments, each with its material, brand, commercial color name and color, and a price of its own if it has one. Material, brand and name are picked from a list or typed; the common materials and brands are already in it.
+- **Change**, on a plate's filament, opens that list, the best match first. A choice goes on every plate with the same preset and color, and is remembered for the next slice. **Add a filament** is there too.
+- **Costs › Filament** opens: the general cost of this quote and each filament it uses, with **Edit**. What you change there is for this quote only, unless you tick **Save in my list**.
+- A saved quote keeps the whole filament, with its brand and name, so the next order can be printed with the same one. It opens with the price it had even if you change or remove that filament in Settings, it can be edited there, and **Use current slice** keeps the filaments chosen.
 - Quote by products and loose parts. The new **Quote** panel, under Plates, has one row for each thing you sell, with its price, the quantity ordered, the profit on each, the total and the total profit. A product is a set of parts, from one plate or several, with how many of each it takes; it costs the sum of its parts, and the markup, fees and rounding are applied once, to the product. The customer sheet has one row per product or loose part, in every design, and never says what a product is made of. The CSV, for you, has a row for each part too.
 - **New product** builds one: its name, how many were ordered and how many of each part it takes, with **Use the whole plate** and the cost and price as you choose. A product can be edited, or broken up into loose parts, after a confirmation. A part can be in a product and also be sold loose. Parts of the plates that are in no row are listed as **Not quoted**.
 - **Settings › Pricing › After slicing** says how new parts enter the quote: a plate with several parts is one product (the default), every part on its own, or nothing until you choose.
@@ -49,6 +54,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A slider from 0 to 500% under the Markup box, in the calculator and in Settings › Pricing. It moves in 5% steps; the box still takes any markup up to 1000%.
 
 ### Changed
+- A filament you did not choose costs the general cost; the cost in its OrcaSlicer preset counts only while the general cost is empty. Prices typed for a preset in earlier versions keep working until you choose a filament for it. Saved quotes keep their price.
+- The first step of the setup asks for the cost of a kg of filament.
+- **Fill in material and color**, beside the customer's sheet, uses the material and the commercial color name of the filament chosen.
 - Printer wear is counted only for printers in your list. Until now, in BRL, USD and EUR, a printer you had never edited added the wear of a typical one. Add it with one click to count it again; quotes already saved keep their numbers.
 - In Spanish, numbers take the thousands dot from four digits, 1.510,00 as 15.100,00, on the page and on the customer's sheet.
 - Choosing another printer in OrcaSlicer no longer changes the energy and wear of plates sliced for the first one.

@@ -11,6 +11,7 @@ import NumberField from "../base/NumberField.vue";
 import PercentField from "../base/PercentField.vue";
 import Segmented from "../base/Segmented.vue";
 import { energyText, energyUnits, maxEnergyUnits, smallStep } from "../costs/shared";
+import FilamentList from "./FilamentList.vue";
 import SettingGroup from "./SettingGroup.vue";
 import { UNIT } from "./units";
 
@@ -26,6 +27,12 @@ const setShipping = (mode: ShippingMode): void => patchDefaults({ shipping: { mo
 <template>
   <div>
     <p v-if="d.tax.bp > 0" class="sm tax-note" data-tax-costs>{{ taxCosts(d.tax) }}</p>
+    <SettingGroup :icon="I.spool" tone="magenta" :title="t('line.filament')" :help="t('settings.costs.filamentHelp')" data-cost="filament">
+      <div class="form-grid">
+        <MoneyField :model-value="d.filamentPerKgMinor" :label="t('filament.general')" :digits="digits" :currency="currency" :step="major" :unit="UNIT.kg" nullable :helper="t('filament.generalHelp')" @update:model-value="(v) => patchDefaults({ filamentPerKgMinor: v || null })" />
+      </div>
+      <FilamentList />
+    </SettingGroup>
     <SettingGroup :icon="I.zap" tone="orange" :title="t('settings.costs.power')" :help="t('settings.costs.powerHelp', { page: t('settings.group.printers') })" data-cost="power">
       <div class="form-grid">
         <MoneyField

@@ -12,9 +12,6 @@ import MachineSection from "../src/components/costs/MachineSection.vue";
 import SalesSection from "../src/components/costs/SalesSection.vue";
 import { useSpoolmanUrl } from "../src/components/settings/useSpoolmanUrl";
 import { t } from "../src/i18n";
-import { HOST, plates, settings, spooler, spoolman } from "../src/mock/fixtures";
-import { newDraft } from "../src/state/defaults";
-import { deriveQuote } from "../src/state/derive";
 import { closeQuote, openQuote, useCurrentSettings } from "../src/state/quotes";
 import { serverOf } from "../src/state/server";
 import * as S from "../src/state/store";
@@ -36,22 +33,6 @@ describe("one Spoolman server, however its address is written", () => {
     S.store.settings = { ...S.store.settings, spoolman: { ...S.store.settings.spoolman, url: "http://spoolman.example:7912/api/v1" }, slotSpools: { "MyPrinter#1": { filamentId: 3 } } };
     useSpoolmanUrl().use("http://spoolman.example:7912");
     expect(Object.keys(S.store.settings.slotSpools)).toEqual(["MyPrinter#1"]);
-  });
-});
-
-describe("Spooler's preset links", () => {
-  const input = (url: string) => {
-    const s = { ...settings(), spoolman: { ...settings().spoolman, url } };
-    return { settings: s, draft: newDraft(s), plates: plates(), host: HOST, spoolman: spoolman(), spooler: spooler(), currency: "BRL" };
-  };
-  test("apply on Spooler's own server", () => {
-    expect(deriveQuote(input(spooler()!.url!)).slotMatches[0]![0]!.source).toBe("spooler");
-  });
-  test("never price a slot from another server's records", () => {
-    expect(deriveQuote(input("http://other.example:7912")).slotMatches[0]![0]!.source).not.toBe("spooler");
-  });
-  test("nor when Spooler names no Spoolman server", () => {
-    expect(deriveQuote({ ...input(spooler()!.url!), spooler: { ...spooler()!, url: null } }).slotMatches[0]![0]!.source).not.toBe("spooler");
   });
 });
 

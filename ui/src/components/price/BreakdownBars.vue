@@ -10,6 +10,7 @@ import { derived, result } from "../../state/store";
 import { OuiIcon, type OuiTone } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import Section from "../base/Section.vue";
+import { chipLabel } from "../plates/slots";
 import { byItems, charges, m, pct, priced, useOpen } from "./priceState";
 import { LINE_ORDER, unknownLines, type Why } from "./unknownLines";
 
@@ -25,6 +26,7 @@ const rows = computed<Row[]>(() => {
   const q = derived.value.quoteInput.quantity;
   const labels = new Map<string, string>([
     ...r.materials.map((x) => [x.key, x.label] as [string, string]),
+    ...Object.values(derived.value.slotMatches).flat().filter((x) => x.filament || !x.slot.preset.trim()).map((x) => [x.key, chipLabel(x) || t("line.filament")] as [string, string]), // the filament chosen, not the preset
     ...derived.value.quoteInput.extras.map((x) => [x.key, x.label] as [string, string]),
   ]);
   const out: Row[] = [];

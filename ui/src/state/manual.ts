@@ -6,10 +6,14 @@
 import { reactive } from "vue";
 import { newKey } from "../ids";
 import { shiftPlateControls } from "./defaults";
+import { priceSlot } from "./filaments";
 import { carryRows, MAX_PIECES } from "./items";
-import type { Draft, HostPlate, PlateSnapshot } from "./types";
+import type { Draft, Filament, HostPlate, PlateSnapshot } from "./types";
 
-export type ManualEntry = { name: string; grams: number; seconds: number; material: string; priceMinor: number | null; /** "#rrggbb", or null. */ color: string | null; pieces: number };
+export type ManualEntry = { name: string; grams: number; seconds: number; material: string; priceMinor: number | null; /** "#rrggbb", or null. */ color: string | null; pieces: number;
+  /** From the shop's list: it says the material, the color and the price, whatever the fields hold. */ filament?: Filament | null };
+/** What prices an entry of a saved quote that has no price of its own. */
+export type EntryCost = { general: number | null; digits: number };
 
 export const MAX_GRAMS = 1_000_000; // 1 t: far above any print, below the engine's integer range
 export const MAX_HOURS = 9999;
@@ -38,36 +42,39 @@ const clean = (s: string): string => s.trim().slice(0, MAX_NAME);
 
 const partKey = (prev?: HostPlate | PlateSnapshot): string => prev?.parts?.[0]?.key ?? newKey("own");
 
-/** A live plate from an entry. A spool picked on the slot stays when the entry is edited. */
+/** What an entry says of its filament. */
+const look = (e: ManualEntry): { material: string | null; color: string | null } => ({ material: clean(e.filament?.material ?? e.material) || null, color: e.filament ? e.filament.color : e.color });
+
+/** A live plate from an entry. */
 export function manualPlate(index: number, e: ManualEntry, currency: string, prev?: HostPlate): HostPlate {
-  const was = prev?.slots[0];
   return {
     index, name: clean(e.name) || null, seconds: e.seconds, stale: false, shape: null, consumption: e.grams > 0 ? "known" : "zero",
     slicedAt: null, source: "manual", fileName: null, parts: [{ key: partKey(prev), name: clean(e.name), pieces: e.pieces, volumeMm3: null }],
     slots: e.grams > 0 ? [{
-      n: 1, preset: "", grams: e.grams, color: e.color, costPerKg: null, notes: "", material: clean(e.material) || null,
-      ...(e.priceMinor ? { manual: { minor: e.priceMinor, currency } } : {}), ...(was?.pick ? { pick: was.pick } : {}),
+      n: 1, preset: "", grams: e.grams, costPerKg: null, notes: "", ...look(e),
+      ...(e.filament ? { filament: e.filament } : e.priceMinor ? { manual: { minor: e.priceMinor, currency } } : {}),
     }] : [],
   };
 }
 
+/** The price typed for a saved entry: one that took the general cost or a filament's has none of its own. */
 const snapshotPrice = (s: PlateSnapshot["slots"][number] | undefined): number | null =>
-  s && s.priceKnown !== false && s.pricePerKgMinor > 0 ? s.pricePerKgMinor : null;
+  s && !s.filament && s.priceSource !== "general" && s.priceKnown !== false && s.pricePerKgMinor > 0 ? s.pricePerKgMinor : null;
 
-/** An entry as a saved quote's plate. An unchanged price keeps how it was priced (a Spoolman spool, its exact rate). */
-export function manualSnapshot(index: number, e: ManualEntry, prev?: PlateSnapshot): PlateSnapshot {
+/** An entry as a saved quote's plate. An unchanged price keeps how it was priced, with its exact rate. */
+export function manualSnapshot(index: number, e: ManualEntry, prev?: PlateSnapshot, { general, digits }: EntryCost = { general: null, digits: 2 }): PlateSnapshot {
   const was = prev?.slots[0];
-  const keep = !!was && e.priceMinor !== null && snapshotPrice(was) === e.priceMinor;
+  const keep = !!was && !e.filament && e.priceMinor !== null && snapshotPrice(was) === e.priceMinor;
   const price = keep ? { key: was.key, pricePerKgMinor: was.pricePerKgMinor, ...(was.rate ? { rate: was.rate } : {}), source: was.source, priceSource: was.priceSource,
     filamentId: was.filamentId, spoolId: was.spoolId, spoolPinned: was.spoolPinned }
-    : { key: `local:${index}:0`, pricePerKgMinor: e.priceMinor ?? 0, source: e.priceMinor ? "manual" as const : "none" as const, priceSource: e.priceMinor ? "manual" as const : undefined };
+    : { ...priceSlot({ preset: "", at: `${index}:0` }, { filament: e.filament ?? null, typed: e.priceMinor ?? undefined, general }, digits), ...(e.filament ? { filament: e.filament } : {}) };
   return {
     index, name: clean(e.name) || null, seconds: e.seconds, secondsKnown: true, consumption: e.grams > 0 ? "known" : "zero", manual: true,
     ...(prev?.printer ? { printer: prev.printer } : {}), ...(prev?.machine ? { machine: prev.machine } : {}),
     parts: [{ key: partKey(prev), name: clean(e.name), pieces: e.pieces, volume: 0 }],
     slots: e.grams > 0 ? [{
-      n: 1, label: "", gramsMg: Math.round(e.grams * 1000), color: e.color, material: clean(e.material) || null,
-      gramsKnown: true, priceKnown: e.priceMinor !== null, ...JSON.parse(JSON.stringify(price)) as typeof price,
+      n: 1, label: "", gramsMg: Math.round(e.grams * 1000), ...look(e),
+      gramsKnown: true, priceKnown: true, ...JSON.parse(JSON.stringify(price)) as typeof price,
     }] : [],
   };
 }
@@ -77,10 +84,10 @@ export function entryOf(p: HostPlate | PlateSnapshot, currency: string): ManualE
   const color = p.slots[0]?.color ?? null, pieces = p.parts?.[0]?.pieces ?? 1;
   if ("slicedAt" in p) {
     const s = p.slots[0];
-    return { name: p.name ?? "", grams: s?.grams ?? 0, seconds: p.seconds ?? 0, material: s?.material ?? "", priceMinor: s?.manual?.currency === currency ? s.manual.minor : null, color, pieces };
+    return { name: p.name ?? "", grams: s?.grams ?? 0, seconds: p.seconds ?? 0, material: s?.material ?? "", priceMinor: s?.manual?.currency === currency ? s.manual.minor : null, color, pieces, filament: s?.filament ?? null };
   }
   const s = p.slots[0];
-  return { name: p.name ?? "", grams: s ? s.gramsMg / 1000 : 0, seconds: p.seconds, material: s?.material ?? "", priceMinor: snapshotPrice(s), color, pieces };
+  return { name: p.name ?? "", grams: s ? s.gramsMg / 1000 : 0, seconds: p.seconds, material: s?.material ?? "", priceMinor: snapshotPrice(s), color, pieces, filament: s?.filament ?? null };
 }
 
 /** A local slot key names its plate: an entry that moves to another index takes a key of its own. */
@@ -88,12 +95,12 @@ const moved = (p: PlateSnapshot, index: number): PlateSnapshot =>
   ({ ...p, index, slots: p.slots.map((s) => (s.key.startsWith("local:") ? { ...s, key: `local:${index}:${s.key.split(":")[2] ?? "0"}` } : s)) });
 
 /** Add (index null) or replace an entry; returns its index. A saved quote that is open is edited in its snapshot. */
-export function putManual(store: { plates: HostPlate[]; draft: Draft }, e: ManualEntry, index: number | null, currency: string): number {
+export function putManual(store: { plates: HostPlate[]; draft: Draft }, e: ManualEntry, index: number | null, currency: string, cost?: EntryCost): number {
   const frozen = store.draft.frozenPlates;
   if (frozen) {
     const i = index ?? nextIndex(frozen);
     const prev = frozen.find((p) => p.index === i);
-    const snap = manualSnapshot(i, e, prev);
+    const snap = manualSnapshot(i, e, prev, cost);
     store.draft = { ...store.draft, frozenPlates: prev ? frozen.map((p) => (p.index === i ? snap : p)) : [...frozen, snap] };
     return i;
   }

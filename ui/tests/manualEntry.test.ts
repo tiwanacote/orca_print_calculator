@@ -10,7 +10,7 @@ vi.mock("../src/bridge", async (orig) => ({
 }));
 import PlateList from "../src/components/plates/PlateList.vue";
 import { setLocale } from "../src/i18n";
-import { plates as fixturePlates } from "../src/mock/fixtures";
+import { plates as fixturePlates, withoutFilaments } from "../src/mock/fixtures";
 import { deriveQuote } from "../src/state/derive";
 import { dropManual, entryOf, keepManual, manualEntryError, manualPlate, manualSnapshot, putManual, type ManualEntry } from "../src/state/manual";
 import { openQuote, saveQuote, useCurrentSlice } from "../src/state/quotes";
@@ -20,7 +20,7 @@ import type { HostPlate } from "../src/state/types";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import { load, mount, txt } from "./priceKit";
 
-const entry = (o: Partial<ManualEntry> = {}): ManualEntry => ({ name: "Vase", grams: 125.5, seconds: 2 * 3600 + 30 * 60, material: "PETG", priceMinor: 12000, color: null, pieces: 1, ...o });
+const entry = (o: Partial<ManualEntry> = {}): ManualEntry => ({ name: "Vase", grams: 125.5, seconds: 2 * 3600 + 30 * 60, material: "PETG", priceMinor: 12000, color: null, pieces: 1, filament: null, ...o });
 const mounted: { app: App; root: HTMLElement }[] = [];
 const flush = async () => { for (let i = 0; i < 5; i++) { await nextTick(); await Promise.resolve(); } };
 const type = (el: HTMLInputElement, v: string) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
@@ -59,7 +59,7 @@ describe("pricing", () => {
   test("an entry costs exactly what the same plate costs when sliced with that price", () => {
     load("ok");
     const sliced: HostPlate = { ...manualPlate(0, entry(), "BRL"), source: "slice", slicedAt: "2026-12-18T10:00:00Z", slots: [{ n: 1, preset: "Shop PETG", grams: 125.5, color: null, costPerKg: 120, notes: "", material: "PETG" }] };
-    const base = { settings: store.settings, draft: store.draft, host: store.host, spoolman: { filaments: [], spools: [] }, spooler: null, currency: "BRL" };
+    const base = { settings: withoutFilaments(store.settings), draft: store.draft, host: store.host, currency: "BRL" };
     const a = deriveQuote({ ...base, plates: [manualPlate(0, entry(), "BRL")] });
     const b = deriveQuote({ ...base, plates: [sliced] });
     expect(a.result.ok && b.result.ok).toBe(true);
@@ -69,9 +69,9 @@ describe("pricing", () => {
     expect(a.notCounted.filter((n) => n.kind !== "energy" && n.kind !== "labor" && n.kind !== "wear")).toEqual([]);
     expect(a.snapshots[0]).toMatchObject({ manual: true, secondsKnown: true, consumption: "known" });
   });
-  test("without a price the slot is unpriced (never free), and a time-only entry is complete", () => {
+  test("without a price or a general cost the slot is unpriced (never free), and a time-only entry is complete", () => {
     load("ok");
-    const base = { settings: store.settings, draft: store.draft, host: store.host, spoolman: { filaments: [], spools: [] }, spooler: null, currency: "BRL" };
+    const base = { settings: withoutFilaments(store.settings), draft: store.draft, host: store.host, currency: "BRL" };
     const unpriced = deriveQuote({ ...base, plates: [manualPlate(0, entry({ priceMinor: null }), "BRL")] });
     expect(unpriced.slotMatches[0]![0]!.pricePerKg).toBeNull();
     expect(unpriced.snapshots[0]!.slots[0]!.priceKnown).toBe(false);
@@ -221,7 +221,7 @@ describe("what an unpriced entry asks for", () => {
     const flags = buildFlags(derived.value, { m: String, p: String } as never, {});
     expect(flags.map((f) => f.text)).toContain("Slot 1 has no price, counted as 0.");
     const m = mount(GapList); mounted.push(m); await flush();
-    expect(txt(m.root)).toContain("Type a price per kg with Edit on the manual entry, or pick a spool.");
+    expect(txt(m.root)).toContain("Type a price per kg with Edit on the manual entry, or choose a filament.");
     expect(txt(m.root)).not.toContain("Slice again");
   });
 });

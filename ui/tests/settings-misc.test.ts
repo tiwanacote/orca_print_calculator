@@ -137,6 +137,7 @@ describe("costs", () => {
     const groups = [...root.querySelectorAll<HTMLElement>("[data-cost]")];
     const labels = (g: HTMLElement) => [...g.querySelectorAll("label")].map((l) => l.textContent!.trim());
     expect(groups.map((g) => [document.getElementById(g.getAttribute("aria-labelledby")!)!.textContent, labels(g)])).toEqual([
+      ["Filament", ["General cost per kg"]],
       ["Electricity", ["Price per kWh"]],
       ["Maintenance", ["Cost per print hour"]],
       ["Overhead", ["Fixed cost per print hour"]],
@@ -148,7 +149,7 @@ describe("costs", () => {
       expect(g.querySelector(".oui-tile svg"), g.dataset.cost).not.toBeNull();
       expect(g.querySelector("p")!.textContent!.length, g.dataset.cost).toBeGreaterThan(60);
     }
-    expect(groups[0]!.textContent).toContain("on the Printers page");
+    expect(groups.find((g) => g.dataset.cost === "power")!.textContent).toContain("on the Printers page");
   });
   test("Pricing has the same groups: an icon, what it does and its fields", () => {
     installHost();
@@ -223,7 +224,7 @@ describe("auto-save", () => {
     vi.useFakeTimers();
     const calls = installHost();
     const root = mountComponent(CostDefaults);
-    const input = root.querySelectorAll<HTMLInputElement>("input[type=text]")[1]!;
+    const input = root.querySelector<HTMLInputElement>("[data-cost=maintenance] input[type=text]")!;
     for (const v of ["1", "12", "123"]) { type(input, v); vi.advanceTimersByTime(100); }
     await vi.advanceTimersByTimeAsync(499);
     expect(calls.filter((c) => c.cmd === "save_settings")).toHaveLength(0);
@@ -272,9 +273,9 @@ describe("first-run checklist", () => {
     const done = () => [...root.querySelectorAll(".fr-mark")].map((e) => e.classList.contains("on"));
     expect(done()).toEqual([false, false, false]);
     expect(root.textContent).toContain(t("setup.permission"));
-    byText(root, "button", t("setup.skip"))!.click(); await flush();
+    type(root.querySelector("[data-row=filament] input")!, "95"); await flush();
+    expect(store.settings.defaults.filamentPerKgMinor).toBe(9500);
     expect(done()).toEqual([true, false, false]);
-    expect(root.textContent).toContain("Using preset prices");
     type(root.querySelector("[data-row=energy] input")!, "0.95"); await flush();
     expect(store.settings.defaults.energyPerKwh).toBe("0.95");
     type(root.querySelector("[data-row=time] input")!, "30"); await flush();
@@ -283,16 +284,6 @@ describe("first-run checklist", () => {
     byText(root, "button", t("setup.done"))!.click();
     expect(store.settings.onboarded).toBe(true);
     expect(calls.filter((c) => c.cmd === "spoolman_fetch")).toHaveLength(0);
-  });
-
-  test("detected Spooler address is offered and saved on click", async () => {
-    installHost({ spoolman_fetch: () => ({ currency: "BRL", filaments: [], spools: [] }) });
-    store.spooler = { url: "http://10.0.0.5:7912", presetToFilament: {} };
-    const root = mountComponent(FirstRunChecklist);
-    expect(root.textContent).toContain("Spooler uses Spoolman at http://10.0.0.5:7912.");
-    byText(root, "button", t("setup.useSpoolman"))!.click(); await flush();
-    expect(store.settings.spoolman.url).toBe("http://10.0.0.5:7912");
-    expect(root.querySelector(".fr-mark")?.classList.contains("on")).toBe(true);
   });
 });
 

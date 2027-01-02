@@ -1,49 +1,44 @@
 <script setup lang="ts">
+// One filament of a plate: what it is, how much of it, what a kg costs and why. "Change" chooses another for every plate that loads
+// the same preset and color; the pencil edits the chosen one for this quote. An open saved quote is edited the same way.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { grams, safeColor } from "../../format";
-import { spoolFraction } from "../../spoolFill";
 import { t } from "../../i18n";
+import { chooseFilament, isChosen } from "../../state/filamentActions";
+import { isFallback } from "../../state/derive";
 import { locale, store } from "../../state/store";
 import type { SlotMatchView } from "../../state/types";
 import { elOf } from "../base/el";
 import UndoArrow from "../base/UndoArrow.vue";
-import { OuiSpool } from "@orca-plugins/ui-foundation/src/components";
-import SpoolPicker from "./SpoolPicker.vue";
+import { OuiIcon, OuiSwatch } from "@orca-plugins/ui-foundation/src/components";
+import * as I from "@orca-plugins/ui-foundation/src/icons";
+import { editInQuote } from "../settings/filamentOps";
+import FilamentPicker from "./FilamentPicker.vue";
 import { takePick, pickRequest } from "./pickRequest";
-import { clearSlot, hideInventory, presetName, hasSlotChoice, onFallback, perKg, pricedByText, viaText } from "./slots";
+import { filamentText, perKg, presetName, pricedByText } from "./slots";
 
 const props = defineProps<{ match: SlotMatchView }>();
-const emit = defineEmits<{ change: []; useAuto: [] }>();
 const anchor = ref<HTMLElement | null>(null);
 const open = ref(false);
-const frozen = computed(() => !!store.draft.frozenPlates);
-const filament = computed(() => hideInventory(props.match) ? undefined : store.spoolman.data.filaments.find((f) => f.id === props.match.filamentId));
-// The Spoolman spool pricing this slot, drawn as a reel as full as it is. A filament or preset price has no spool to show.
-const spool = computed(() => (hideInventory(props.match) || props.match.spoolId === null ? undefined :
-  store.spoolman.data.spools.find((s) => s.id === props.match.spoolId && s.filamentId === props.match.filamentId && !s.archived)));
-const filamentName = computed(() => (filament.value ? [filament.value.vendor, filament.value.name].filter(Boolean).join(" ") : ""));
+const sliced = computed(() => presetName(props.match.slot.preset) || props.match.slot.material || "");
+const name = computed(() => (props.match.filament ? filamentText(props.match.filament) : sliced.value));
 const g = computed(() => (props.match.slot.grams === null ? null : grams(props.match.slot.grams, locale.value)));
-const showReset = computed(() => !frozen.value && hasSlotChoice(props.match));
-const hint = computed(() => !frozen.value && onFallback(props.match));
-const autoLabel = computed(() => t("match.useAuto"));
-// A "Pick spool" flag asked for this slot: open its picker (after the card has opened its rows).
-const checkRequest = (): void => { if (takePick(props.match.plateIndex, props.match.slot.n)) { open.value = true; emit("change"); } };
+const hint = computed(() => !store.draft.frozenPlates && isFallback(props.match));
+// A "Choose a filament" flag asked for this slot: open its picker (after the card has opened its rows).
+const checkRequest = (): void => { if (takePick(props.match.plateIndex, props.match.slot.n)) open.value = true; };
 onMounted(checkRequest);
 watch(() => pickRequest.seq, () => void nextTick(checkRequest));
-function toggle(): void { open.value = !open.value; if (open.value) emit("change"); }
-function useAuto(): void { clearSlot(props.match); emit("useAuto"); }
 </script>
 
 <template>
-  <div class="mrow" tabindex="-1" role="group" :aria-label="`${match.slot.n} ${presetName(match.slot.preset) || match.slot.material || ''}`">
+  <div class="mrow" tabindex="-1" role="group" :aria-label="`${match.slot.n} ${name}`">
     <span class="n num oui-muted">{{ match.slot.n }}</span>
     <span class="who">
-      <OuiSpool v-if="spool" :color="safeColor(filament?.colorHex)" :fraction="spoolFraction(spool)" :size="32" />
+      <OuiSwatch v-if="match.filament" :color="safeColor(match.filament.color)" :size="16" />
       <span class="names">
-        <span class="preset oui-truncate" :title="presetName(match.slot.preset) || match.slot.material || ''">{{ presetName(match.slot.preset) || match.slot.material }}</span>
-        <span v-if="filamentName" class="oui-meta oui-truncate">{{ filamentName }}</span>
-        <span v-if="match.pickGone !== undefined && !frozen" class="sm oui-muted">{{ t(match.pickGone.kind === "spool" ? "match.pickGone" : "match.pickGoneFilament") }}</span>
+        <span class="preset oui-truncate" :title="name">{{ name }}</span>
+        <span v-if="match.filament && sliced" class="oui-meta oui-truncate" data-sliced>{{ sliced }}</span>
         <span v-else-if="hint" class="sm oui-muted hint">{{ t("match.fallbackHint") }}</span>
       </span>
     </span>
@@ -53,17 +48,17 @@ function useAuto(): void { clearSlot(props.match); emit("useAuto"); }
     </span>
     <span class="price">
       <template v-if="match.pricePerKg !== null">
-        <span class="num">{{ perKg(match.pricePerKg, match.rate) }}</span>
+        <span class="num">{{ perKg(match.pricePerKg) }}</span>
         <span class="oui-meta" data-priced-by>{{ pricedByText(match) }}</span>
-        <span v-if="viaText(match)" class="oui-meta">{{ viaText(match) }}</span>
       </template>
       <span v-else class="sm bad">{{ t("plate.missingPrice") }}</span>
     </span>
-    <span v-if="!frozen" class="actions">
-      <Button :ref="(c) => (anchor = elOf(c))" severity="secondary" size="small" type="button" aria-haspopup="dialog" :aria-expanded="open ? 'true' : 'false'" @click="toggle">{{ t("match.change") }}</Button>
-      <Button v-if="showReset" text severity="secondary" type="button" class="icon-btn-sm" :aria-label="autoLabel" :title="autoLabel" @click="useAuto"><UndoArrow /></Button>
+    <span class="actions">
+      <Button :ref="(c) => (anchor = elOf(c))" severity="secondary" size="small" type="button" aria-haspopup="dialog" :aria-expanded="open ? 'true' : 'false'" @click="open = !open">{{ t("match.change") }}</Button>
+      <Button v-if="match.filament" text severity="secondary" type="button" class="icon-btn-sm" aria-haspopup="dialog" data-testid="filament-edit" :aria-label="t('channel.edit', { name })" :title="t('channel.edit', { name })" @click="editInQuote(match.filament)"><OuiIcon :icon="I.edit" :size="14" /></Button>
+      <Button v-if="isChosen(match)" text severity="secondary" type="button" class="icon-btn-sm" data-testid="filament-reset" :aria-label="t('match.useGeneral')" :title="t('match.useGeneral')" @click="chooseFilament(match, null)"><UndoArrow /></Button>
     </span>
-    <SpoolPicker v-if="!frozen" :match="match" :open="open" :anchor="anchor" @close="open = false" />
+    <FilamentPicker :match="match" :open="open" :anchor="anchor" @close="open = false" />
   </div>
 </template>
 
@@ -79,6 +74,7 @@ function useAuto(): void { clearSlot(props.match); emit("useAuto"); }
 .actions > * + * { margin-left: 4px; }
 @media (max-width: 520px) {
   .mrow { grid-template-columns: 20px minmax(0, 1fr) auto; row-gap: 4px; }
-  .price, .actions { grid-column: 2 / -1; align-items: flex-start; flex-direction: row; }
+  .price, .actions { grid-column: 2 / -1; align-items: baseline; flex-direction: row; }
+  .price { column-gap: 8px; }
 }
 </style>

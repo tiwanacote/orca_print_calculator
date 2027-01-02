@@ -8,7 +8,8 @@ const own = { currency: "EUR", defaultChannelId: "direct", defaults: { energyPer
 
 test("your values go over the scenario's; what they leave out stays", () => {
   const was = buildScenario("power").state, now = ownState(was, own);
-  expect(now.settings).toMatchObject({ currency: "EUR", defaultChannelId: "direct", channels: was.settings!.channels, defaults: { ...was.settings!.defaults, energyPerKwh: "0.5", dailyProfitMinor: 9000 } });
+  expect(now.settings).toMatchObject({ currency: "EUR", defaultChannelId: "direct", channels: was.settings!.channels, defaults: { ...was.settings!.defaults, filamentPerKgMinor: 2500, energyPerKwh: "0.5", dailyProfitMinor: 9000 } });
+  expect(now.settings!.filaments.map((f) => f.minor)).toEqual(was.settings!.filaments.map((f) => (f.minor === null ? null : 2500)));
   expect(now.settings!.printers["Snapmaker U1"]).toEqual({ ...was.settings!.printers["Snapmaker U1"], acquisitionMinor: 100000, lifetimeHours: 1000 });
   expect(now.plates.flatMap((p) => p.slots.map((s) => s.costPerKg))).toEqual([25, 25, 25]);
   expect(now.quotes!.map((q) => [q.currency, q.input])).toEqual(was.quotes!.map((q) => ["EUR", q.input]));

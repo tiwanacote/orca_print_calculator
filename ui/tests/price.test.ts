@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { nextTick, type App } from "vue";
 import PriceBar from "../src/components/price/PriceBar.vue";
 import GapList from "../src/components/quotes/GapList.vue";
@@ -9,6 +9,7 @@ import { channelProblemSentence, m, problemSentence } from "../src/components/pr
 import type { ChannelOk } from "../src/engine/quote";
 import { SCENARIO_NAMES } from "../src/mock/scenarios";
 import type { Derived } from "../src/state/derive";
+import SectionsArea from "../src/views/SectionsArea.vue";
 import { derived } from "../src/state/store";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import { byPlates, en, load, mount, txt } from "./priceKit";
@@ -96,7 +97,7 @@ describe("hero states", () => {
     expect(problemSentence(["no_plates", "negative"])).toBe("Include at least one plate.");
     expect(problemSentence(["overflow"])).toBe("The order is too large to calculate. Lower the quantity.");
     expect(problemSentence(["engine_range"])).toBe("A number is too large to calculate. Check quantities and prices.");
-    expect(problemSentence(["material_price_conflict"])).toBe("Same filament with two prices. Pick one spool.");
+    expect(problemSentence(["material_price_conflict"])).toBe("Same filament with two prices. Choose it again under Plates.");
     for (const c of ["not_integer", "negative", "quantity_min", "copies_min", "discount_range", "invalid_option"]) expect(problemSentence([c])).toBe("Fix the highlighted field to see a price.");
     const bad = (problem: "margin_impossible" | "search_bound_exceeded" | "channel_invalid" | "overflow") => channelProblemSentence({ id: "x", name: "Shop", ok: false, problem });
     expect(bad("margin_impossible")).toBe("No price works on Shop");
@@ -167,15 +168,15 @@ describe("flags", () => {
     const f = flagsOf(el);
     expect(f[0]).toMatchObject({ id: "belowBreakEven", tone: "bad" });
     expect(f[0]!.text).toBe("Warning: Below break-even on Online store: each piece loses R$49.64.");
-    expect(f.map((x) => x.id)).toEqual(["belowBreakEven", "discount", "stockUnverified"]);
+    expect(f.map((x) => x.id)).toEqual(["belowBreakEven", "discount"]);
     expect(f[1]).toMatchObject({ tone: "info" });
     expect(f[1]!.text).toBe("Note: 90% volume discount from 2 pieces.");
   });
   test("a discount that only misses the target is info (belowTarget)", async () => {
     load("ok", { draft: byPlates({ quantity: 10, discountTiers: [{ minQty: 10, discountBp: 1000 }] }) });
     const el = await show(PriceFlags);
-    const f = flagsOf(el).filter((x) => !x.id.startsWith("filamentShort-")); // 10 sets also outrun the fixture's spools: its own note
-    expect(f.map((x) => x.id)).toEqual(["belowTarget", "discount", "stockUnverified"]);
+    const f = flagsOf(el);
+    expect(f.map((x) => x.id)).toEqual(["belowTarget", "discount"]);
     expect(f[0]!.text).toMatch(/^Note: Markup \d+\.\d% is under the 42\.9% you set, after discount or minimum\.$/);
     expect(f.every((x) => x.tone === "info")).toBe(true);
   });
@@ -184,13 +185,13 @@ describe("flags", () => {
     const el = await show(PriceFlags);
     expect(flagsOf(el).find((x) => x.id === "minimum")?.text).toMatch(/^Note: Price per piece raised so the order reaches the R\$500\.00 minimum\.$/);
   });
-  test("slot without price is bad with a Pick spool action", async () => {
+  test("slot without price is bad with a Choose a filament action", async () => {
     load("unmatched");
     const el = await show(PriceFlags);
     const f = flagsOf(el);
     expect(f[0]).toMatchObject({ id: "slotNoPrice-2-1", tone: "bad" });
     expect(f[0]!.text).toContain("Slot 1 (House brand PLA) has no price, counted as 0.");
-    expect([...el.querySelectorAll("button")].map(txt)).toContain("Pick spool");
+    expect([...el.querySelectorAll("button")].map(txt)).toContain("Choose a filament");
   });
   test("not-counted items join into one info flag", async () => {
     load("firstRun");
@@ -215,10 +216,14 @@ describe("flags", () => {
     expect(ids).toContain("channelSkipped-store");
     expect(txt(el)).toContain("Online store was skipped: its fees are invalid.");
   });
-  test("preset prices", async () => {
+  test("preset prices: Set opens the general cost of this quote", async () => {
     load("noSpoolman");
+    const area = await show(SectionsArea);
     const el = await show(PriceFlags);
-    expect(flagsOf(el).map((x) => x.id)).toContain("presetPrices");
+    const flag = el.querySelector<HTMLElement>("[data-flag=presetPrices]")!;
+    expect(txt(flag)).toContain("Filament prices come from Orca presets.");
+    flag.querySelector("button")!.click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(area.querySelector("#field-filamentPerKgMinor")));
   });
   test("no flags renders nothing", async () => {
     load("ok");

@@ -19,7 +19,7 @@ import { createMockHost } from "../src/mock/host";
 import { exportBlock, exportText, sheetFor } from "../src/quoteFlow";
 import { buildQuoteListCsv } from "../src/quoteCsv";
 import { isDirty } from "../src/state/dirty";
-import { filamentShortages, planOf } from "../src/state/extrasDemand";
+import { planOf } from "../src/state/extrasDemand";
 import { setLocale } from "../src/i18n";
 import { closeManualEntry, openManualEntry } from "../src/state/manual";
 import { closeProduct } from "../src/state/productDialog";
@@ -504,10 +504,8 @@ describe("saving, reopening and slicing again", () => {
 });
 
 describe("stock", () => {
-  const need = () => filamentShortages(derived.value.quoteInput, { 0: [{ slot: { n: 1 }, filamentId: 1 }], 1: [{ slot: { n: 1 }, filamentId: 1 }] }, { filaments: [{ id: 1, name: "PLA" }], spools: [{ id: 1, filamentId: 1, archived: false, remainingWeight: 0 }] })[0]!.needG;
-  test("10 products of 2 sides and 1 base use their share of the plates; an extra per plate counts every print", () => {
+  test("10 products of 2 sides and 1 base: an extra per plate counts every print", () => {
     load("products", { settings: (s) => ({ ...s, quoteStart: "empty" }) }); organizer();
-    expect(need()).toBeCloseTo((357 * 20) / 12 + (305 * 10) / 6, 2);
     expect(planOf(derived.value.quoteInput)).toMatchObject({ pieces: 10, copies: 2 + 2, runs: 1 });
   });
 });

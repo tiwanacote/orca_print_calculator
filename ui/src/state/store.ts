@@ -7,7 +7,7 @@ import { filesText } from "../files";
 import { failText } from "../hostError";
 import { currentLocale, intlLocale, setLocale, t, type Lang, type Locale } from "../i18n";
 import { defaultSettings, keepPlateControls, mergeSettings, newDraft, resetNames, shiftPlateControls } from "./defaults";
-import { deriveQuote, failedDerive, pruneSlotSpools, safeDigits } from "./derive";
+import { deriveQuote, failedDerive, safeDigits } from "./derive";
 import { changeDraft } from "./draftUndo";
 import { keepManual } from "./manual";
 import { addLoose, carryRows, dropLoose, editRow, keepRow, putProduct, setMarkup, splitProduct, type ProductEdit, type Rows } from "./items";
@@ -88,7 +88,7 @@ export const digits = computed(() => safeDigits(currency.value));
 /** Settings and the catalog edit the shop's own amounts: always in today's currency, never an open saved quote's. */
 export const liveDigits = computed(() => safeDigits(liveCurrency.value));
 export const locale = computed(() => intlLocale()); // intlLocale() reads the reactive i18n state, so this follows language changes
-const deriveDraft = (draft: Draft) => deriveQuote({ settings: pricingSettings.value, draft, plates: store.plates, host: pricingHost.value, spoolman: store.spoolman.data, inventoryReady: store.spoolman.state === "ok", spooler: store.spooler, currency: currency.value });
+const deriveDraft = (draft: Draft) => deriveQuote({ settings: pricingSettings.value, draft, plates: store.plates, host: pricingHost.value, currency: currency.value });
 export const derived = computed(() => {
   try {
     return deriveDraft(store.draft);
@@ -156,8 +156,6 @@ async function saveSettingsNow(quiet: boolean, retried = false): Promise<void> {
 
 export function patchSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): void {
   store.settings = { ...store.settings, ...(typeof patch === "function" ? patch(store.settings) : patch) };
-  // A picked spool that Spoolman deleted is dropped with the next save (only judged on loaded data, never on an empty answer).
-  if (store.spoolman.state === "ok") store.settings = { ...store.settings, slotSpools: pruneSlotSpools(store.settings.slotSpools, store.spoolman.data) };
   pinCurrency();
   void followLanguage(store.settings.language, store.host.appLanguage);
   clearTimeout(saveTimer);
@@ -168,8 +166,8 @@ function pinCurrency(): void {
   const s = store.settings;
   if (s.currency !== null) return;
   const d = s.defaults;
-  const hasMoney = d.energyPerKwh !== null || d.laborPerHourMinor !== null || d.maintenancePerHourMinor > 0 || d.fixedPerPrintHourMinor > 0 || d.minOrderMinor > 0 || d.dailyProfitMinor > 0 || d.shipping.minor > 0
-    || Object.keys(s.manualPrices).length > 0 || s.extrasCatalog.length > 0;
+  const hasMoney = d.filamentPerKgMinor !== null || d.energyPerKwh !== null || d.laborPerHourMinor !== null || d.maintenancePerHourMinor > 0 || d.fixedPerPrintHourMinor > 0 || d.minOrderMinor > 0 || d.dailyProfitMinor > 0 || d.shipping.minor > 0
+    || s.filaments.some((f) => f.minor !== null) || Object.keys(s.manualPrices).length > 0 || s.extrasCatalog.length > 0;
   if (hasMoney) store.settings = { ...s, currency: liveCurrency.value, defaultsCurrency: s.defaultsCurrency ?? liveCurrency.value };
 }
 export const patchDefaults = (patch: Partial<Defaults>): void => patchSettings((s) => ({ defaults: { ...s.defaults, ...patch } }));

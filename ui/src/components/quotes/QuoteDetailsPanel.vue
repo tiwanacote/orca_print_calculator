@@ -37,13 +37,13 @@ const texts = computed(() => ({ ...store.settings.sheet.fields, ...props.quote.s
 const rowOf = (key: string): RowDetails => props.modelValue.rows?.[key] ?? {};
 function setRow(key: string, p: Partial<RowDetails>): void { patch({ rows: { ...props.modelValue.rows, [key]: { ...rowOf(key), ...p } } }); }
 
-/** What the slice says of a row: the distinct materials and colors of its plate, of the plates its parts come from, or of every plate. */
+/** What the plates say of a row: the distinct materials and colors, by the commercial name when its filament was chosen, of its plate, of the plates its parts come from, or of every plate. */
 function sliced(key: string): { material: string; color: string } {
   const included = new Set(props.quote.input.plates.filter((p) => p.include).map((p) => p.index));
   const parts = props.quote.input.items?.find((x) => x.id === key)?.of.map((o) => o.key);
   const slots = props.quote.plates.filter((p) => (parts ? included.has(p.index) && p.parts?.some((x) => parts.includes(x.key)) : key === "all" ? included.has(p.index) : String(p.index) === key)).flatMap((p) => p.slots);
   const join = (xs: string[]): string => [...new Set(xs.filter(Boolean))].join(" + ").slice(0, ROW_TEXT_MAX);
-  return { material: join(slots.map((s) => (s.material ?? "").trim())), color: join(slots.map((s) => colorName(s.color))) };
+  return { material: join(slots.map((s) => (s.filament?.material || s.material || "").trim())), color: join(slots.map((s) => s.filament?.name.trim() || colorName(s.filament?.color ?? s.color))) };
 }
 const fillable = computed(() => props.plain.rows.some((r) => {
   const from = sliced(r.key), has = rowOf(r.key);

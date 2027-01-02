@@ -30,7 +30,7 @@ const plate = (index: number, materials: (string | null)[], bedTemp?: number | n
 };
 const derive = (list: HostPlate[], printer: PrinterProfile = TWO): Derived => {
   const s = settings({ printers: { "Snapmaker U1": printer } });
-  return deriveQuote({ settings: s, draft: newDraft(s), plates: list, host: HOST, spoolman: { filaments: [], spools: [] }, spooler: null, currency: "BRL" });
+  return deriveQuote({ settings: s, draft: newDraft(s), plates: list, host: HOST, currency: "BRL" });
 };
 const watts = (materials: (string | null)[], bedTemp?: number | null, printer?: PrinterProfile): number => derive([plate(0, materials, bedTemp)], printer).quoteInput.costs.machine.wattsW10 / 10;
 

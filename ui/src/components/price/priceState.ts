@@ -57,12 +57,6 @@ export const hero = computed<Hero>(() => {
 /** Things the price does not count yet (unknown time/weight/usage, unset energy/labor/wear, unpriced filament, an extra whose row is gone): the number is partial. */
 export const missingCount = computed(() => { const d = derived.value; return d.notCounted.length + slotsWithoutPrice(d).length + (d.items ? lostExtras(d.quoteInput.extras, d.items.rows).length : 0); });
 
-/** True while an offline Spoolman (one that is configured) leaves some included filament priced from profiles or manual prices. */
-export const priceFromFallback = computed(() => {
-  if (store.draft.frozenPlates || !store.settings.spoolman.url.trim() || store.spoolman.state !== "offline") return false;
-  return derived.value.quoteInput.plates.some((p) => derived.value.charged.has(p.index) && (derived.value.slotMatches[p.index] ?? []).some((v) => v.priceSource === "preset" || v.priceSource === "manual"));
-});
-
 /** Move focus to what explains what is missing: the gap list (unknown values and unpriced filament are all listed there), else the not-counted note. */
 export async function focusMissing(): Promise<void> {
   await nextTick();

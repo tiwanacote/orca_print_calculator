@@ -5,7 +5,6 @@ import { nextTick, type App } from "vue";
 import HelpGuide from "../src/components/HelpGuide.vue";
 import FilamentChip from "../src/components/plates/FilamentChip.vue";
 import PlateCard from "../src/components/plates/PlateCard.vue";
-import PlateList from "../src/components/plates/PlateList.vue";
 import PlateNotices from "../src/components/plates/PlateNotices.vue";
 import PricePanel from "../src/components/price/PricePanel.vue";
 import ChannelEditor from "../src/components/settings/ChannelEditor.vue";
@@ -76,18 +75,16 @@ describe("Costs panel: the rows add up to Cost per piece", () => {
     expect(rowsSum(el) + minor(selling.querySelector("[data-amount]"))).toBeGreaterThan(minor(el.querySelector("[data-testid=cost-per-piece]")));
   });
 
-  test("the filament row opens nothing: it says how much and how many, and goes to the plates, where its values are", async () => {
+  test("the filament row says how much and how many, and opens to the general cost and the filaments used", async () => {
     load("ok", { draft: byPlates() }); // one run is one piece: its weight is the piece's
-    const plates = await show(PlateList);
     const el = await show(SectionsArea);
     const btn = el.querySelector<HTMLButtonElement>("[data-section=filament] .sec-btn")!;
-    expect(btn.hasAttribute("aria-expanded")).toBe(false);
-    expect(btn.hasAttribute("aria-controls")).toBe(false);
-    expect(txt(btn)).toMatch(/^Filament: 401 g · 2 filaments ?R\$[\d.,]+\. Edit under Plates$/);
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(txt(btn)).toMatch(/^Filament: 401 g · 2 filaments ?R\$[\d.,]+$/);
     btn.click();
     await nextTick();
-    expect(document.activeElement).toBe(plates.querySelector("#plates-title"));
-    expect(el.querySelector("#filament-body")).toBeNull();
+    expect(el.querySelector<HTMLInputElement>("#field-filamentPerKgMinor")!.value).toBe("90.00");
+    expect([...el.querySelectorAll("[data-used-filament] .nm")].map(txt)).toEqual(["PLA · Sunlu Cotton White", "PETG · Overture Ocean Blue"]);
   });
 
   test("an unknown weight: the filament row is marked partial and gives no weight it does not know", async () => {
@@ -113,7 +110,7 @@ describe("a preset price is a normal state, not a warning", () => {
     const p = store.plates[0]!;
     return show(PlateCard, { plate: p, row: null, matches: slotMatches.value[p.index] ?? [], include: true, copies: 1, stale: false, frozen: false });
   };
-  test("without Spoolman: the source is muted text after the weight, no amber chip", async () => {
+  test("the source is muted text after the weight, no amber chip", async () => {
     load("noSpoolman");
     const el = await chips();
     expect(derived.value.slotMatches[store.plates[0]!.index]!.every((m) => m.source === "preset")).toBe(true);
@@ -122,15 +119,6 @@ describe("a preset price is a normal state, not a warning", () => {
     const src = el.querySelector("[data-source=preset]")!;
     expect(txt(src)).toBe("· Preset price");
     expect(src.classList.contains("oui-muted")).toBe(true);
-  });
-  test("Spoolman set up and not answering: the stand-in price keeps its amber chip, because that needs doing something about", async () => {
-    load("ok");
-    store.spoolman = { state: "offline", data: { currency: null, filaments: [], spools: [] }, error: "unreachable" };
-    const el = await chips();
-    const chip = el.querySelector(".oui-chip.src")!;
-    expect(chip.getAttribute("data-tone")).toBe("warn");
-    expect(txt(chip)).toBe("Preset price");
-    expect(el.querySelector("[data-source=preset]")).toBeNull();
   });
   test("no price at all stays red", async () => {
     load("unmatched");

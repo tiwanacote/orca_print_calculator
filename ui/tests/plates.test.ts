@@ -135,111 +135,51 @@ describe("chips, rows and picker", () => {
     expect(row.getAttribute("aria-label")).toBe("1 PLA Silk");
     expect(row.outerHTML).not.toMatch(/#12|_local|@Snapmaker/);
   });
-  test("picking a spool keeps it for this printer preset and slot; reset goes back to Auto", async () => {
+  test("choosing a filament keeps it for every plate with this preset and color; reset goes back to the general cost", async () => {
     seed("ok");
     await mount(PlateList);
     root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
     root.querySelector<HTMLButtonElement>(".mrow .actions button")!.click(); await settle();
-    const opts = document.querySelectorAll<HTMLElement>(".oui-listbox-option");
-    expect(opts.length).toBeGreaterThan(3);
-    // Owner rule: no Spoolman ids ("#9", "spool 9") in what the picker shows.
-    for (const o of opts) expect(o.textContent ?? "").not.toMatch(/#\d|spool \d/i);
-    const spool = Array.from(opts).find((o) => o.querySelector(".opt[data-spool='9']"))!;
-    spool.click(); await settle();
-    expect(store.settings.slotSpools).toEqual({ "Snapmaker U1 (0.4 nozzle)#1": { filamentId: 1, spoolId: 9, preset: "Generic PLA @U1" } });
-    expect(store.settings.slotOverrides).toEqual({});
-    expect(root.querySelector(".mrow [data-priced-by]")?.textContent).toBe("Spoolman spool");
-    expect(root.querySelector(".mrow")?.textContent).toContain("Picked spool");
-    expect(root.textContent ?? "").not.toMatch(/#\d/);
-    const reset = root.querySelector<HTMLButtonElement>(".mrow .actions .icon-btn-sm")!;
-    expect(reset).not.toBeNull();
-    reset.click(); await flush();
-    expect(store.settings.slotSpools).toEqual({});
+    const opts = [...document.querySelectorAll<HTMLElement>(".oui-listbox-option")];
+    expect(opts.map((o) => o.querySelector<HTMLElement>("[data-filament]")!.dataset.filament)).toEqual(["general", "fil-white", "fil-green", "fil-black", "fil-gold", "fil-blue", "fil-tpu"]); // the same material first, then the nearest color
+    opts.find((o) => o.querySelector("[data-filament='fil-black']"))!.click(); await settle();
+    expect(store.settings.filamentPicks).toEqual({ "Generic PLA @U1|#e8e8e8": "fil-black", "Generic PETG (#12)|#2e6fbf": "fil-blue" });
+    expect([...root.querySelectorAll("article")].map((a) => a.textContent!.includes("Prusament Galaxy Black"))).toEqual([true, true, true]);
+    expect(root.querySelector(".mrow [data-priced-by]")?.textContent).toBe("own price");
+    root.querySelector<HTMLButtonElement>("[data-testid=filament-reset]")!.click(); await flush();
+    expect(store.settings.filamentPicks).toEqual({ "Generic PETG (#12)|#2e6fbf": "fil-blue" });
+    expect(root.querySelector(".mrow")?.textContent).toContain("R$90.00/kg");
+    expect(root.querySelector(".mrow [data-priced-by]")?.textContent).toBe("general cost");
   });
-  test("the Auto option clears this slot's spool and the older pick for its preset", async () => {
+  test("the general cost is an option of its own, and the one in use is the one highlighted", async () => {
     seed("ok");
-    store.settings = { ...store.settings, slotOverrides: { "Generic PLA @U1": { filamentId: 4 }, "Generic PETG (#12)": { filamentId: 13 } }, slotSpools: { "Snapmaker U1 (0.4 nozzle)#1": { filamentId: 1, spoolId: 9 }, "Other printer#1": { filamentId: 1, spoolId: 1 } } };
     await mount(PlateList);
+    const selected = () => document.querySelector<HTMLElement>(".oui-listbox-option[aria-selected='true'] [data-filament]")?.dataset.filament;
     root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
     root.querySelector<HTMLButtonElement>(".mrow .actions button")!.click(); await settle();
-    expect(document.querySelector(".oui-listbox-option[aria-selected='true'] [data-spool='9']")).not.toBeNull();
-    document.querySelector<HTMLElement>(".oui-listbox-option .opt")!.click(); await settle();
-    expect(store.settings.slotSpools).toEqual({ "Other printer#1": { filamentId: 1, spoolId: 1 } });
-    expect(store.settings.slotOverrides).toEqual({ "Generic PETG (#12)": { filamentId: 13 } });
-  });
-  test("a filament with no spool in use can be picked; a deleted picked spool is noted, then pruned on the next save", async () => {
-    seed("ok");
-    store.spoolman = { ...store.spoolman, data: { ...store.spoolman.data, filaments: [...store.spoolman.data.filaments, { id: 30, vendor: "Acme", name: "Bare PLA", material: "PLA", price: 50, weight: 1000, colorHex: "#E8E8E8" }] } };
-    store.settings = { ...store.settings, slotSpools: { "Snapmaker U1 (0.4 nozzle)#2": { filamentId: 12, spoolId: 999 } } };
-    await mount(PlateList);
-    root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
-    expect(root.querySelectorAll(".mrow")[1]?.textContent).toContain("The picked spool is archived or deleted in Spoolman");
+    expect(selected()).toBe("fil-white");
+    document.querySelector<HTMLElement>("[data-filament=general]")!.click(); await settle();
+    expect(store.settings.filamentPicks).toEqual({ "Generic PETG (#12)|#2e6fbf": "fil-blue" });
     root.querySelector<HTMLButtonElement>(".mrow .actions button")!.click(); await settle();
-    const bare = [...document.querySelectorAll<HTMLElement>(".oui-listbox-option")].find((o) => o.textContent?.includes("Bare PLA"))!;
-    bare.click(); await settle();
-    expect(store.settings.slotSpools).toEqual({ "Snapmaker U1 (0.4 nozzle)#1": { filamentId: 30, preset: "Generic PLA @U1" } }); // #2's dead pick pruned
-    expect(root.querySelector(".mrow")?.textContent).toContain("R$50.00/kg");
+    expect(selected()).toBe("general");
   });
-  test("the older pick for the preset is the one highlighted in the picker", async () => {
-    seed("ok");
-    store.settings = { ...store.settings, slotOverrides: { "Generic PLA @U1": { filamentId: 4, spoolId: 4 } } };
-    await mount(PlateList);
-    root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
-    root.querySelector<HTMLButtonElement>(".mrow .actions button")!.click(); await settle();
-    expect(document.querySelector(".oui-listbox-option[aria-selected='true'] [data-spool='4']")).not.toBeNull();
-  });
-  test("no printer preset: the picker offers no spools, nothing is stored, the hint is hidden", async () => {
-    seed("ok", false);
-    store.host = { ...store.host, printerPreset: null };
-    store.spoolman = { ...store.spoolman, state: "ok" };
-    store.settings = { ...store.settings, slotOverrides: { "Generic PLA @U1": { filamentId: 4 } } };
-    await mount(PlateList);
-    root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
-    expect(root.querySelector(".mrow .hint")).toBeNull();
-    root.querySelector<HTMLButtonElement>(".mrow .actions button")!.click(); await settle();
-    expect(document.body.textContent).toContain("Select a printer preset to pick a spool per slot.");
-    expect(document.querySelector("[role=listbox]")).toBeNull();
-    const { setSlotSpool } = await import("../src/components/plates/slots");
-    const m = { plateIndex: 0, slot: store.plates[0]!.slots[0]!, key: "", source: "preset", filamentId: null, spoolId: null, pricePerKg: 24, priceSource: "preset" } as const;
-    setSlotSpool(m, { filamentId: 1, spoolId: 1 });
-    expect(store.settings.slotSpools).toEqual({});
-    expect(store.settings.slotOverrides).toEqual({ "Generic PLA @U1": { filamentId: 4 } }); // a refused pick is not an Auto
-  });
-  test("the preset-price hint shows only while Spoolman is connected", async () => {
-    seed("ok", false);
+  test("a cost taken from the OrcaSlicer preset says so, and what to do instead", async () => {
+    seed("noSpoolman");
     await mount(PlateList);
     root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
     expect(root.querySelector(".mrow [data-priced-by]")?.textContent).toBe("Orca preset");
-    expect(root.querySelector(".mrow .hint")).toBeNull();
-    app?.unmount(); root.innerHTML = "";
-    seed("ok");
-    store.spooler = null;
-    store.spoolman = { ...store.spoolman, data: { ...store.spoolman.data, filaments: [], spools: [] } };
-    await mount(PlateList);
-    root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
-    expect(root.querySelector(".mrow .hint")?.textContent).toContain("Pick a spool");
+    expect(root.querySelector(".mrow .hint")?.textContent).toContain("Set a general cost or choose a filament.");
   });
-  test("picker search filters and keyboard Enter picks the best spool", async () => {
+  test("picker search filters and keyboard Enter picks the best filament", async () => {
     seed("ok");
     await mount(PlateList);
     root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
     root.querySelector<HTMLButtonElement>(".mrow .actions button")!.click(); await settle();
     const input = document.querySelector<HTMLInputElement>("[role=dialog] input[type=text]")!;
-    input.value = "polyterra"; input.dispatchEvent(new Event("input")); await settle();
-    expect([...document.querySelectorAll<HTMLElement>(".oui-listbox-option .opt")].map((o) => o.dataset.spool)).toEqual(["2", "10"]);
+    input.value = "sunlu"; input.dispatchEvent(new Event("input")); await settle();
+    expect([...document.querySelectorAll<HTMLElement>(".oui-listbox-option .opt")].map((o) => o.dataset.filament)).toEqual(["fil-white", "fil-gold"]);
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await settle();
-    expect(Object.values(store.settings.slotSpools)[0]).toEqual({ filamentId: 2, spoolId: 2, preset: "Generic PLA @U1" });
-  });
-  test("spoolman unset: note replaces the list, typed price is stored per preset", async () => {
-    seed("ok", false);
-    await mount(PlateList);
-    root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
-    root.querySelector<HTMLButtonElement>(".mrow .actions button")!.click(); await settle();
-    expect(document.querySelector("[role=listbox]")).toBeNull();
-    expect(document.body.textContent).toContain("Connect Spoolman to pick a spool.");
-    const field = document.querySelector<HTMLInputElement>("[role=dialog] input")!;
-    field.value = "27.50"; field.dispatchEvent(new Event("input")); await flush();
-    expect(Object.values(store.settings.manualPrices)[0]).toBe(2750);
+    expect(store.settings.filamentPicks["Generic PLA @U1|#e8e8e8"]).toBe("fil-white");
   });
 });
 

@@ -169,12 +169,11 @@ describe("incomplete quote", () => {
 });
 
 describe("offline Spoolman", () => {
-  test("the price says which prices stand in, and Quotes, Extras and Settings still open", async () => {
+  test("Quotes, Extras and Settings still open", async () => {
     const el = await boot("offline");
     await tick(9000); // the mock Spoolman times out
     expect(store.spoolman.state).toBe("offline");
     expect(el.querySelector("[data-spoolman-offline]")).not.toBeNull();
-    expect(el.querySelector("[data-testid=price-origin]")!.textContent).toContain("Spoolman is offline");
     for (const [name, sel] of [["Quotes", "#quotes-title"], ["Extras and stock", "main.stock"], ["Settings", "main.settings"]] as const) {
       tab(el, name).click();
       await tick();

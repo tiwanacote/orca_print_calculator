@@ -23,8 +23,7 @@ const rows = computed(() => gapsOf(derived.value.snapshots, included).map((g) =>
   const text = g.kind === "price" ? t("gap.price", { n: g.plate, slot })
     : t(`gap.${g.kind}${legacy || (g.kind === "time" && frozen.value && p?.secondsKnown === undefined) ? "Legacy" : ""}`, { n: g.plate, slot });
   const confirmLabel = !legacy ? "" : g.kind === "grams" ? t("gap.confirmGrams", { n: g.plate, slot }) : t("gap.confirmConsumption", { n: g.plate });
-  const pick = g.kind === "price" && !frozen.value ? // a saved quote's filament rows are read-only: no picker to open
-    { plate: g.plate - 1, slot: g.slot } : null; // the plate list is 0-based, the text 1-based
+  const pick = g.kind === "price" ? { plate: g.plate - 1, slot: g.slot } : null; // the plate list is 0-based, the text 1-based
   return { g, id: `${g.kind}-${g.plate}-${slot}`, text, confirmLabel, pick };
 }));
 // A manual entry is fixed with Edit, not by slicing again.
@@ -46,7 +45,7 @@ async function confirm(g: Gap): Promise<void> {
       <li v-for="r in rows" :key="r.id" :data-gap="r.id">
         <OuiIcon :icon="I.warning" :size="14" tone="warn" />
         <span class="tx">{{ r.text }}</span>
-        <Button v-if="r.pick" text severity="secondary" size="small" type="button" data-gap-pick @click="requestPick(r.pick.plate, r.pick.slot)">{{ t("flag.pickSpool") }}</Button>
+        <Button v-if="r.pick" text severity="secondary" size="small" type="button" data-gap-pick @click="requestPick(r.pick.plate, r.pick.slot)">{{ t("filament.choose") }}</Button>
         <Button v-if="r.confirmLabel" text severity="secondary" size="small" type="button" data-gap-confirm :aria-label="r.confirmLabel" @click="confirm(r.g)">{{ t("gap.confirm") }}</Button>
       </li>
     </ul>

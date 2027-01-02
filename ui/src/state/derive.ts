@@ -1,27 +1,22 @@
 // Pure host + settings + draft -> engine input -> result mapping (docs/ux.md §5.1). No Vue, no store: unit-tested directly.
 import { toChannelInput, type ChannelDef } from "../engine/channels";
 import { currencyDigits, kwhE4 } from "../engine/money";
-import { materialRate, minorPerKg } from "../engine/costs";
 import type { Workday } from "../engine/daily";
 import { itemDays, pricedPlates, type RowDays } from "../engine/items";
 import { decimalString } from "../format";
-import { inventoryRate, matchSlot, type SpoolmanFilament } from "../engine/match";
 import { CALC_VERSION, FAILURE_RATE_CALC, LEGACY_CALC, RATE_ON_COST, type ChannelQuote, type FailureRule, type QuoteChannel, type QuoteInput, type QuoteMachine, type QuotePlate, type QuoteResult, type QuoteSlot } from "../engine/quote";
 import { WORKDAY } from "./defaults";
 import { draftEstimate } from "./validate";
 import { snapshotGaps } from "./completeness";
 import { marginOf, markupTarget } from "./markup";
 import { frozenPrinter, hasWear, machineOf, platePrinter, sameMachine, selectedPrinter, type PlatePrinter } from "./printers";
-import { inventoryServer, sameServer } from "./server";
+import { filamentOf, priceSlot, withGeneral } from "./filaments";
 import { countedParts, plateParts, quoteRows, toItems, type RowPlate, type Rows } from "./items";
 import { NO_TAX } from "./tax";
-import type { Defaults, Draft, HostInfo, HostPlate, HostSlot, NotCounted, PlateSnapshot, Settings, SlotMatchView, SlotSpool, SpoolerInfo, SpoolmanSpoolRow } from "./types";
+import type { Defaults, Draft, HostInfo, HostPlate, HostSlot, NotCounted, PlateSnapshot, Settings, SlotMatchView, SlotSource } from "./types";
 
 export type DeriveInput = {
-  settings: Settings; draft: Draft; plates: readonly HostPlate[]; host: HostInfo;
-  spoolman: { filaments: readonly SpoolmanFilament[]; spools: readonly SpoolmanSpoolRow[] };
-  inventoryReady?: boolean;
-  spooler: SpoolerInfo; currency: string;
+  settings: Settings; draft: Draft; plates: readonly HostPlate[]; host: HostInfo; currency: string;
 };
 export type Derived = {
   digits: number; defaults: Defaults; selectedChannelId: string;
@@ -48,13 +43,13 @@ export const safeDigits = (currency: string): number => {
 const HOUR_S = 36;
 const hoursOf = (w: Defaults["workday"]): Workday => ({ attendedS: w.attended * HOUR_S, unattendedS: w.unattended * HOUR_S });
 /** The cost defaults a saved quote was priced with, read back from its frozen engine input (exact for every Defaults key).
- *  `workday`: the hours to show for a quote that does not say its own; they are not in its prices. */
-export function defaultsFromInput(input: QuoteInput, digits: number, workday: Defaults["workday"] = WORKDAY): Defaults {
+ *  `filamentPerKgMinor` and `workday`: to show, for a quote that does not say its own; they are not in its prices. */
+export function defaultsFromInput(input: QuoteInput, digits: number, workday: Defaults["workday"] = WORKDAY, filamentPerKgMinor: number | null = null): Defaults {
   const c = input.costs;
   const e4 = c.kwhE4 === 0 ? null : decimalString(c.kwhE4, digits + 2).replace(/\.?0+$/, "");
   const ship = input.shipping.mode === "customer" && input.shipping.minor === 0 ? { mode: "none" as const, minor: 0 } : input.shipping;
   return {
-    energyPerKwh: e4, failureBp: c.failure.bp,
+    filamentPerKgMinor, energyPerKwh: e4, failureBp: c.failure.bp,
     maintenancePerHourMinor: c.maintenancePerHourCents, fixedPerPrintHourMinor: c.fixedCostPerPrintHourCents,
     laborPerHourMinor: c.labor.perHourCents === 0 ? null : c.labor.perHourCents, laborMinutes: c.labor.minutes, setupMinutes: input.setup.minutes,
     targetMarginBp: input.targetMarginBp, pretty: input.pretty, minOrderMinor: input.minOrderMinor,
@@ -75,106 +70,48 @@ export function defaultsDiff(value: Defaults, base: Defaults): Draft["overrides"
 /** Draft overrides win over the defaults (§7.2). */
 export const effectiveDefaults = (d: Defaults, overrides: Draft["overrides"]): Defaults => ({ ...d, ...overrides });
 
-export function slotKey(source: SlotMatchView["source"], filamentId: number | null, spoolId: number | null, preset: string, pricePerKg: number | null = null): string {
-  if (source === "manual") return `manual:${preset}`;
-  // each plate carries the preset price it was sliced with: plates sliced before and after a price change are two lines, not a conflict
-  if (source === "preset") return pricePerKg === null ? `preset:${preset}` : `preset:${preset}@${pricePerKg}`;
-  if (source === "none" || filamentId === null) return `none:${preset}`;
-  return `sm:${filamentId}:${spoolId ?? 0}`;
-}
+/** On the cost in the OrcaSlicer preset, because neither a filament nor the general cost says what a kg costs. */
+export const isFallback = (m: Pick<SlotMatchView, "priceSource">): boolean => m.priceSource === "preset";
 
-/** Where a slot's spool pick is kept: per printer preset and slot number (several slots often share one filament preset). */
-export const slotSpoolKey = (printerPreset: string | null | undefined, n: number): string | null => (printerPreset ? `${printerPreset}#${n}` : null);
-
-/** On the Orca preset price with no pick behind it: what the hint and the Pick spool shortcut are for. */
-export const isFallback = (m: Pick<SlotMatchView, "priceSource" | "source">): boolean => m.priceSource === "preset" && m.source !== "assigned" && m.source !== "override";
-
-/** The slot's pick, unless it was made for another filament preset (the slot was reloaded with something else). No printer preset, no picks. */
-export function slotSpoolFor(slotSpools: Readonly<Record<string, SlotSpool>> | undefined, key: string | null, preset: string): SlotSpool | undefined {
-  const p = key !== null && slotSpools && Object.prototype.hasOwnProperty.call(slotSpools, key) ? slotSpools[key] : undefined;
-  return p && (p.preset === undefined || p.preset === preset) ? p : undefined;
-}
-/** Picks whose spool (or filament) Spoolman deleted; an archived spool's pick is kept (unarchiving brings it back). Only call with loaded Spoolman data. */
-export function pruneSlotSpools(
-  slotSpools: Readonly<Record<string, SlotSpool>>,
-  data: { filaments: readonly { id: number }[]; spools: readonly { id: number; archived: boolean }[] },
-): Record<string, SlotSpool> {
-  const picks = Object.entries(slotSpools);
-  if (!picks.length || (!data.filaments.length && !data.spools.length)) return { ...slotSpools }; // an empty answer (a fresh or restoring server) is no proof
-  const ok = (p: SlotSpool) => (p.spoolId === undefined ? data.filaments.some((f) => f.id === p.filamentId) : data.spools.some((s) => s.id === p.spoolId));
-  return Object.fromEntries(picks.filter(([, p]) => ok(p)));
-}
-
-export function manualOf(slot: HostSlot, settings: Settings, currency: string): number | undefined {
+/** The price typed for a slot before the shop had a list of filaments, or in a manual entry. */
+export function manualOf(slot: HostSlot, settings: Pick<Settings, "manualPrices">, currency: string): number | undefined {
   if (!slot.preset.trim()) return slot.manual?.currency === currency ? slot.manual.minor : undefined;
   return Object.prototype.hasOwnProperty.call(settings.manualPrices, slot.preset) ? settings.manualPrices[slot.preset] : undefined;
 }
 
-export function pickOf(slot: HostSlot, settings: Settings, host: HostInfo): SlotSpool | undefined {
-  return slot.preset.trim() ? slotSpoolFor(settings.slotSpools, slotSpoolKey(host.printerPreset, slot.n), slot.preset)
-    : sameServer(slot.pick?.server, settings.spoolman.url) ? slot.pick : undefined;
+/** A slot of a live plate: what the engine and its snapshot take, and the row the page shows. */
+function slotOf(plateIndex: number, slot: HostSlot, i: DeriveInput, row: number, general: number | null, digits: number): { view: SlotMatchView; quote: QuoteSlot; snap: PlateSnapshot["slots"][number] } {
+  const filament = filamentOf(slot, i);
+  const { key, pricePerKgMinor, rate, source, priceSource, priceKnown } = priceSlot({ preset: slot.preset, at: `${plateIndex}:${row}` }, { filament, typed: manualOf(slot, i.settings, i.currency), general, presetCost: slot.costPerKg }, digits);
+  const quote: QuoteSlot = {
+    n: slot.n, label: slot.preset, key, gramsMg: slot.grams === null ? 0 : Math.round(slot.grams * 1000), pricePerKgMinor,
+    // A reduced denominator dividing 1 kg needs no extra snapshot data: the integer price/kg is already exact.
+    ...(rate && 1_000_000 % rate.mg !== 0 ? { rate } : {}),
+  };
+  return {
+    view: { plateIndex, slot, key, source, filament, pricePerKg: priceKnown ? pricePerKgMinor / 10 ** digits : null, rate, priceSource }, quote,
+    snap: { ...quote, color: slot.color, material: slot.material, source, priceSource, ...(filament ? { filament } : {}), gramsKnown: slot.grams !== null, priceKnown },
+  };
 }
 
-function viewOf(plateIndex: number, slot: HostSlot, i: DeriveInput, row: number, digits: number): SlotMatchView {
-  // Spooler's preset links name ids on its own Spoolman: on another server they would point at unrelated filaments.
-  const spooler = sameServer(i.spooler?.url, i.settings.spoolman.url) ? i.spooler : null;
-  const assigned = pickOf(slot, i.settings, i.host);
-  const m = matchSlot(
-    { n: slot.n, preset: slot.preset, costPerKg: slot.costPerKg, notes: slot.notes, material: slot.material, color: slot.color },
-    {
-      filaments: i.spoolman.filaments, spools: i.spoolman.spools, overrides: i.settings.slotOverrides,
-      spoolerPresetToFilament: spooler?.presetToFilament ?? {}, spoolerPresetToSpool: spooler?.presetToSpool ?? {},
-      assigned,
-    },
-  );
-  const manual = manualOf(slot, i.settings, i.currency);
-  // Spoolman's own price wins; a match that found no Spoolman price is priced like an unmatched slot (typed, then preset).
-  const fromSpoolman = m.priceSource === "spool" || m.priceSource === "filament";
-  if (!fromSpoolman && typeof manual === "number" && manual > 0) {
-    const pricePerKg = manual / 10 ** digits;
-    const key = slot.preset.trim() ? slotKey("manual", null, null, slot.preset) : `local:${plateIndex}:${row}`;
-    return { plateIndex, slot, key, source: "manual", filamentId: m.filamentId, spoolId: m.spoolId, pricePerKg, priceSource: "manual", spoolPinned: m.spoolPinned };
-  }
-  // The engine merges slots by key and needs one price per key: a preset-priced match is keyed by its preset, not the filament.
-  const keySource = fromSpoolman ? m.source : m.priceSource === "preset" ? "preset" : "none";
-  const f = fromSpoolman && i.spoolman.filaments.find((x) => x.id === m.filamentId);
-  const spool = m.priceSource === "spool" ? i.spoolman.spools.find((x) => x.id === m.spoolId) : undefined;
-  const rate = f ? inventoryRate(f, spool, digits) : materialRate(m.pricePerKg, 1000, digits);
-  return { plateIndex, slot, key: slotKey(keySource, m.filamentId, m.spoolId, slot.preset, m.pricePerKg), source: m.source, filamentId: m.filamentId, spoolId: m.spoolId,
-    pricePerKg: rate ? minorPerKg(rate) / 10 ** digits : null, rate: rate ?? undefined, priceSource: m.priceSource, spoolPinned: m.spoolPinned,
-    ...(assigned && m.source !== "assigned" && i.spoolman.filaments.length
-      ? { pickGone: assigned.spoolId === undefined ? { kind: "filament" as const, id: assigned.filamentId } : { kind: "spool" as const, id: assigned.spoolId } } : {}) };
-}
-
-const toQuoteSlot = (v: SlotMatchView, digits: number): QuoteSlot => ({
-  n: v.slot.n, label: v.slot.preset, key: v.key,
-  gramsMg: v.slot.grams === null ? 0 : Math.round(v.slot.grams * 1000),
-  pricePerKgMinor: v.rate ? minorPerKg(v.rate) : v.pricePerKg === null ? 0 : Math.round(v.pricePerKg * 10 ** digits),
-  // A reduced denominator dividing 1 kg needs no extra snapshot data: the integer price/kg is already exact.
-  ...(v.rate && 1_000_000 % v.rate.mg !== 0 ? { rate: v.rate } : {}),
-});
-
-/** Stock is live, even when price is frozen. A spool id alone does not say whether stock was pinned. */
-function verifiedStock(s: Pick<PlateSnapshot["slots"][number], "filamentId" | "spoolId" | "spoolPinned">, i: DeriveInput): boolean {
-  if (s.spoolPinned === undefined || !i.spoolman.filaments.some((f) => f.id === s.filamentId)) return false;
-  const stock = i.spoolman.spools.filter((r) => !r.archived && r.filamentId === s.filamentId && (!s.spoolPinned || r.id === s.spoolId));
-  return stock.length > 0 && stock.every((r) => Number.isFinite(r.remainingWeight));
-}
-
+const SOURCES: readonly string[] = ["list", "general", "manual", "preset", "none"] satisfies SlotSource[];
+/** What a saved slot says of its source or price; "saved" for what this version no longer has (Spoolman's spools and filaments). */
+const savedAs = <T extends string>(s: string): T | "saved" => (SOURCES.includes(s) ? s as T : "saved");
 /** Frozen plates (saved quote): the snapshot already holds engine slots; make render views from them. */
-function frozenViews(p: PlateSnapshot, digits: number, i: DeriveInput, server: string | undefined): SlotMatchView[] {
+function frozenViews(p: PlateSnapshot, digits: number): SlotMatchView[] {
   const gaps = snapshotGaps(p);
-  const connected = i.inventoryReady !== false && !!server && p.server === server;
   const unknown = (kind: "grams" | "price", n: number) => gaps.some((g) => g.kind === kind && "slot" in g && g.slot === n);
-  return p.slots.map((s) => ({
-    plateIndex: p.index,
-    // an unknown weight or price stays null (never 0 g / free) so reopening and duplicating cannot turn it into a number
-    slot: { n: s.n, preset: s.label, grams: unknown("grams", s.n) ? null : s.gramsMg / 1000, color: s.color, costPerKg: null, notes: "", material: s.material ?? null },
-    key: s.key, source: s.source, filamentId: s.filamentId ?? null, spoolId: s.spoolId ?? null, spoolPinned: s.spoolPinned,
-    stockUnverified: s.filamentId != null && (!connected || !verifiedStock(s, i)),
-    pricePerKg: unknown("price", s.n) ? null : s.pricePerKgMinor / 10 ** digits, rate: s.rate,
-    priceSource: s.priceSource ?? (s.source === "manual" || s.source === "preset" ? s.source : null),
-  }));
+  return p.slots.map((s) => {
+    const by = s.priceSource ?? (s.source === "manual" || s.source === "preset" ? s.source : null), priced = !unknown("price", s.n);
+    return {
+      plateIndex: p.index,
+      // an unknown weight or price stays null (never 0 g / free) so reopening and duplicating cannot turn it into a number
+      slot: { n: s.n, preset: s.label, grams: unknown("grams", s.n) ? null : s.gramsMg / 1000, color: s.color, costPerKg: null, notes: "", material: s.material ?? null },
+      key: s.key, source: savedAs<SlotSource>(s.source), filament: s.filament ?? null,
+      pricePerKg: priced ? s.pricePerKgMinor / 10 ** digits : null, rate: s.rate,
+      priceSource: !priced ? null : by === null ? "saved" : savedAs<"list" | "general" | "manual" | "preset">(by),
+    };
+  });
 }
 
 function channelsFor(i: DeriveInput, selectedId: string): { list: QuoteChannel[]; skipped: ChannelDef[] } {
@@ -226,7 +163,8 @@ export function deriveQuote(i: DeriveInput): Derived {
   const fi = i.draft.frozenInput ?? null; // a saved quote is open: its own numbers, not today's settings
   const defaults = effectiveDefaults(i.draft.frozenDefaults ?? i.settings.defaults, i.draft.overrides);
   const frozen = i.draft.frozenPlates;
-  const server = inventoryServer(i.settings.spoolman.url);
+  // A saved quote's filaments keep the price they were saved with, until its general cost is changed or today's settings are applied.
+  const regeneral = "filamentPerKgMinor" in i.draft.overrides || (!fi && defaults.filamentPerKgMinor !== null);
   const slotMatches: Record<number, SlotMatchView[]> = {};
   const qPlates: QuotePlate[] = [];
   const snapshots: PlateSnapshot[] = [];
@@ -243,34 +181,25 @@ export function deriveQuote(i: DeriveInput): Derived {
   };
 
   if (frozen) {
-    for (const p of frozen) {
-      slotMatches[p.index] = frozenViews(p, digits, i, server);
+    for (const was of frozen) {
+      const p = regeneral ? withGeneral(was, defaults.filamentPerKgMinor, digits) : was;
+      slotMatches[p.index] = frozenViews(p, digits);
       const parts = partsOf(p);
       qPlates.push({ index: p.index, name: p.name ?? undefined, seconds: p.seconds, include: ctl(p.index).include, copies: ctl(p.index).copies,
-        slots: p.slots.map(({ n, label, key, gramsMg, pricePerKgMinor, rate }) => ({ n, label, key, gramsMg, pricePerKgMinor, ...(rate ? { rate } : {}) })), ...parts.quote, // same key order as toQuoteSlot
+        slots: p.slots.map(({ n, label, key, gramsMg, pricePerKgMinor, rate }) => ({ n, label, key, gramsMg, pricePerKgMinor, ...(rate ? { rate } : {}) })), ...parts.quote, // same key order as slotOf
         ...(fi && p.machine ? { machine: p.machine } : {}) });
       snapshots.push(parts.snap.parts && JSON.stringify(parts.snap.parts) !== JSON.stringify(p.parts) ? { ...p, ...parts.snap } : p);
     }
   } else {
     for (const p of i.plates) {
-      const views = p.slots.map((s, row) => {
-        const v = viewOf(p.index, s, i, row, digits);
-        return v.filamentId !== null && (i.inventoryReady === false || !verifiedStock(v, i)) ? { ...v, stockUnverified: true } : v;
-      });
-      slotMatches[p.index] = views;
-      const slots = views.map((v) => toQuoteSlot(v, digits));
+      const rows = p.slots.map((s, row) => slotOf(p.index, s, i, row, defaults.filamentPerKgMinor, digits));
+      slotMatches[p.index] = rows.map((r) => r.view);
       const seconds = p.seconds ?? 0, parts = partsOf(p);
-      qPlates.push({ index: p.index, name: p.name ?? undefined, seconds, include: ctl(p.index).include, copies: ctl(p.index).copies, slots, ...parts.quote });
+      qPlates.push({ index: p.index, name: p.name ?? undefined, seconds, include: ctl(p.index).include, copies: ctl(p.index).copies, slots: rows.map((r) => r.quote), ...parts.quote });
       snapshots.push({
         index: p.index, name: p.name, seconds, secondsKnown: p.seconds !== null, consumption: p.consumption ?? (p.slots.length ? "known" : "missing"),
         ...(p.source === "manual" ? { manual: true } : {}), ...(typeof p.bedTemp === "number" ? { bedTemp: p.bedTemp } : {}), ...parts.snap,
-        ...(server && views.some((v) => v.filamentId !== null) ? { server } : {}),
-        slots: slots.map((s, k) => {
-          const v = views[k]!;
-          return { ...s, color: v.slot.color, material: v.slot.material, source: v.source, priceSource: v.priceSource,
-            filamentId: v.filamentId, spoolId: v.spoolId, spoolPinned: v.spoolPinned,
-            gramsKnown: v.slot.grams !== null, priceKnown: v.pricePerKg !== null };
-        }),
+        slots: rows.map((r) => r.snap),
       });
     }
   }

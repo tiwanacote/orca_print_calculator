@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 vi.mock("../src/bridge", async (orig) => ({ ...(await orig<typeof import("../src/bridge")>()), call: vi.fn() }));
 import { BridgeError, call } from "../src/bridge";
 import { openQuote } from "../src/state/quotes";
-import { currency, currencySource, fetchSpoolman, patchSettings, slotMatches, store } from "../src/state/store";
+import { currency, currencySource, fetchSpoolman, patchSettings, store } from "../src/state/store";
 import { spoolman } from "../src/mock/fixtures";
 import { load } from "./priceKit";
 
@@ -42,21 +42,18 @@ async function connect(at: string, data: unknown = spoolman()): Promise<void> {
 }
 
 describe("F04: Spoolman origin", () => {
-  test("removing the address empties filaments, spools and currency; prices fall back to the preset or manual route", async () => {
+  test("removing the address empties filaments, spools and currency", async () => {
     await connect(A, eur());
     expect(store.spoolman.state).toBe("ok");
     expect(store.spoolman.data.filaments.length).toBeGreaterThan(0);
     expect(currencySource.value).toBe("spoolman");
     expect(currency.value).toBe("EUR");
-    const withSpoolman = JSON.stringify(slotMatches.value);
 
     url("");
     await fetchSpoolman();
     expect(store.spoolman).toEqual({ state: "unset", data: { currency: null, filaments: [], spools: [] }, error: null });
     expect(currencySource.value).toBe("settings"); // the manual currency field works again
     expect(currency.value).toBe("BRL"); // the configured one
-    expect(JSON.stringify(slotMatches.value)).not.toBe(withSpoolman);
-    expect(Object.values(slotMatches.value).flat().every((v) => v.priceSource !== "filament" && v.priceSource !== "spool")).toBe(true);
   });
 
   test("a late answer from the removed address does not bring its data back", async () => {

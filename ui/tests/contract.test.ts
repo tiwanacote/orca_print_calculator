@@ -199,7 +199,7 @@ describe("boot through get_state", () => {
     expect(S.store.status).toBe("ready");
     const { depreciationEnabled, failureMode, failureIncludesMachine, ...defaults } = inputSettings().defaults as Settings["defaults"] & Record<"depreciationEnabled" | "failureMode" | "failureIncludesMachine", unknown>;
     expect([depreciationEnabled, failureMode, failureIncludesMachine]).toEqual([true, "expected_waste", false]); // an older file: its wear and failure choices are dropped, and without the customer's tax it gets none, nor a profit per day
-    expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: { ...defaults, tax: NO_TAX, dailyProfitMinor: 0, workday: WORKDAY } });
+    expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: { ...defaults, filamentPerKgMinor: null, tax: NO_TAX, dailyProfitMinor: 0, workday: WORKDAY } });
     expect(S.store.settings.sheet).toEqual({ ...EMPTY_BRAND, ...inputSettings().sheet }); // an older file without brand fields gets the empty brand
     expect(S.store.quotes).toEqual(inputQuotes());
     expect(S.store.spooler).toEqual({ url: "http://192.168.1.10:7912", presetToFilament: { "Generic PLA @U1": 3, "Generic PETG (#12)": 12 }, presetToSpool: {} });
@@ -208,13 +208,6 @@ describe("boot through get_state", () => {
     expect(S.currency.value).toBe("BRL");
     expect(S.store.spoolman.data.spools.map((s) => s.id)).toEqual([1, 2, 3]); // malformed row dropped by the host
     expect(S.store.spoolman.data.spools[0]!.remainingWeight).toBe(412.5);
-  });
-  test("Spoolman match uses the spool price over the filament price and skips the archived spool", async () => {
-    await boot(load("saved_spooler"), load("spoolman"));
-    const plate = { ...(last(load("slice_single")).out[0]!.data as { plates: HostPlate[] }).plates[0]!, slots: [{ n: 1, preset: "Generic PLA @U1", grams: 10, color: null, costPerKg: 24, notes: "", material: "PLA" }] };
-    S.setPlates([plate]);
-    const m = S.slotMatches.value[0]![0]!;
-    expect([m.source, m.filamentId, m.spoolId, m.pricePerKg, m.priceSource]).toEqual(["spooler", 3, 1, 95, "spool"]);
   });
   test("save_settings sends what get_state later returns", async () => {
     const r = await boot(load("saved_spooler"));

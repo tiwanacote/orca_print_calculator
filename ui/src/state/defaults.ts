@@ -3,7 +3,7 @@ import { DEFAULT_CHANNELS } from "../engine/channels";
 import type { ChannelDef } from "../engine/channels";
 import { MAX_TAX_BP, PRETTY_MODES } from "../engine/quotePricing";
 import { isLocale } from "../i18n";
-import type { CatalogExtra, Defaults, Draft, HostPlate, PrinterProfile, Settings } from "./types";
+import type { CatalogExtra, Defaults, Draft, Filament, HostPlate, PrinterProfile, Settings } from "./types";
 import { MAX_MARGIN_BP, MAX_MARKUP_BP, presetFor } from "./markup";
 import { BRAND_SHAPES, DESIGN_SHAPES, EMPTY_BRAND } from "./sheet";
 import { NO_TAX, TAX_NAME_MAX } from "./tax";
@@ -18,6 +18,7 @@ export const DAY_HOURS = 2400;
 
 /** `currency`: fill energy and labor with typical values for it (BRL, USD, EUR); other currencies start not set. */
 export const defaultDefaults = (currency?: string | null): Defaults => ({
+  filamentPerKgMinor: null, // never a guess: without it the cost in each OrcaSlicer preset stands
   energyPerKwh: presetFor(currency)?.energyPerKwh ?? null, failureBp: 500,
   maintenancePerHourMinor: 0, fixedPerPrintHourMinor: 0,
   laborPerHourMinor: presetFor(currency)?.laborPerHourMinor ?? null, laborMinutes: 10, setupMinutes: 0,
@@ -36,7 +37,7 @@ export const defaultSettings = (currency: string | null, directName: string, pre
   version: 1, onboarded: false, language: "auto", csvSeparator: "auto", currency, defaultsCurrency: presetFor(presetCurrency) ? presetCurrency! : null,
   spoolman: { url: "", refreshS: 30 }, defaults: defaultDefaults(presetCurrency),
   channels: [directChannel(directName)], comparedChannelIds: ["direct"], defaultChannelId: "direct",
-  printers: {}, slotOverrides: {}, slotSpools: {}, manualPrices: {}, extrasCatalog: [],
+  printers: {}, slotOverrides: {}, slotSpools: {}, filaments: [], filamentPicks: {}, manualPrices: {}, extrasCatalog: [],
   sheet: { shopName: "", footer: "", validityDays: 15, nextNo: 1, ...EMPTY_BRAND },
   ui: { open: {}, sheetMode: "summary" },
 });
@@ -76,6 +77,15 @@ function migratePrinter(p: unknown): PrinterProfile | null {
 }
 const migrateExtra = (e: unknown): CatalogExtra | null =>
   isRec(e) && typeof e.key === "string" && typeof e.label === "string" && natural(e.unitMinor) && natural(e.qtyE3) && (e.per === "piece" || e.per === "plate" || e.per === "order") ? { key: e.key, label: e.label, unitMinor: e.unitMinor, qtyE3: e.qtyE3, per: e.per, ...(natural(e.stockE3) && e.stockE3 >= 0 ? { stockE3: e.stockE3 } : {}) } : null;
+const HEX = /^#[0-9a-f]{6}$/i;
+/** A filament with a text or a price that cannot be read is set aside whole: a price is never quietly read as the general cost. */
+function migrateFilament(f: unknown): Filament | null {
+  if (!isRec(f) || typeof f.key !== "string" || !f.key) return null;
+  const { key, material = "", brand = "", name = "", color = null, minor = null } = f;
+  if (typeof material !== "string" || typeof brand !== "string" || typeof name !== "string") return null;
+  if ((color !== null && !(typeof color === "string" && HEX.test(color))) || (minor !== null && !int(0, BIG)(minor))) return null;
+  return { key, material, brand, name, color: color as string | null, minor: (minor as number | null) || null };
+}
 
 /** Rows that fail `f` are returned in `dropped` instead of vanishing. */
 function listRows<T>(v: unknown, f: (x: unknown) => T | null): { kept: T[]; dropped: unknown[] } {
@@ -99,6 +109,7 @@ const BIG = MAX_MONEY_MINOR;
 const int = (min: number, max: number) => (v: unknown): boolean => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const bool = (v: unknown): boolean => typeof v === "boolean";
 const SHAPES: { [K in keyof Defaults]-?: (v: unknown) => boolean } = {
+  filamentPerKgMinor: (v) => v === null || int(0, BIG)(v),
   energyPerKwh: (v) => v === null || (typeof v === "string" && /^\d{1,9}(\.\d{1,9})?$/.test(v)),
   failureBp: int(0, 9500),
   maintenancePerHourMinor: int(0, BIG), fixedPerPrintHourMinor: int(0, BIG), laborPerHourMinor: (v) => v === null || int(0, BIG)(v),
@@ -165,10 +176,12 @@ export function migrateSettings(saved: unknown): Partial<Settings> | null {
   const ss = mapRows(saved.slotSpools, (o) => (isRec(o) && natural(o.filamentId) && (o.spoolId === undefined || natural(o.spoolId)) && (o.preset === undefined || typeof o.preset === "string")
     ? { filamentId: o.filamentId, ...(o.spoolId === undefined ? {} : { spoolId: o.spoolId }), ...(o.preset === undefined ? {} : { preset: o.preset }) } : null));
   const mp = mapRows(saved.manualPrices, (n) => (natural(n) ? n : null));
+  const fl = listRows(saved.filaments, migrateFilament);
+  const fp = mapRows(saved.filamentPicks, (k) => (typeof k === "string" && k ? k : null));
   const ex = listRows(saved.extrasCatalog, migrateExtra);
   const out: Record<string, unknown> = { ...saved, version: 1 };
   if (ch.kept.length) out.channels = ch.kept; else delete out.channels;
-  out.printers = pr.kept; out.slotOverrides = so.kept; out.slotSpools = ss.kept; out.manualPrices = mp.kept; out.extrasCatalog = ex.kept;
+  out.printers = pr.kept; out.slotOverrides = so.kept; out.slotSpools = ss.kept; out.filaments = fl.kept; out.filamentPicks = fp.kept; out.manualPrices = mp.kept; out.extrasCatalog = ex.kept;
   // Dropped rows stay in the file (settings.invalid) so a save never deletes what the user typed, even if we cannot read it.
   const old = isRec(saved.invalid) ? saved.invalid : {};
   const bag: Record<string, unknown> = {};
@@ -177,7 +190,7 @@ export function migrateSettings(saved: unknown): Partial<Settings> | null {
     const merged = Array.isArray(now) ? union(Array.isArray(before) ? before : [], now) : { ...(isRec(before) ? before : {}), ...(now as Record<string, unknown>) }; // spread defines own keys, so "__proto__" stays data
     if (Array.isArray(merged) ? merged.length : Object.keys(merged).length) bag[name] = merged;
   };
-  keep("channels", ch.dropped); keep("printers", pr.dropped); keep("extrasCatalog", ex.dropped); keep("slotOverrides", so.dropped); keep("slotSpools", ss.dropped); keep("manualPrices", mp.dropped);
+  keep("channels", ch.dropped); keep("printers", pr.dropped); keep("extrasCatalog", ex.dropped); keep("slotOverrides", so.dropped); keep("slotSpools", ss.dropped); keep("filaments", fl.dropped); keep("filamentPicks", fp.dropped); keep("manualPrices", mp.dropped);
   if (Object.keys(bag).length) out.invalid = bag; else delete out.invalid;
   out.defaults = migrateDefaults(saved.defaults, defaultDefaults()).value;
   for (const [k, ok] of Object.entries(SCALARS)) if (own(out, k) && !ok(out[k])) delete out[k];

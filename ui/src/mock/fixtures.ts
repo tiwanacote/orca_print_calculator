@@ -1,9 +1,10 @@
 // Dev-harness fixtures. Never imported by production code (main.ts loads mock/ only under import.meta.env.DEV).
-import type { HostInfo, HostPart, HostPlate, HostSlot, SavedQuote, Settings, SpoolerInfo, SpoolmanData } from "../state/types";
+import type { Filament, HostInfo, HostPart, HostPlate, HostSlot, SavedQuote, Settings, SpoolerInfo, SpoolmanData } from "../state/types";
 import { defaultSettings } from "../state/defaults";
 import { deriveQuote } from "../state/derive";
 import type { Draft } from "../state/types";
 import { newDraft } from "../state/defaults";
+import { pickKey } from "../state/filaments";
 
 export const HOST: HostInfo = { projectName: "Desk organizer", printerModel: "Snapmaker U1", printerVendor: "Snapmaker", printerPreset: "Snapmaker U1 (0.4 nozzle)", printerModels: ["Bambu Lab A1 mini", "Prusa MK4S", "Snapmaker U1"], pluginVersion: "0.1.0" };
 export const BAMBU_HOST: HostInfo = { projectName: "Gridfinity bins", printerModel: "Bambu Lab X1 Carbon", printerVendor: "BBL", pluginVersion: "0.1.0" };
@@ -56,11 +57,26 @@ export const spoolman = (): SpoolmanData => ({
   }),
 });
 
+/** The shop's filaments: one with no price of its own takes the general cost. The sample plates load the white PLA and the blue PETG. */
+export const filaments = (): Filament[] => [
+  { key: "fil-white", material: "PLA", brand: "Sunlu", name: "Cotton White", color: "#F3F3F1", minor: 9990 },
+  { key: "fil-blue", material: "PETG", brand: "Overture", name: "Ocean Blue", color: "#2E6FBF", minor: 12400 },
+  { key: "fil-black", material: "PLA", brand: "Prusament", name: "Galaxy Black", color: "#222222", minor: 12990 },
+  { key: "fil-gold", material: "PLA Silk", brand: "Sunlu", name: "Royal Gold", color: "#D4AF37", minor: 10900 },
+  { key: "fil-green", material: "PLA", brand: "3D Fila", name: "Mint Green", color: "#7BC8A4", minor: null },
+  { key: "fil-tpu", material: "TPU", brand: "Voolt3D", name: "", color: "#1A1A1A", minor: 15900 },
+];
+export const filamentPicks = (): Record<string, string> => ({ [pickKey(PLA, "#E8E8E8")!]: "fil-white", [pickKey(PETG, "#2E6FBF")!]: "fil-blue" });
+
+/** As before any filament cost is set: every slot falls back to what its OrcaSlicer preset costs. */
+export const withoutFilaments = (s: Settings): Settings => ({ ...s, filaments: [], filamentPicks: {}, defaults: { ...s.defaults, filamentPerKgMinor: null } });
+
 export function settings(over: Partial<Settings> = {}): Settings {
   const s = defaultSettings("BRL", "Direct");
   return {
     ...s, onboarded: true, spoolman: { url: "http://192.168.1.10:7912" },
-    defaults: { ...s.defaults, energyPerKwh: "0.95", laborPerHourMinor: 3000, targetMarginBp: 3000 },
+    filaments: filaments(), filamentPicks: filamentPicks(),
+    defaults: { ...s.defaults, filamentPerKgMinor: 9000, energyPerKwh: "0.95", laborPerHourMinor: 3000, targetMarginBp: 3000 },
     channels: [
       s.channels[0]!,
       { id: "store", name: "Online store", taxBp: 600, surchargeMinor: 0, tiers: [{ minMinor: 0, pctBp: 500, fixedMinor: 100, shippingMinor: 0 }] },
@@ -77,7 +93,7 @@ export function settings(over: Partial<Settings> = {}): Settings {
 export function savedQuotes(): SavedQuote[] {
   const s = settings();
   const draft: Draft = { ...newDraft(s), byPlates: true, quantity: 10, title: "Desk organizer", customer: "Ana Souza" };
-  const d = deriveQuote({ settings: s, draft, plates: plates(), host: HOST, spoolman: spoolman(), spooler: spooler(), currency: "BRL" });
+  const d = deriveQuote({ settings: s, draft, plates: plates(), host: HOST, currency: "BRL" });
   const sel = d.selected;
   if (!d.result.ok || !sel || !sel.ok) return [];
   const mk = (id: string, no: number, day: number): SavedQuote => ({

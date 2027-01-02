@@ -31,7 +31,7 @@ const on = (p: HostPlate, printer: HostPlate["printer"]): HostPlate => ({ ...p, 
 const mixed = (): HostPlate[] => { const [a, b] = plates(); return [a!, on(b!, slicedOn(BAMBU_HOST))]; };
 const input = (over: Partial<DeriveInput> & { printers?: Settings["printers"] } = {}): DeriveInput => {
   const s = settings({ printers: over.printers ?? two });
-  return { settings: s, draft: newDraft(s), plates: mixed(), host: HOST, spoolman: { filaments: [], spools: [] }, spooler: null, currency: "BRL", ...over };
+  return { settings: s, draft: newDraft(s), plates: mixed(), host: HOST, currency: "BRL", ...over };
 };
 const line = (q: QuoteInput, id: string): number => { const r = computeQuote(q); if (!r.ok) throw new Error("no price"); return r.lines.find((l) => l.id === id)?.perOrder ?? 0; };
 

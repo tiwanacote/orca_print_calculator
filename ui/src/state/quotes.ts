@@ -5,6 +5,7 @@ import { intlLocale, t } from "../i18n";
 import { quoteNo } from "../format";
 import { confirmZero, type Gap } from "./completeness";
 import { newDraft } from "./defaults";
+import { choicesOf, generalOf } from "./filaments";
 import { confirmedReceipt, draftConflict, draftSave, isDirty, matchesRevision, pendingSave, revisionOf, settleReadReceipt, stable, type DraftSave } from "./dirty";
 import { hasInvalidFields } from "./invalid";
 import { changeDraft } from "./draftUndo";
@@ -13,7 +14,7 @@ import { filesText } from "../files";
 import { newKey } from "../ids";
 import { CALC_VERSION, LEGACY_CALC, RATE_ON_COST, type ChannelOk, type QuoteOk, type QuotePlate } from "../engine/quote";
 import { calculationOf, defaultsDiff, defaultsFromInput, keptCalculation, safeDigits } from "./derive";
-import { RECOVER_CODES, acceptQuotes, canApplySettings, closePreview, currency, currencyConflict, seen, derived, flushSettings, patchSettings, quoteItems, recoverState, setPlates, setRow, setView, store } from "./store";
+import { RECOVER_CODES, acceptQuotes, canApplySettings, closePreview, currency, currencyConflict, liveCurrency, seen, derived, flushSettings, patchSettings, quoteItems, recoverState, setPlates, setRow, setView, store } from "./store";
 import { dismissToast, showToast } from "@orca-plugins/ui-foundation/src/components";
 import { carryRows, isOwn, rowsFrom, settleRows } from "./items";
 import { keepDrawings } from "./rowPictures";
@@ -167,10 +168,11 @@ function draftFromQuote(q: SavedQuote): Draft | undefined {
   try {
     const typed = (p: QuotePlate): number | undefined => p.parts?.find((x) => isOwn(x.key))?.pieces;
     const plates = Object.fromEntries(q.input.plates.map((p) => [p.index, { include: p.include, copies: p.copies, ...(typed(p) ? { pieces: typed(p) } : {}) }]));
+    const { workday, filamentPerKgMinor } = store.settings.defaults, ours = q.currency === (store.settings.defaultsCurrency ?? liveCurrency.value);
     return {
       ...newDraft(store.settings), quoteId: q.id, quoteRevision: stable(q), title: q.title, customer: q.customer, note: q.note, details: q.details, channelId: q.channelId,
       quantity: q.input.quantity, unitsPerSet: q.input.unitsPerSet ?? 1, ...(q.input.mode === "items" ? rowsFrom(q.input, q.plates) : { byPlates: true }), plates, extras: q.input.extras, discountTiers: q.input.discountTiers,
-      needsReview: q.needsReview, overrides: {}, frozenPlates: q.plates, currency: q.currency, frozenInput: q.input, frozenDefaults: defaultsFromInput(q.input, safeDigits(q.currency), store.settings.defaults.workday),
+      needsReview: q.needsReview, overrides: {}, frozenPlates: q.plates, currency: q.currency, frozenInput: q.input, frozenDefaults: defaultsFromInput(q.input, safeDigits(q.currency), workday, generalOf(q.plates) ?? (ours ? filamentPerKgMinor : null)),
     };
   } catch (e) {
     console.error("openQuote", e);
@@ -273,12 +275,12 @@ export function useCurrentSlice(): void {
   // A quote in another currency keeps its amounts in that currency: mixing them with today's would misread every one.
   if (!canApplySettings.value || currencyConflict.value) return;
   changeDraft(() => {
-    const { byPlates, quantity, unitsPerSet, frozenPlates } = store.draft;
+    const { byPlates, quantity, unitsPerSet, frozenPlates } = store.draft, filaments = choicesOf(derived.value.snapshots, store.settings.filaments);
     if (store.pendingPlates) setPlates(store.pendingPlates);
     else store.draft = { ...store.draft, ...carryRows(store.draft, frozenPlates ?? [], store.plates) };
     // the quote's own cost defaults stay (as overrides of today's); its channels and printer profile give way to today's
     const kept = store.draft.frozenDefaults ? { ...defaultsDiff(store.draft.frozenDefaults, store.settings.defaults), ...store.draft.overrides } : store.draft.overrides;
-    store.draft = { ...store.draft, calculation: keptCalculation(store.draft), frozenPlates: null, frozenInput: null, frozenDefaults: null, applied: undefined, sliceCurrency: currency.value, currency: null, overrides: kept, byPlates: undefined, quantity: 1, unitsPerSet: 1 };
+    store.draft = { ...store.draft, calculation: keptCalculation(store.draft), frozenPlates: null, frozenInput: null, frozenDefaults: null, applied: undefined, sliceCurrency: currency.value, currency: null, overrides: kept, ...filaments, byPlates: undefined, quantity: 1, unitsPerSet: 1 };
     // A quote from before items said how many were ordered of the whole: that still holds when the slice is one product or one part.
     const [only, more] = quoteItems.value.rows;
     if (byPlates && only && !more && (!only.product || unitsPerSet === 1)) setRow(only.id, { quantity });

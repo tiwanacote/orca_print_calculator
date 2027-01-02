@@ -4,9 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { nextTick } from "vue";
 import QuotePreview from "../src/components/quotes/QuotePreview.vue";
 import { setLocale } from "../src/i18n";
-import { HOST, plates, savedQuotes, settings as fxSettings, spoolman, spooler } from "../src/mock/fixtures";
-import { deriveQuote, slotSpoolKey, type DeriveInput } from "../src/state/derive";
-import { newDraft } from "../src/state/defaults";
+import { HOST, plates, savedQuotes, settings as fxSettings } from "../src/mock/fixtures";
 import { deleteQuote, useCurrentSlice } from "../src/state/quotes";
 import * as S from "../src/state/store";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
@@ -77,18 +75,5 @@ describe("without a host", () => {
     expect(txt(m.root)).toContain("R$");
     expect(txt(m.root)).not.toMatch(/¥|JP¥/);
     m.app.unmount(); m.root.remove();
-  });
-
-  test("5: a typed price on a slot pinned to an unpriced spool keeps the pinned spool", () => {
-    const s = fxSettings();
-    const sm = spoolman();
-    const unpriced = { filaments: sm.filaments.map((f) => ({ ...f, price: null })), spools: sm.spools.map((x) => ({ ...x, price: null })) };
-    const slot = plates()[0]!.slots[0]!;
-    const pin = { [slotSpoolKey(HOST.printerPreset, slot.n)!]: { filamentId: 2, spoolId: 2 } };
-    const settings = { ...s, slotSpools: pin, manualPrices: { [slot.preset]: 5000 } };
-    const input: DeriveInput = { settings, draft: newDraft(settings), plates: plates(), host: HOST, spoolman: unpriced, spooler: spooler(), currency: "BRL" };
-    const v = deriveQuote(input).slotMatches[0]![0]!;
-    expect(v.priceSource).toBe("manual");
-    expect(v).toMatchObject({ spoolId: 2, spoolPinned: true });
   });
 });

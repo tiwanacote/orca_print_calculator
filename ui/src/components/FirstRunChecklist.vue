@@ -2,8 +2,7 @@
 // Inline 3-step setup checklist above the plate list; never a modal (docs/ux.md §2.4).
 // A row shows its check as soon as its value is valid, but collapses only when focus leaves it, so typing is never interrupted.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
-import InputText from "@orca-plugins/ui-foundation/src/ui/InputText.vue";
-import { computed, nextTick, reactive, ref, watch } from "vue";
+import { computed, nextTick, reactive, watch } from "vue";
 import { money, percent, perKwh } from "../format";
 import { t } from "../i18n";
 import { liveCurrency as currency, liveDigits as digits, finishOnboarding, locale, patchDefaults, store } from "../state/store";
@@ -14,20 +13,16 @@ import * as I from "@orca-plugins/ui-foundation/src/icons";
 import MoneyField from "./base/MoneyField.vue";
 import MarkupField from "./base/MarkupField.vue";
 import { energyText, energyUnits, maxEnergyUnits } from "./costs/shared";
-import { EXAMPLE_URL, useSpoolmanUrl } from "./settings/useSpoolmanUrl";
 import { UNIT } from "./settings/units";
 
 type Row = "filament" | "energy" | "time";
 const d = computed(() => store.settings.defaults);
-const sp = useSpoolmanUrl();
-const skipped = ref(false);
 const done = computed<Record<Row, boolean>>(() => ({
-  filament: !!store.settings.spoolman.url || skipped.value,
+  filament: d.value.filamentPerKgMinor !== null,
   energy: d.value.energyPerKwh !== null,
   time: d.value.laborPerHourMinor !== null,
 }));
 const collapsed = reactive<Record<Row, boolean>>({ filament: done.value.filament, energy: done.value.energy, time: done.value.time });
-const spoolerUrl = computed(() => (store.spooler?.url && !store.settings.spoolman.url ? store.spooler.url : null));
 const rows: Row[] = ["filament", "energy", "time"];
 
 function leave(row: Row, e: FocusEvent): void {
@@ -39,11 +34,8 @@ async function reopen(row: Row): Promise<void> {
   await nextTick();
   document.querySelector<HTMLElement>(`[data-row="${row}"] input`)?.focus();
 }
-const connect = (): void => { if (sp.commit() && sp.url.value.trim()) collapsed.filament = true; };
-const useSpooler = (): void => { if (spoolerUrl.value && sp.use(spoolerUrl.value)) collapsed.filament = true; };
-const skip = (): void => { skipped.value = true; collapsed.filament = true; };
 const summary = (row: Row): string => {
-  if (row === "filament") return store.settings.spoolman.url ? t("setup.filamentDone", { url: store.settings.spoolman.url }) : t("setup.skipped");
+  if (row === "filament") return d.value.filamentPerKgMinor === null ? "" : `${money(d.value.filamentPerKgMinor, currency.value, locale.value)}${UNIT.kg}`;
   if (row === "energy") { const u = energyUnits(d.value.energyPerKwh, digits.value); return u === null ? "" : perKwh(u, currency.value, locale.value); }
   const rate = d.value.laborPerHourMinor;
   return rate === null ? "" : t("setup.timeDone", { rate: money(rate, currency.value, locale.value), margin: percent(markupTarget(d.value), locale.value) });
@@ -72,20 +64,10 @@ const title = (row: Row): string => t(row === "filament" ? "setup.filament" : ro
           </p>
           <template v-else>
             <p class="fr-title">{{ title(row) }}</p>
-            <template v-if="row === 'filament'">
-              <template v-if="spoolerUrl">
-                <p class="sm oui-muted">{{ t("setup.spoolerFound", { url: spoolerUrl }) }}</p>
-                <div class="row fr-act"><Button severity="secondary" type="button" @click="useSpooler">{{ t("setup.useSpoolman") }}</Button><Button text type="button" @click="skip">{{ t("setup.skip") }}</Button></div>
-              </template>
-              <template v-else>
-                <div class="fr-url">
-                  <InputText v-model="sp.url.value" type="text" inputmode="url" autocomplete="off" spellcheck="false" :placeholder="EXAMPLE_URL" :aria-label="t('spoolman.url')" :invalid="!!sp.error.value" :aria-invalid="sp.error.value ? 'true' : undefined" @keydown.enter="connect" />
-                  <Button severity="secondary" type="button" @click="connect">{{ t("setup.connect") }}</Button>
-                </div>
-                <p v-if="sp.error.value" class="sm bad" role="alert">{{ sp.error.value }}</p>
-                <Button text type="button" class="fr-skip" @click="skip">{{ t("setup.skip") }}</Button>
-              </template>
-            </template>
+            <MoneyField
+              v-if="row === 'filament'" :model-value="d.filamentPerKgMinor" :label="t('filament.general')" :digits="digits" :currency="currency" :step="10 ** digits" :unit="UNIT.kg" nullable
+              :helper="t('setup.filamentHelp')" width="md" @update:model-value="(v) => patchDefaults({ filamentPerKgMinor: v || null })"
+            />
             <MoneyField
               v-else-if="row === 'energy'" :model-value="energyUnits(d.energyPerKwh, digits)" :label="t('field.energy')" :digits="digits + 2" :currency="currency" :step="10 ** digits" :unit="UNIT.kwh" :max="maxEnergyUnits(digits)" nullable
               :helper="t('field.energyHelp')" width="md" @update:model-value="(v) => patchDefaults({ energyPerKwh: energyText(v, digits) })"
@@ -112,8 +94,5 @@ const title = (row: Row): string => t(row === "filament" ? "setup.filament" : ro
 .fr-title { font-weight: 600; }
 .fr-main > * + * { margin-top: 6px; }
 .fr-line :deep(.fr-edit) { padding: 2px 6px; }
-.fr-url { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-column-gap: 8px; max-width: 460px; }
-.fr-act > * + * { margin-left: 8px; }
-.fr-skip { margin-left: -10px; }
 .fr-time { align-items: flex-start; }
 </style>

@@ -2,7 +2,7 @@
 import { t } from "../i18n";
 
 const LABEL: Record<string, string> = {
-  energyPerKwh: "field.energy", failureBp: "field.failure",
+  filamentPerKgMinor: "filament.general", energyPerKwh: "field.energy", failureBp: "field.failure",
   maintenancePerHourMinor: "field.maintenance", fixedPerPrintHourMinor: "field.fixedPerHour",
   laborPerHourMinor: "field.laborRate", laborMinutes: "field.laborMinutes", setupMinutes: "field.setupMinutes", targetMarginBp: "field.margin", targetMarkupBp: "field.margin",
   pretty: "field.pretty", minOrderMinor: "field.minOrder", dailyProfitMinor: "daily.title", workday: "daily.hours", shipping: "section.shipping", discountTiers: "batch.title", tax: "section.tax",

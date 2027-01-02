@@ -72,7 +72,7 @@ describe("incomplete price (C03, B-26)", () => {
     expect(txt(gaps)).toContain("print time is unknown");
     expect(txt(gaps)).toContain("filament 2: weight is unknown");
   });
-  test("with only an unpriced filament, the same list names the filament and offers to pick a spool", async () => {
+  test("with only an unpriced filament, the same list names the filament and offers to choose one", async () => {
     load("unmatched");
     const el = await show(PricePanel);
     const gaps = el.querySelector<HTMLElement>("[data-gaps]")!;
@@ -100,30 +100,6 @@ describe("incomplete price (C03, B-26)", () => {
     const el = await show(PriceBar, { hidden: false });
     expect(el.querySelector(".price-figure")!.classList.contains("partial")).toBe(true);
     expect(txt(el)).toContain("incomplete");
-  });
-});
-
-describe("price origin (C06)", () => {
-  const offline = (): void => {
-    load("ok");
-    store.spoolman = { state: "offline", data: { currency: "BRL", filaments: [], spools: [] }, error: "network" };
-  };
-  test("offline Spoolman with profile prices in use says so next to the price", async () => {
-    offline();
-    const el = await show(PricePanel);
-    expect(store.settings.spoolman.url).not.toBe("");
-    expect(txt(el.querySelector("[data-testid=price-origin]"))).toContain("Spoolman is offline");
-  });
-  test("Spoolman never configured, or reachable, adds no origin note", async () => {
-    load("noSpoolman");
-    expect(txt(await show(PricePanel))).not.toContain("Spoolman is offline");
-    app?.unmount(); root?.remove();
-    load("ok");
-    expect((await show(PricePanel)).querySelector("[data-testid=price-origin]")).toBeNull();
-  });
-  test("the narrow bar names the fallback", async () => {
-    offline();
-    expect(txt(await show(PriceBar, { hidden: false }))).toContain("profile prices");
   });
 });
 

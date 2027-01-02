@@ -1,5 +1,5 @@
 // Dev-harness fixtures. Never imported by production code (main.ts loads mock/ only under import.meta.env.DEV).
-import type { Filament, HostInfo, HostPart, HostPlate, HostSlot, SavedQuote, Settings, SpoolerInfo, SpoolmanData } from "../state/types";
+import type { Filament, HostInfo, HostPart, HostPlate, HostSlot, SavedQuote, Settings } from "../state/types";
 import { defaultSettings } from "../state/defaults";
 import { deriveQuote } from "../state/derive";
 import type { Draft } from "../state/types";
@@ -38,25 +38,6 @@ export const countedPlates = (which: readonly ("sku" | "clip" | "mixed" | "sides
   return which.map((k, index) => ({ ...plates()[0]!, index, shape: k, seconds: seconds[k], parts: of[k], slots: [slot(1, PLA, grams[k], "#E8E8E8", 24)] }));
 };
 
-export const spooler = (): SpoolerInfo => ({ url: "http://192.168.1.10:7912", presetToFilament: { [PLA]: 3 } });
-
-const FIL: [number, string, string, string, number, string][] = [
-  [1, "Prusament", "PLA Galaxy Black", "PLA", 129.9, "#222222"], [2, "Polymaker", "PolyTerra PLA Cotton White", "PLA", 99, "#F3F3F1"],
-  [3, "eSun", "PLA+ White", "PLA", 89.9, "#FFFFFF"], [4, "Sunlu", "PLA Silk Gold", "PLA", 109, "#D4AF37"],
-  [12, "Overture", "PETG Blue", "PETG", 119, "#2E6FBF"], [13, "Polymaker", "PolyLite PETG Grey", "PETG", 124, "#8A8A8A"],
-  [20, "Sunlu", "TPU 95A Black", "TPU", 159, "#1A1A1A"], [21, "Bambu Lab", "ASA Black", "ASA", 169, "#111111"],
-];
-// What is left on each sample spool (g of 1000): full, half, low and one Spoolman cannot weigh (null); the plate links #3 (half) and #5 (unknown).
-const LEFT = [1000, 610, 470, 835, null, 655, 430, 910, 520, 70, 450, 395, 340, 285];
-export const spoolman = (): SpoolmanData => ({
-  currency: "BRL",
-  filaments: FIL.map(([id, vendor, name, material, price, colorHex]) => ({ id, vendor, name, material, price, weight: 1000, colorHex })),
-  spools: Array.from({ length: 14 }, (_, i) => {
-    const f = FIL[i % FIL.length]!;
-    return { id: i + 1, filamentId: f[0], price: f[4] + (i % 3) * 5, initialWeight: 1000, archived: i === 13, lastUsed: `2026-1${i % 2}-0${(i % 9) + 1}T10:00:00Z`, remainingWeight: LEFT[i] };
-  }),
-});
-
 /** The shop's filaments: one with no price of its own takes the general cost. The sample plates load the white PLA and the blue PETG. */
 export const filaments = (): Filament[] => [
   { key: "fil-white", material: "PLA", brand: "Sunlu", name: "Cotton White", color: "#F3F3F1", minor: 9990 },
@@ -74,7 +55,7 @@ export const withoutFilaments = (s: Settings): Settings => ({ ...s, filaments: [
 export function settings(over: Partial<Settings> = {}): Settings {
   const s = defaultSettings("BRL", "Direct");
   return {
-    ...s, onboarded: true, spoolman: { url: "http://192.168.1.10:7912" },
+    ...s, onboarded: true,
     filaments: filaments(), filamentPicks: filamentPicks(),
     defaults: { ...s.defaults, filamentPerKgMinor: 9000, energyPerKwh: "0.95", laborPerHourMinor: 3000, targetMarginBp: 3000 },
     channels: [

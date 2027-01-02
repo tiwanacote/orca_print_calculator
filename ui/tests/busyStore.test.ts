@@ -13,7 +13,7 @@ import * as S from "../src/state/store";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
 
 const flush = async () => { for (let i = 0; i < 8; i++) { await vi.advanceTimersByTimeAsync(50); await nextTick(); } };
-const READY = () => ({ host: HOST, plates: plates(), settings: fxSettings(), quotes: savedQuotes(), spooler: null, unreadable: [], unloaded: [], busy: [], noLock: [] });
+const READY = () => ({ host: HOST, plates: plates(), settings: fxSettings(), quotes: savedQuotes(), unreadable: [], unloaded: [], busy: [], noLock: [] });
 const BUSY = () => ({ ...READY(), quotes: null, unreadable: ["quotes"], unloaded: ["quotes"], busy: ["quotes"] });
 let stop: (() => void) | null = null, app: App | null = null, root: HTMLElement | null = null;
 function boot(states: unknown[]): string[] {

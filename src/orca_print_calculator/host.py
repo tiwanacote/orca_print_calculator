@@ -2,7 +2,7 @@
 
 Threads (docs/spike.md): `on_message` and every lifecycle event except `SliceStarted` and `GCodeExportFinished`
 arrive on the UI thread. Those two arrive on the slicing worker, where only `core.split_export_msg` and the stash
-lock are used: no `orca` call, no file I/O. Spoolman requests run on a plugin thread.
+lock are used: no `orca` call, no file I/O. The plugin starts no thread of its own and never uses the network.
 Payload field names follow ui/src/state/types.ts; unknown values are None, never 0.
 """
 
@@ -23,15 +23,9 @@ from pathlib import Path
 
 import orca
 
-from . import core, mesh  # mesh: ui-foundation's plugin mesh (python/mesh.py), copied by scripts/build.py
+from . import core
 
 log = logging.getLogger("orca_print_calculator")
-MESH_ID = "print_calculator"
-MESH_NAME = "Print Calculator"
-# Spooler counts as present when the mesh sees it running: here (or stopped answering lately), or fresh in another
-# window. OrcaSlicer 2.5 denies plugins its .install_state.json, so a Spooler that is not running reads "absent" whether
-# it is turned off or not installed; files it left behind are never Spooler.
-SPOOLER_PRESENT = ("running", "stale", "other_process")
 STORE_KEYS = {core.SETTINGS_FILE: "settings", core.QUOTES_FILE: "quotes"}  # file -> the name the page uses
 log.propagate = False
 
@@ -60,9 +54,7 @@ SHAPE_TIME = 1.0            # seconds the reading may hold the window
 SHAPES_CAP = 64 * 1024 * 1024  # characters kept for all plates; over it the oldest go
 EVENTS = STALE_EVENTS + CLEAR_EVENTS + ("GCodeExportFinished", "SlicingJobComplete", "PlateDeleted", "SliceStarted", "PlateSelected")
 _MISSING = object()
-_ASYNC = object()  # handler answers later from its own thread
 
-opener = None  # None = core.open_url (same-origin redirects only); replaced in tests
 clock = time.monotonic  # replaced in tests
 
 
@@ -91,7 +83,7 @@ def temp_read_root():
 
 
 def permissions():
-    return {"threading": True, "fs_read": [temp_read_root()]}
+    return {"fs_read": [temp_read_root()]}
 
 
 TEMP_MODEL_DIR = os.path.dirname(temp_read_root())  # replaced in tests
@@ -330,21 +322,6 @@ def plate_shape(objects):
     return {"meshes": meshes, "items": items}
 
 
-def spoolman_data(raw):
-    """core.spoolman_fetch rows -> SpoolmanData (camelCase, match.ts)."""
-    return {
-        "currency": raw["currency"],
-        "filaments": [{"id": f["id"], "name": f["name"] or "", "vendor": f["vendor"], "material": f["material"],
-                       "price": f["price"], "weight": f["weight"],
-                       "colorHex": "#" + f["color_hex"].upper() if f["color_hex"] else None,
-                       "orcaPreset": f.get("orca_preset")} for f in raw["filaments"]],
-        "spools": [{"id": s["id"], "filamentId": s["filament_id"], "price": s["price"],
-                    "initialWeight": s["initial_weight"], "remainingWeight": s["remaining_weight"],
-                    "archived": s["archived"], "lastUsed": s["last_used"], "orcaPreset": s.get("orca_preset")}
-                   for s in raw["spools"]],
-    }
-
-
 def _app_language():
     """OrcaSlicer's UI language: app_info()["language"] (OrcaSlicer 2.5.x, PluginHostApp.cpp; UI thread only), else
     app_language() where a host has it (removed before 2.5.0). None when neither answers. ORG-001"""
@@ -353,14 +330,6 @@ def _app_language():
     if lang:
         return lang
     return _text(_try(lambda: orca.host.app_language())) if hasattr(orca.host, "app_language") else None
-
-
-def _orca_data_dir(path):
-    """OrcaSlicer's data folder above `path`: the parent of the nearest orca_plugins folder, only when it holds the
-    system/ preset folder OrcaSlicer makes at startup before any plugin loads. A source checkout that merely sits in a
-    folder named orca_plugins has none, so it is never taken for one. None when not found."""
-    plugins = next((p for p in Path(path).parents if p.name == "orca_plugins"), None)
-    return plugins.parent if plugins is not None and (plugins.parent / "system").is_dir() else None
 
 
 def _setup_log(folder):
@@ -389,9 +358,6 @@ class Host:
         self.printer = self.job_printer = None  # the same for the model of the selected printer
         self.selected = None     # the plate selected in Orca as last seen on the UI thread; guarded by lock
         self.job_plate = None    # self.selected when the running slice started (SliceStarted); guarded by lock
-        self.denied = set()      # Spoolman bases a worker was denied: next fetch probes on the UI thread first
-        self.inflight = {}       # Spoolman base -> [(request id, page_gen)] waiting on the one running fetch; guarded by lock
-        self.page_gen = 0        # bumped when a page loads, unloads or (re)starts: an answer for an older one is dropped
         self.plates = {}         # plate index -> HostPlate; UI thread only
         self.path_index = {}     # temp G-code path -> plate index (Orca keeps one path per plate); UI thread only
         self.shapes = {}         # id -> plate_shape of a plate in self.plates, oldest first; UI thread only
@@ -401,8 +367,6 @@ class Host:
         self.unreadable = set()  # store files that could neither be read nor set aside: never overwritten
         self.unloaded = set()    # store files not read because storage was unavailable: never overwritten until read
         self.storage_warned = False
-        self.mesh = None         # joined while the tab is loaded (join_mesh, leave_mesh)
-        self.mesh_reader = None  # reads the mesh before the tab joins
         self.notes = {"restored": [], "reset": []}  # store files restored from .bak or reset; told once
         self.busy = set()        # store files another window held at the last load: unloaded, asked again
         self.no_lock = set()     # store files on a folder that cannot lock: never written
@@ -434,11 +398,9 @@ class Host:
         return folder
 
     def new_page(self):
-        """A page loaded, unloaded or started over: its request ids start again, so answers still running are not its."""
-        with self.lock:
-            self.page_gen += 1
-            self.quote_undo.clear()
-            self.quote_versions.clear()
+        """A page loaded, unloaded or started over: what the one before it deleted or read is not this one's."""
+        self.quote_undo.clear()
+        self.quote_versions.clear()
 
     def post(self, msg):
         page = self.page
@@ -473,7 +435,7 @@ class Host:
         model = cfg("printer_model") or (_text(_try(lambda: bundle.full_config_value("printer_model"))) if bundle else None)
         path = _text(_try(lambda: orca.host.plater().project_path()))
         name = re.sub(r"\.3mf$", "", os.path.basename(path), flags=re.I) if path else None
-        preset = _text(_try(lambda: printer.name)) if printer else None  # slot spool picks are kept per printer preset
+        preset = _text(_try(lambda: printer.name)) if printer else None
         return {"projectName": name or None, "printerModel": model, "printerVendor": cfg("printer_vendor"), "printerPreset": preset,
                 "printerModels": (_try(lambda: printer_models(bundle.printers)) if bundle else None) or [], "pluginVersion": self.version, "appLanguage": _app_language()}
 
@@ -500,76 +462,6 @@ class Host:
 
     def push_plates(self, **extra):
         self.event("plates", {"plates": self.plate_list(), **extra})
-
-    def spooler_folders(self, ask_storage=True):
-        """Where Spooler keeps its files: <data folder>/spooler, the data folder being the one above orca_plugins.
-        Found from the storage folder (orca_plugins/plugin_data/[_subscribed/<user>/]<key>) and from this package's
-        own folder (orca_plugins/[_subscribed/<user>/<uuid>/__whl_extracted__/]...), known before storage is."""
-        out = []
-        for start in (self.storage() if ask_storage else "", os.path.dirname(os.path.abspath(__file__))):
-            datadir = _orca_data_dir(start) if start else None
-            if datadir and datadir / "spooler" not in out:
-                out.append(datadir / "spooler")
-        return out
-
-    def data_root(self, ask_storage=True):
-        """OrcaSlicer's data folder (the one above orca_plugins), or "" when neither storage nor this package tells.
-        ask_storage False: from this package's folder only (on_load never asks for storage, see CalculatorPage)."""
-        folders = self.spooler_folders(ask_storage)
-        return str(folders[0].parent) if folders else ""
-
-    def mesh_view(self):
-        """The Calculator's mesh handle (joined while the tab is loaded), else a reader that never joins."""
-        if self.mesh is None and self.mesh_reader is None:
-            self.mesh_reader = mesh.Mesh(MESH_ID, MESH_NAME, self.version, log=log.info)
-        view = self.mesh or self.mesh_reader
-        root = self.data_root()
-        view.root = root
-        return view
-
-    def spooler_companion(self):
-        """Spooler's state on the mesh: running, stale, other_process, newer, incompatible, update or absent."""
-        return self.mesh_view().companions(ids=["spooler"])[0]["state"]
-
-    def spooler(self, state):
-        if state not in SPOOLER_PRESENT:
-            return None
-        infos = [core.read_spooler_files(folder.parent) for folder in self.spooler_folders()]
-        info = next((i for i in infos if i["detected"]), None) or (infos[0] if infos else None)
-        if info is None:   # no data folder known: nothing to read (never a path relative to OrcaSlicer's own folder)
-            return {"url": None, "presetToFilament": {}, "presetToSpool": {}}
-        out = {"url": info["spoolman_url"], "presetToFilament": info["preset_to_filament"],
-               "presetToSpool": info["preset_to_spool"]}
-        if info.get("read_error"):   # refused (OrcaSlicer's audit hook, or the system): the page says so, not "Connected"
-            log.warning("Spooler's files not read: %s", info["read_error"])
-            out["readError"] = info["read_error"]
-        return out
-
-    def spooler_state(self):
-        """`spooler` (None unless the mesh sees it running), `spoolerState` (its mesh state) and `spoolerLooked`, the
-        folders searched for its files."""
-        state = self.spooler_companion()
-        return {"spooler": self.spooler(state), "spoolerState": state,
-                "spoolerLooked": [str(f) for f in self.spooler_folders()]}
-
-    def join_mesh(self):
-        """On the tab's load: publish the Calculator on the mesh, with a beat thread. ready() is never called, so the
-        mesh writes no file for the Calculator (it needs no legacy presence: no older plugin reads one)."""
-        if self.mesh is None:
-            self.mesh = mesh.Mesh(MESH_ID, MESH_NAME, self.version, self.data_root(False), log=log.info)
-        if not self.mesh._joined:
-            self.mesh.join(page={"kind": "tab"})
-            beat = self.mesh._beat
-            if beat is not None and beat.is_alive():   # unloaded and loaded again: the old beat, woken by the stop, is exiting
-                beat.join(1.0)   # clearing the stop does not hold it (Event.wait already returned True); its beat is in-memory
-            if beat is not None and beat.is_alive():   # stuck in a beat: it waits again on the cleared stop and keeps going
-                self.mesh._stop.clear()
-            else:
-                self.mesh.start()
-
-    def leave_mesh(self):
-        if self.mesh is not None:
-            self.mesh.leave()
 
     def load(self, name, kind):
         """Parsed file or None. Wrong JSON type is set aside like a corrupt file. A file that can be neither
@@ -643,7 +535,7 @@ class Host:
         unloaded = [key for key, name in (("settings", core.SETTINGS_FILE), ("quotes", core.QUOTES_FILE))
                     if name in self.unloaded]  # no storage folder yet: the page reads them again before saving
         return {"host": self.host_info(), "plates": self.plate_list(), "settings": settings, "quotes": quotes,
-                **self.spooler_state(), "unreadable": unreadable, "unloaded": unloaded, **notes,
+                "unreadable": unreadable, "unloaded": unloaded, **notes,
                 "busy": [STORE_KEYS[n] for n in (core.SETTINGS_FILE, core.QUOTES_FILE) if n in self.busy],
                 "noLock": [STORE_KEYS[n] for n in (core.SETTINGS_FILE, core.QUOTES_FILE) if n in self.no_lock],
                 # where export_file writes (core.write_export); None until OrcaSlicer gives a storage folder
@@ -682,9 +574,7 @@ class Host:
                 raise core.CoreError("unknown_command")
             if not isinstance(args, dict):
                 raise BadArgs()
-            result = handler(self, args, rid)
-            if result is not _ASYNC:
-                self.post({"type": "res", "id": rid, "ok": True, "data": result})
+            self.post({"type": "res", "id": rid, "ok": True, "data": handler(self, args, rid)})
         except BadArgs:
             self.reply_error(rid, "bad_args")
         except core.CoreError as exc:
@@ -893,11 +783,6 @@ def cmd_get_language(host, args, rid):
         raise core.CoreError("missing") from exc
 
 
-def cmd_check_requirements(host, args, rid):
-    """Settings › Requirements › Check again: re-read Spooler's files."""
-    return host.spooler_state()
-
-
 def _base(args, kind):
     """The document as the page last took it from the host; None (older page, or never read) keeps the file's rows."""
     value = args.get("base")
@@ -912,60 +797,6 @@ def cmd_save_settings(host, args, rid):
 def cmd_save_quotes(host, args, rid):
     """Answers the list as saved: with other windows' quotes and, for a quote whose number was taken, its new one."""
     return {"quotes": host.save(core.QUOTES_FILE, _arg(args, "quotes", list), _base(args, list), legacy="base" not in args)}
-
-
-def cmd_spoolman_fetch(host, args, rid):
-    """One fetch per base on a worker; later requests for the same base join it. After a worker was
-    denied, a single bounded /api/v1/info probe runs here on the UI thread so Orca can show its prompt."""
-    url = _arg(args, "url", str)
-    try:
-        base = core.normalize_base_url(url)
-    except ValueError as exc:
-        raise core.CoreError("bad_url", str(exc)) from exc
-    with host.lock:
-        probe = base in host.denied
-    if probe:
-        core.spoolman_probe(base, opener=opener)  # raises: the reply carries the code, base stays on the probe path
-        with host.lock:
-            host.denied.discard(base)
-    with host.lock:
-        waiter = (rid, host.page_gen)
-        if base in host.inflight:
-            host.inflight[base].append(waiter)
-            return _ASYNC
-        host.inflight[base] = [waiter]
-
-    def finish(reply):
-        with host.lock:
-            waiting, gen = host.inflight.pop(base, []), host.page_gen
-        for wid, wgen in waiting:
-            if wgen == gen:  # a reloaded page reuses ids: an answer for the page before it would resolve the wrong request
-                host.post({"type": "res", "id": wid, **reply})
-
-    def run():
-        reply = {"ok": False, "error": "host_error"}
-        try:
-            raw = core.spoolman_fetch(base, opener=opener)
-            if raw["skipped"]:
-                log.info("spoolman_fetch: %d malformed row(s) skipped", raw["skipped"])
-            reply = {"ok": True, "data": spoolman_data(raw)}
-        except core.CoreError as exc:
-            log.info("spoolman_fetch failed: %s", exc.code)  # code only: the detail can name the host
-            if exc.code == "denied":
-                with host.lock:
-                    host.denied.add(base)
-            reply = {"ok": False, "error": exc.code}
-        except Exception as exc:
-            log.error("spoolman_fetch raised %s", type(exc).__name__)
-        finally:
-            finish(reply)  # every exit path frees the base and answers every waiting id
-
-    try:
-        threading.Thread(target=run, name="opc-spoolman", daemon=True).start()
-    except Exception as exc:  # threading denied or exhausted: nobody may stay joined to a dead fetch
-        log.error("spoolman_fetch: thread not started (%s)", type(exc).__name__)
-        finish({"ok": False, "error": "host_error"})
-    return _ASYNC
 
 
 def cmd_import_sliced(host, args, rid):
@@ -1033,10 +864,8 @@ def cmd_delete_file(host, args, rid):
 COMMANDS = {
     "get_state": cmd_get_state,
     "get_language": cmd_get_language,
-    "check_requirements": cmd_check_requirements,
     "save_settings": cmd_save_settings,
     "save_quotes": cmd_save_quotes,
-    "spoolman_fetch": cmd_spoolman_fetch,
     "import_sliced": cmd_import_sliced,
     "plate_shape": cmd_plate_shape,
     "export_file": cmd_export_file,

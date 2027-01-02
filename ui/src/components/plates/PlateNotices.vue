@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What the whole calculator page needs said, once each, under the app bar: settings that were reset, unreadable files, the open
-// saved quote, Spoolman not answering, plates that may be out of date, where the plates came from, and a quote that is incomplete.
+// saved quote, plates that may be out of date, where the plates came from, and a quote that is incomplete.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { computed } from "vue";
 import { OuiBanner } from "@orca-plugins/ui-foundation/src/components";
@@ -9,7 +9,7 @@ import { date, quoteNo } from "../../format";
 import { intlLocale, t } from "../../i18n";
 import { exportBlock, savedOf } from "../../quoteFlow";
 import { closeQuote, useCurrentSlice } from "../../state/quotes";
-import { canApplySettings, dismissSettingsReset, fetchSpoolman, liveCurrency, locale, plateOrigin, setView, spoolmanDown, store, useNewSlice } from "../../state/store";
+import { canApplySettings, dismissSettingsReset, liveCurrency, locale, plateOrigin, store, useNewSlice } from "../../state/store";
 import { lead } from "../base/lead";
 import { refresh, refreshing } from "./refresh";
 import { hero, missingCount } from "../price/priceState";
@@ -32,7 +32,6 @@ const inUse = computed(() => lead(t("host.busy", { files: filesText(busyFiles.va
 const noLock = computed(() => lead(t("host.noLock", { files: filesText(lockless.value) })));
 const unreadable = computed(() => lead(t("host.unreadable", { files: filesText(broken.value) })));
 const waiting = computed(() => lead(t("host.notLoaded", { files: filesText(notLoaded.value) })));
-const off = computed(() => lead(t("spoolman.offlineAlert")));
 const stale = computed(() => lead(t("plates.staleAlert")));
 const readError = computed(() => {
   const e = store.readError;
@@ -60,7 +59,6 @@ const keys = computed(() => ({
   busy: `busy:${busyFiles.value.join(",")}`,
   noLock: `no-lock:${lockless.value.join(",")}`,
   quote: `quote-open:${saved.value?.id ?? "draft"}:${otherCurrency.value ?? ""}:${sliceKey(store.pendingPlates)}`,
-  offline: `spoolman-down:${store.settings.spoolman.url}:${store.spoolman.error ?? ""}`,
   readError: `read-error:${store.readError?.plate}:${store.readError?.code}`,
   stale: `stale:${store.plates.filter((p) => p.stale).map((p) => p.index).join(",")}`,
   origin: `origin:${fileName.value}:${sliceKey(store.pendingPlates)}`,
@@ -80,13 +78,6 @@ const keys = computed(() => ({
     <template #actions>
       <Button v-if="canApplySettings" severity="secondary" size="small" type="button" @click="useCurrentSlice">{{ t("quote.useCurrent") }}</Button>
       <Button severity="secondary" size="small" type="button" @click="closeQuote">{{ t("quote.close") }}</Button>
-    </template>
-  </OuiBanner>
-  <OuiBanner :show="spoolmanDown" tone="warn" :title="off[0]" data-spoolman-offline dismissible :dismiss-key="keys.offline" :close-label="close">
-    {{ off[1] }}
-    <template #actions>
-      <Button severity="secondary" size="small" type="button" @click="fetchSpoolman(false)">{{ t("spoolman.retry") }}</Button>
-      <Button text severity="secondary" size="small" type="button" @click="setView('settings')">{{ t("nav.settings") }}</Button>
     </template>
   </OuiBanner>
   <OuiBanner :show="!!store.readError" tone="error" :title="readError[0]" data-read-error dismissible :dismiss-key="keys.readError" :close-label="close">{{ readError[1] }}</OuiBanner>

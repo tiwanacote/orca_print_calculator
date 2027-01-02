@@ -25,7 +25,7 @@ function boot(state: Record<string, unknown>, saveAnswer: (args: Record<string, 
   };
   stop = S.init();
 }
-const base = () => ({ host: HOST, plates: plates(), settings: fxSettings(), quotes: savedQuotes(), spooler: null, unreadable: [], unloaded: [] });
+const base = () => ({ host: HOST, plates: plates(), settings: fxSettings(), quotes: savedQuotes(), unreadable: [], unloaded: [] });
 beforeEach(() => { vi.useFakeTimers(); setLocale("en"); clearToasts(); S.store.status = "loading"; });
 afterEach(() => { stop?.(); stop = null; delete window.orca; vi.useRealTimers(); });
 

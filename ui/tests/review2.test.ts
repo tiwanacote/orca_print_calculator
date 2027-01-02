@@ -31,7 +31,6 @@ describe("MEDIUM: a saved quote renders and computes in its own currency", () =>
   test("opening a BRL quote while today's currency is USD keeps BRL, labels and digits", async () => {
     load("savedQuote");
     S.store.settings = { ...S.store.settings, currency: "USD" };
-    S.store.spoolman = { ...S.store.spoolman, data: { ...S.store.spoolman.data, currency: null } };
     expect(S.liveCurrency.value).toBe("USD");
     expect(S.store.draft.currency).toBe("BRL");
     expect(S.currency.value).toBe("BRL");
@@ -51,7 +50,6 @@ describe("MEDIUM: a saved quote renders and computes in its own currency", () =>
   test("the banner names the difference and offers no Use current slice while currencies differ", async () => {
     load("savedQuote");
     S.store.settings = { ...S.store.settings, currency: "USD" };
-    S.store.spoolman = { ...S.store.spoolman, data: { ...S.store.spoolman.data, currency: null } };
     const el = await mountC(PlateNotices);
     const banner = el.querySelector("[data-quote-banner]")!;
     expect(banner.textContent).toMatch(/BRL/);
@@ -76,7 +74,6 @@ describe("MEDIUM: the effective currency is pinned once money exists", () => {
     load("firstRun");
     S.store.status = "ready";
     S.store.settings = { ...S.store.settings, currency: null, defaultsCurrency: null, onboarded: false, defaults: { ...S.store.settings.defaults, energyPerKwh: null, laborPerHourMinor: null } };
-    S.store.spoolman = { state: "unset", data: { currency: null, filaments: [], spools: [] }, error: null };
     S.patchSettings({ language: "en" });
     expect(S.store.settings.currency).toBeNull(); // nothing entered yet
     S.patchDefaults({ laborPerHourMinor: 3000 });

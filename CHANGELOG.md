@@ -56,6 +56,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - A filament you did not choose costs the general cost; the cost in its OrcaSlicer preset counts only while the general cost is empty. Prices typed for a preset in earlier versions keep working until you choose a filament for it. Saved quotes keep their price.
 - The first step of the setup asks for the cost of a kg of filament.
+- The currency is the one in **Settings › General**. On the first run it is suggested from the language, and no longer taken from Spoolman: if yours came from there, check it once.
+- OrcaSlicer's permission prompt asks for one thing: to read its temporary slicing folder. The plugin no longer asks for `threading` or uses the network.
 - **Fill in material and color**, beside the customer's sheet, uses the material and the commercial color name of the filament chosen.
 - Printer wear is counted only for printers in your list. Until now, in BRL, USD and EUR, a printer you had never edited added the wear of a typical one. Add it with one click to count it again; quotes already saved keep their numbers.
 - In Spanish, numbers take the thousands dot from four digits, 1.510,00 as 15.100,00, on the page and on the customer's sheet.
@@ -63,14 +65,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A plate's name no longer shrinks to one letter per line beside two filaments with long labels.
 - A new quote charges the pieces ordered and nothing else: it no longer plans the printing. The copies of each plate, "One run of these plates makes N pieces" and the notes about spare pieces are gone from it. Quotes already saved keep their numbers and show their copies as text; **Use current slice** moves them to products and loose parts.
 - Labor is charged for every plate printed, and no longer once for the whole set of plates: the field is now **Hands-on time per plate**. If your saved time was for several plates, correct it in **Settings › Pricing**. Quotes already saved keep the older rule.
-- **Settings › Costs** is in groups, one under the other: Electricity, Maintenance, Overhead, Labor, Failures and Shipping. Each has its icon and says what the cost is and how to work it out.
+- **Settings › Costs** is in groups, one under the other: Filament, Electricity, Maintenance, Overhead, Labor, Failures and Shipping. Each has its icon and says what the cost is and how to work it out.
 - The default shipping moved from **Settings › Pricing** to **Settings › Costs**, which says what each option does: **Not included**, **Customer pays** and **I pay**. The value you had is kept.
 - **Settings › Pricing** is in groups too: After slicing, Profit, Profit per day, Price rounding, Minimum order, Customer tax and Discount tiers. Each has its icon and says what it does, and After slicing and Price rounding explain each of their choices, the rounding with an example in your currency.
 - **Settings › Sales channels**: the pencil opens the channel in a window, with its name, fees, tax and price tiers, and no longer unfolds them inside the list. A new channel opens in it too. Changes still save on their own.
 - Printer wear is always counted: a printer with a price and a lifetime adds its cost per hour, and the **Count printer wear** checkbox is gone from Costs and Settings. If yours was off, new quotes now include it. Quotes already saved keep their numbers.
 - The failure rate is a percentage added to filament, electricity, printer wear, maintenance and overhead: with 5%, those five cost 5% more. Labor and extras are left out of it. The **Failure cost** list and the **Count printer wear in failures** checkbox are gone, so a new quote can cost a little more or less than before. Quotes already saved keep their rule and their numbers until you choose **Reprice with current calculation**.
-- The page carries only English. The other seven languages are files of the plugin, which the page asks for when one is chosen: nothing is downloaded and no permission is added. The page is 1,108,333 bytes, from 1,396,661, and a new language no longer makes it bigger. If a language cannot be read, the page works in English and offers to try again.
-- Every undo arrow (a changed cost, price or default, and a filament match set by hand) is orange: #D34300 on light, #FF7B3D on dark.
+- The page carries only English. The other seven languages are files of the plugin, which the page asks for when one is chosen: nothing is downloaded and no permission is added. The page is 1,026,487 bytes, from 1,396,661, and a new language no longer makes it bigger. If a language cannot be read, the page works in English and offers to try again.
+- Every undo arrow (a changed cost, price or default, and a filament chosen by hand) is orange: #D34300 on light, #FF7B3D on dark.
+
+### Removed
+- Spoolman. The calculator no longer connects to it, so the **Filament (from Spoolman)** table, its status in the header, **Settings › Connections**, the spool list of each plate, the prices and currency it gave and the warning about filament running out are gone. Your own list in **Settings › Costs › Filament** takes its place, with no count of what is left. The count on hand of your extras stays. Quotes priced by a spool open with the same total and say "Saved price", and the address and choices you had stay in `settings.json`, unused.
+- Spooler. The calculator no longer reads its files, and no longer joins the connection between plugins that it used to find Spooler.
 
 ## [0.18.0] - 2026-12-24
 

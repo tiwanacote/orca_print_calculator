@@ -111,7 +111,7 @@ describe("a preset price is a normal state, not a warning", () => {
     return show(PlateCard, { plate: p, row: null, matches: slotMatches.value[p.index] ?? [], include: true, copies: 1, stale: false, frozen: false });
   };
   test("the source is muted text after the weight, no amber chip", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     const el = await chips();
     expect(derived.value.slotMatches[store.plates[0]!.index]!.every((m) => m.source === "preset")).toBe(true);
     expect(el.querySelector(".oui-chip.src")).toBeNull();

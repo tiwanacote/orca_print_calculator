@@ -116,7 +116,7 @@ describe("M2: prototype keys in a settings file", () => {
     raw[group] = JSON.parse('{"__proto__":{"polluted":1}}');
     return raw;
   };
-  for (const g of ["spoolman", "sheet", "ui"]) {
+  for (const g of ["sheet", "ui"]) {
     test(`${g} with a __proto__ key: no throw, no pollution, the rest of the file is kept`, () => {
       const raw = withProto(g);
       expect(() => migrateSettings(raw)).not.toThrow();
@@ -137,7 +137,7 @@ describe("M2: prototype keys in a settings file", () => {
   test("a throw while applying the settings never leads to saving built-ins over the user's file", async () => {
     const raw = fxSettings() as unknown as Record<string, unknown>;
     Object.defineProperty(raw, "channels", { enumerable: true, get() { throw new Error("boom"); } });
-    calls().mockImplementation((async (cmd: string) => (cmd === "get_state" ? { host: HOST, plates: fxPlates(), settings: raw, quotes: [], spooler: null, unreadable: [] } : {})) as never);
+    calls().mockImplementation((async (cmd: string) => (cmd === "get_state" ? { host: HOST, plates: fxPlates(), settings: raw, quotes: [], unreadable: [] } : {})) as never);
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
     S.store.status = "loading";
     await S.loadState();
@@ -153,7 +153,7 @@ describe("M2: prototype keys in a settings file", () => {
   test("a throw while reading the quotes marks quotes unreadable and writes nothing", async () => {
     const quotes = [{}] as unknown[];
     Object.defineProperty(quotes, Symbol.iterator, { value: () => { throw new Error("boom"); } });
-    calls().mockImplementation((async (cmd: string) => (cmd === "get_state" ? { host: HOST, plates: fxPlates(), settings: fxSettings(), quotes, spooler: null, unreadable: [] } : {})) as never);
+    calls().mockImplementation((async (cmd: string) => (cmd === "get_state" ? { host: HOST, plates: fxPlates(), settings: fxSettings(), quotes, unreadable: [] } : {})) as never);
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
     S.store.status = "loading";
     await S.loadState();

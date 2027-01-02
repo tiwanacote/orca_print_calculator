@@ -1,10 +1,9 @@
 // Shared state shapes (docs/ux.md §5.1). Bridge payloads the UI assumes; see the T4.2 report for assumptions.
 import type { ChannelDef } from "../engine/channels";
 import type { Lang } from "../i18n";
-import type { MatchSource, SlotOverride, SpoolmanFilament, SpoolmanSpool } from "../engine/match";
 import type { ChannelQuote, DiscountTier, FailureRule, PrettyMode, QuoteExtra, QuoteInput, QuoteMachine, QuoteResult, QuoteSlot, QuoteTax } from "../engine/quote";
 
-export type { ChannelDef, DiscountTier, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax, SlotOverride };
+export type { ChannelDef, DiscountTier, PrettyMode, QuoteExtra, QuoteInput, QuoteResult, QuoteSlot, QuoteTax };
 
 export type View = "calc" | "quotes" | "stock" | "settings";
 export type { Lang };
@@ -51,15 +50,9 @@ export type DraftRow = { id: string; name?: string; quantity?: number; /** Typed
 /** What the user set on one plate. `copies`: only quotes from before items. `pieces`: typed for a plate nobody could count.
  *  `printer`: the listed printer picked for it, and the model the plate was sliced for then (state/printers.ts slicedFor). */
 export type PlateControl = { include: boolean; copies: number; pieces?: number; printer?: { id: string; slice: string } };
-/** `presetToSpool`: Spooler's presets made for one spool (profiles.json `spools`); absent from an older host.
- * `readError`: Spooler runs but its files could not be read (`denied`); url and links are then empty. */
-export type SpoolerInfo = { url: string | null; presetToFilament: Record<string, number>; presetToSpool?: Record<string, number>; readError?: string } | null;
-export type SpoolmanSpoolRow = SpoolmanSpool & { remainingWeight?: number | null };
-export type SpoolmanData = { currency: string | null; filaments: SpoolmanFilament[]; spools: SpoolmanSpoolRow[] };
 /** `unreadable`: names of saved files ("settings", "quotes") that exist but could not be read; the host refuses to overwrite them. */
 /** `unloaded`: of those, the ones not read only because the host had no storage folder yet (read again before a save). */
-/** `spoolerLooked`: the folders the host searched for Spooler's files, shown when it isn't found; absent from an older host. */
-export type HostState = { host: HostInfo; plates: HostPlate[]; settings: Settings | null; quotes: SavedQuote[] | null; spooler: SpoolerInfo; spoolerLooked?: string[]; /** Spooler on the plugin mesh: running, stale, other_process, newer, incompatible, update or absent. */ spoolerState?: string; unreadable?: string[]; unloaded?: string[]; /** Damaged files the host restored from their .bak, or had to start empty; told once. */ restored?: string[]; reset?: string[]; /** Held by another window at this read (also in unloaded); asked again. */ busy?: string[]; /** On a folder that cannot lock: never written. */ noLock?: string[]; /** Where exports are written; null before storage. */ exportsDir?: string | null };
+export type HostState = { host: HostInfo; plates: HostPlate[]; settings: Settings | null; quotes: SavedQuote[] | null; unreadable?: string[]; unloaded?: string[]; /** Damaged files the host restored from their .bak, or had to start empty; told once. */ restored?: string[]; reset?: string[]; /** Held by another window at this read (also in unloaded); asked again. */ busy?: string[]; /** On a folder that cannot lock: never written. */ noLock?: string[]; /** Where exports are written; null before storage. */ exportsDir?: string | null };
 
 /** A printer of the workshop. `watts`: its average power with materials like PLA. `hotWatts`: with those that need heat, like ABS
  *  (none: the same power). `coldBedBp`: how much lower a cold bed makes either one (state/printers.ts powerOf). `model`:
@@ -93,12 +86,9 @@ export type Settings = {
   version: 1; onboarded: boolean; language: Lang; currency: string | null; defaultsCurrency: string | null;
   /** CSV exports: "auto" follows the page language (";" and decimal comma where Excel expects them). Absent in older files. */
   csvSeparator?: CsvSeparator;
-  spoolman: { url: string; /** While url is empty: the server the slot picks were made on. */ picksUrl?: string; /** Seconds between Spoolman re-reads while the page shows; 0 = off. */ refreshS?: number }; defaults: Defaults;
+  defaults: Defaults;
   channels: ChannelDef[]; comparedChannelIds: string[]; defaultChannelId: string;
   printers: Record<string, PrinterProfile>; // key = an id, or the printer model
-  slotOverrides: Record<string, SlotOverride>; // key = filament preset name (picks made before slotSpools; still honoured)
-  /** The spool (or a filament with no spool) picked for a filament slot, key = slotSpoolKey(printer preset, slot number). Absent in older files. */
-  slotSpools: Record<string, SlotSpool>;
   filaments: Filament[];
   /** The filament last chosen for an OrcaSlicer preset and color: pickKey() -> Filament.key. */
   filamentPicks: Record<string, string>;
@@ -115,11 +105,10 @@ export type Settings = {
   /** Rows from an older or hand-edited file that this version could not read. Written back untouched, never deleted. */
   invalid?: Record<string, unknown>;
 };
-/** `preset`: the slot's filament preset when it was picked; a slot that now loads another preset ignores the pick. */
-export type SlotSpool = { filamentId: number; spoolId?: number; preset?: string };
 /** Where a slot's filament comes from: chosen from the list, or nothing chosen and priced by the general cost, a typed price or the OrcaSlicer preset. */
 export type SlotSource = "list" | "general" | "manual" | "preset" | "none";
-/** `filamentId`, `spoolId`, `spoolPinned`, `server` and the sources of MatchSource: quotes saved while Spoolman gave the prices. Never written now. */
+/** What a quote saved while Spoolman gave the prices says of a slot, with `filamentId`, `spoolId`, `spoolPinned` and `server`. Read so its total holds, never written now. */
+type SpoolmanSource = "assigned" | "override" | "spooler" | "name" | "notes" | "extra" | "color";
 /**
  * `seconds`, `gramsMg` and `pricePerKgMinor` are the engine's numbers: an unknown value is stored as 0. The optional flags say
  * whether each was really known (absent on quotes saved before they existed: see state/completeness.ts).
@@ -139,7 +128,7 @@ export type PlateSnapshot = {
   /** The pieces on it with the names the host gave them; the quote's own names are in input.items. */
   parts?: PlatePart[];
   slots: (QuoteSlot & {
-    color: string | null; material?: string | null; source: SlotSource | MatchSource; priceSource?: SlotMatchView["priceSource"] | "spool" | "filament";
+    color: string | null; material?: string | null; source: SlotSource | SpoolmanSource; priceSource?: SlotMatchView["priceSource"] | "spool" | "filament";
     /** The filament chosen for it, as it was: what to buy again for the same order. */
     filament?: Filament;
     filamentId?: number | null; spoolId?: number | null; spoolPinned?: boolean; gramsKnown?: boolean; priceKnown?: boolean;
@@ -209,8 +198,6 @@ export type Draft = {
   /** Currency of the cost overrides retained by Use current slice. */
   sliceCurrency?: string;
 };
-
-export type SpoolmanState = "unset" | "connecting" | "ok" | "offline";
 
 /** One filament slot ready to render (chips, material rows). "saved": a quote's price from a source this version no longer has. */
 export type SlotMatchView = {

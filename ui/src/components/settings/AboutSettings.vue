@@ -4,7 +4,7 @@ import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { onBeforeUnmount, ref } from "vue";
 import { t } from "../../i18n";
 import { defaultSettings } from "../../state/defaults";
-import { fetchSpoolman, liveCurrency, patchSettings, store } from "../../state/store";
+import { liveCurrency, patchSettings, store } from "../../state/store";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import CopyValue from "./CopyValue.vue";
 
@@ -13,10 +13,6 @@ const armed = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 onBeforeUnmount(() => clearTimeout(timer));
 
-function restore(before: typeof store.settings): void {
-  patchSettings(() => before);
-  void fetchSpoolman(true);
-}
 function reset(): void {
   if (!armed.value) {
     armed.value = true;
@@ -29,8 +25,7 @@ function reset(): void {
   const before = store.settings;
   // The quote counter is not a preference: a number given out before (even to a quote since deleted) is never reused.
   patchSettings((s) => { const d = defaultSettings(null, t("channel.directName"), liveCurrency.value); return { ...d, sheet: { ...d.sheet, nextNo: Math.max(d.sheet.nextNo, s.sheet.nextNo) } }; });
-  void fetchSpoolman(true);
-  showToast({ title: t("about.resetDone"), action: { label: t("common.undo"), run: () => restore(before) } });
+  showToast({ title: t("about.resetDone"), action: { label: t("common.undo"), run: () => patchSettings(() => before) } });
 }
 </script>
 

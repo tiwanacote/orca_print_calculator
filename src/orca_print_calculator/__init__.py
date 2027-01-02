@@ -38,20 +38,12 @@ class CalculatorPage(orca.pages.PagesPluginCapabilityBase):
         HOST.page = self
         HOST.new_page()
         host._try(HOST.track_plate)  # the plate a first slice is for, if no PlateSelected comes first
-        try:
-            HOST.join_mesh()
-        except Exception:
-            host.log.exception("plugin mesh join failed")
         host.log.info("loaded %s", VERSION)
 
     def on_unload(self):
         if HOST.page is self:
             HOST.page = None
             HOST.new_page()
-            try:
-                HOST.leave_mesh()
-            except Exception:
-                host.log.exception("plugin mesh leave failed")
 
     def on_message(self, data):
         HOST.on_message(self, data)

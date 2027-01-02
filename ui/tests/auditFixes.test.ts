@@ -18,7 +18,7 @@ import { exportBlock, sheetFor } from "../src/quoteFlow";
 import { DEFAULT_ACCENT } from "../src/state/sheet";
 import { closeQuote, openQuote, saveQuote, useCurrentSlice } from "../src/state/quotes";
 import { derived, flushSettings, patchSettings, setView, store } from "../src/state/store";
-import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
+import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import type { HostPlate } from "../src/state/types";
 import { plates as fixturePlates } from "../src/mock/fixtures";
 import { byPlates, load, mount, txt } from "./priceKit";
@@ -117,34 +117,10 @@ describe("F4 saved-quote banner and escape hatches", () => {
   });
 });
 
-describe("F5 offline alert", () => {
-  test("warn alert without the address, with Retry and Settings", async () => {
-    load("ok");
-    store.spoolman = { ...store.spoolman, state: "offline", error: "net" };
-    const el = await show(PlateNotices);
-    const a = el.querySelector("[data-spoolman-offline]")!;
-    expect(txt(a)).toContain("Spoolman isn't responding.");
-    expect(txt(a)).not.toMatch(/https?:|:\d{2,5}\b/); // no address or port; it stays in Settings
-    btn(a as HTMLElement, "Settings").click();
-    expect(store.view).toBe("settings");
-  });
-  test("closing it keeps it closed while the same address stays offline, and a new address brings it back", async () => {
-    load("ok");
-    store.spoolman = { ...store.spoolman, state: "offline", error: "net" };
-    const el = await show(PlateNotices);
-    (el.querySelector('[data-spoolman-offline] [aria-label="Close"]') as HTMLButtonElement).click();
-    await flush();
-    expect(el.querySelector("[data-spoolman-offline]")).toBeNull();
-    store.spoolman = { ...store.spoolman, state: "connecting" }; await flush(); // a poll: reconnecting, then offline again
-    store.spoolman = { ...store.spoolman, state: "offline", error: "net" }; await flush();
-    expect(el.querySelector("[data-spoolman-offline]")).toBeNull();
-    store.settings = { ...store.settings, spoolman: { url: "http://10.9.9.9:7912" } }; await flush();
-    expect(txt(el.querySelector("[data-spoolman-offline]"))).toContain("Spoolman isn't responding."); // another server: shown again
-    expect(txt(el.querySelector("[data-spoolman-offline]"))).not.toContain("10.9.9.9"); // the address stays in Settings
-  });
+describe("F5 notices", () => {
   test("every notice on the calculator can be closed", async () => {
     load("ok");
-    store.spoolman = { ...store.spoolman, state: "offline", error: "net" };
+    store.plates = store.plates.map((p) => ({ ...p, stale: true }));
     store.unreadable = ["quotes"];
     store.settingsReset = ["currency"];
     const el = await show(PlateNotices);
@@ -152,11 +128,6 @@ describe("F5 offline alert", () => {
     expect(banners.length).toBeGreaterThanOrEqual(3);
     for (const b of banners) expect(b.querySelector('.oui-banner-close[aria-label="Close"]')).not.toBeNull();
     store.unreadable = []; store.settingsReset = [];
-  });
-  test("no alert while Spoolman is fine", async () => {
-    load("ok");
-    const el = await show(PlateNotices);
-    expect(el.querySelector("[data-spoolman-offline]")).toBeNull();
   });
 });
 
@@ -171,15 +142,6 @@ describe("F6/F7 first run", () => {
     expect(row).toMatch(/R\$30\.00\/h · markup \d+(\.\d)?%/);
     expect(row).not.toContain("Labor rate BRL");
   });
-  test("a currency change with money defaults set says so once", async () => {
-    load("firstRun", { settings: (s) => ({ ...s, currency: "USD", defaults: { ...s.defaults, energyPerKwh: "0.95" } }) });
-    store.settings = { ...store.settings, onboarded: false, currency: "USD" };
-    store.spoolman = { state: "unset", data: { currency: null, filaments: [], spools: [] }, error: null };
-    await show(FirstRunChecklist);
-    store.spoolman = { state: "ok", data: { currency: "BRL", filaments: [], spools: [] }, error: null };
-    await flush();
-    expect(toasts.list.map((x) => x.title)).toEqual(["Prices are now in BRL. Check the energy and labor values."]);
-  });
 });
 
 describe("F8 header before the state is known", () => {
@@ -188,7 +150,7 @@ describe("F8 header before the state is known", () => {
     store.status = "loading";
     const el = await show(AppHeader, { view: "calc" });
     expect(el.querySelector("[role=tablist]")).not.toBeNull();
-    expect(txt(el)).not.toMatch(/Untitled project|No printer|USD|Spoolman/);
+    expect(txt(el)).not.toMatch(/Untitled project|No printer|USD/);
     expect(el.querySelector("select")).toBeNull();
     store.status = "ready";
   });

@@ -36,7 +36,7 @@ afterEach(unmount);
 
 describe("settings pages", () => {
   test("a plain visit shows the list (narrow) on the first page; nothing takes focus", () => {
-    expect(selected()).toBe("settings-spoolman");
+    expect(selected()).toBe("settings-costs");
     expect(isOpen()).toBe(false);
     expect(root!.contains(document.activeElement)).toBe(false);
   });

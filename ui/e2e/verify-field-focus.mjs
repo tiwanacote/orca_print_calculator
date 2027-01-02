@@ -10,7 +10,7 @@ const host = await readFile(mock, "utf8");
 const failures = [];
 
 function install(lang) {
-  window.__opcInstall("noSpoolman");
+  window.__opcInstall("presetPrices");
   const dispatch = window.__orcaDispatch, post = window.orca.postMessage.bind(window.orca);
   window.__orcaDispatch = (result) => {
     if (result.data?.host) {

@@ -55,7 +55,7 @@ beforeEach(async () => {
         if (hold === cmd) { hold = null; release = () => deliver(response); }
         else deliver(response);
       };
-      if (cmd === "get_state") return send({ quotes: disk, settings: null, plates: [], spooler: null, ...readState }, readError);
+      if (cmd === "get_state") return send({ quotes: disk, settings: null, plates: [], ...readState }, readError);
       if (cmd !== "save_quotes") return send({});
       writes.push(copy(args));
       const code = error;

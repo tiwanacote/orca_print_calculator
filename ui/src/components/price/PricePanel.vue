@@ -11,7 +11,7 @@ import { computeQuote } from "../../engine/quote";
 import { t } from "../../i18n";
 import { exportBlock } from "../../quoteFlow";
 import { canHideDecimals, exactAmount, hideDecimals, hidesDecimals } from "../../state/amounts";
-import { currency, currencySource, derived, result, store } from "../../state/store";
+import { currency, derived, result, store } from "../../state/store";
 import { taxName } from "../../state/tax";
 import { gotoSettings } from "../costs/shared";
 import GapList from "../quotes/GapList.vue";
@@ -31,7 +31,7 @@ const sel = computed(() => (hero.value.kind === "price" ? hero.value.sel : null)
 // A whole, profitable price sits in the neutral block; a partial figure takes the warning tint and a loss the danger tint, so neither reads as done.
 const heroTone = computed(() => (incomplete.value ? "warn" : sel.value && sel.value.profit < 0 ? "danger" : undefined));
 const sentence = computed(() => (hero.value.kind === "sentence" ? hero.value : null));
-const source = computed(() => t(currencySource.value === "spoolman" ? "header.currencyFromSpoolman" : "header.currencyFromSettings"));
+const source = computed(() => t("header.currencyFromSettings"));
 const gapBlock = computed(() => { const b = exportBlock(); return b === "quote.blockedUnknown" || b === "quote.blockedIncomplete"; });
 // The list of what is missing, right under the hero. While it shows, the amber hero and the list say "incomplete" between them:
 // the one-line note that points at the list is only for a partial price with no such list (an unset rate, say).

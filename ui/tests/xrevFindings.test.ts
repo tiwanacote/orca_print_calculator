@@ -26,7 +26,7 @@ function boot(state: Record<string, unknown>, answers: Record<string, Ans>, dela
   };
   stop = S.init();
 }
-const base = () => ({ host: HOST, plates: plates(), settings: fxSettings(), quotes: savedQuotes(), spooler: null, unreadable: [], unloaded: [] });
+const base = () => ({ host: HOST, plates: plates(), settings: fxSettings(), quotes: savedQuotes(), unreadable: [], unloaded: [] });
 
 describe("with a host", () => {
   beforeEach(() => { vi.useFakeTimers(); setLocale("en"); clearToasts(); S.store.status = "loading"; });
@@ -65,7 +65,6 @@ describe("without a host", () => {
   test("4: Use current slice leaves a quote in another currency in its own currency", async () => {
     load("savedQuote");
     expect(S.currency.value).toBe(S.store.quotes[0]!.currency);
-    S.store.spoolman = { ...S.store.spoolman, data: { ...S.store.spoolman.data, currency: null } };
     S.store.settings = { ...S.store.settings, currency: "JPY" };
     useCurrentSlice();
     expect(S.currency.value).toBe(S.store.quotes[0]!.currency);

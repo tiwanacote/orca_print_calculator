@@ -76,17 +76,15 @@ describe("dictionaries", () => {
 
 // Text that is rightly the same as English: names, symbols-only rows and words the language shares with English.
 const NAMES = ["app.name", "app.short", "lang.en", "lang.pt", "lang.es", "lang.de", "lang.zh", "lang.pl", "lang.ru", "lang.it", "plates.meta", "quote.csv", "channel.feeSummary"];
-// Seconds are written "{n} s" in these languages too.
-const SECONDS = ["spoolman.everyOption"];
 const SAME_AS_ENGLISH: Record<(typeof ADDED)[number], string[]> = {
-  es: [...NAMES, ...SECONDS, "summary.labor", "field.margin", "extras.add", "line.extras", "quotes.col.total", "sheet.subtotal", "sheet.total", "parts.total", "setup.timeDone", "common.labelValue", "settings.group.general", "manual.chip", "manual.material", "sheet.color", "color.beige"],
-  de: [...NAMES, ...SECONDS, "spoolman.offline", "summary.labor", "field.extraName", "extras.add", "line.filament", "line.extras", "bar.details", "field.name",
-    "sheet.logo", "sheet.website", "stock.col.name", "about.version", "common.labelValue", "help.filament.title", "manual.material", "manual.name", "items.rename", "design.modern", "color.orange", "color.beige"],
+  es: [...NAMES, "summary.labor", "field.margin", "extras.add", "line.extras", "quotes.col.total", "sheet.subtotal", "sheet.total", "parts.total", "setup.timeDone", "common.labelValue", "settings.group.general", "manual.chip", "manual.material", "sheet.color", "color.beige"],
+  de: [...NAMES, "summary.labor", "field.extraName", "extras.add", "line.filament", "line.extras", "bar.details", "field.name",
+    "sheet.logo", "sheet.website", "about.version", "common.labelValue", "help.filament.title", "manual.material", "manual.name", "items.rename", "design.modern", "color.orange", "color.beige"],
   "zh-CN": NAMES,
-  pl: [...NAMES, ...SECONDS, "spoolman.offline", "summary.labor", "line.filament", "stock.col.name", "help.filament.title",
+  pl: [...NAMES, "summary.labor", "line.filament", "help.filament.title",
     "sheet.logo", "common.labelValue", "summary.filament.kinds_one"],
   ru: [...NAMES, "common.labelValue"],
-  it: [...NAMES, ...SECONDS, "summary.labor", "extras.add", "sheet.logo", "common.labelValue", "color.beige"],
+  it: [...NAMES, "summary.labor", "extras.add", "sheet.logo", "common.labelValue", "color.beige"],
 };
 
 describe("Spanish, German, Chinese, Polish, Russian and Italian leave nothing in English", () => {
@@ -167,7 +165,6 @@ describe("Spanish, German, Chinese, Polish, Russian and Italian leave nothing in
     expect([es["plates.refresh"], de["plates.refresh"], zhCN["plates.refresh"]]).toEqual(["Actualizar", "Aktualisieren", "刷新"]);
     expect([es["plates.importCancel"], de["plates.importCancel"], zhCN["plates.importCancel"]]).toEqual(["Cancelar", "Abbrechen", "取消"]);
     expect([es["quotes.delete"], de["quotes.delete"], zhCN["quotes.delete"]]).toEqual(["Eliminar", "Löschen", "删除"]);
-    expect([es["stock.col.spools"], de["stock.col.spools"], zhCN["stock.col.spools"]]).toEqual(["Carretes", "Spulen", "料盘"]);
     // the menu path is the one OrcaSlicer shows in that language
     expect(es["import.error.notSliced"]).toContain("Archivo › Exportar › Exportar todos los objetos laminados a un archivo");
     expect(de["import.error.notSliced"]).toContain("Datei › Exportieren › Exportiere alle Platten als STL Dateien");
@@ -243,7 +240,6 @@ describe("locale selection and t()", () => {
     expect(forms("plates.count")).toEqual(["1 стол", "2 стола", "5 столов", "12 столов", "22 стола"]);
     expect(forms("qty.pieces")).toEqual(["1 штука", "2 штуки", "5 штук", "12 штук", "22 штуки"]);
     expect(forms("quotes.count")).toEqual(["1 смета", "2 сметы", "5 смет", "12 смет", "22 сметы"]);
-    expect(forms("spoolman.ok")).toEqual(["Spoolman · 1 катушка", "Spoolman · 2 катушки", "Spoolman · 5 катушек", "Spoolman · 12 катушек", "Spoolman · 22 катушки"]);
     expect([t("qty.runs", { n: 21 }), t("qty.runs", { n: 0 }), t("qty.runs", { n: 111 }), t("plates.count", { n: 1.5 })]).toEqual(["21 цикл", "0 циклов", "111 циклов", "1.5 стола"]);
     setLocale("de");
     expect(t("qty.runs", { n: 5 })).toBe("5 Durchläufe"); // a language without _many reads _other
@@ -302,12 +298,12 @@ describe("key usage", () => {
   });
 });
 
-// Owner rule (2026-12-02): no Spoolman ids ("#57") in anything the user reads.
-test("no message in any language shows a Spoolman id", async () => {
+// Owner rules: no ids ("#57") in anything the user reads, and nothing about Spoolman, which the calculator no longer uses.
+test("no message in any language shows an id or names Spoolman", async () => {
   for (const f of ["messages", "de", "es", "pl", "ru", "zh-CN", "it"]) {
     const mod = await import(`../src/i18n/${f}.ts`);
     const texts = Object.values(mod).filter((v) => v && typeof v === "object").flatMap((table) => Object.values(table as object)).flat();
-    expect(texts.filter((v) => /#\{id\}/.test(String(v))), f).toEqual([]);
+    expect(texts.filter((v) => /#\{id\}|spool(man|er)/i.test(String(v))), f).toEqual([]);
     expect(texts.length, f).toBeGreaterThan(100);
   }
 });

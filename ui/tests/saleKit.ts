@@ -12,7 +12,7 @@ export const plate = (grams = 100, costPerKg = 20): HostPlate => ({
 export const noWear = (): PrinterProfile => ({ watts: null, acquisitionMinor: 1, lifetimeHours: 200_000 });
 /** `byPlates`: priced as a quote saved before products (one quantity, pieces per run, copies). */
 export function sale(currency = "USD", grams = 100, byPlates = false): void {
-  load("noSpoolman");
+  load("presetPrices");
   en();
   store.host = { ...store.host, projectName: null };
   store.quotes = [];

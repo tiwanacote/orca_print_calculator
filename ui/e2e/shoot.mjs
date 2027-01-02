@@ -27,18 +27,16 @@ const RUNS = [
   { n: "calc-empty", q: "state=empty", ready: "document.querySelector('.oui-btn')" },
   { n: "calc-saved", q: "state=savedQuote", ready: "document.querySelector('[data-quote-banner]')" },
   { n: "calc-undo", q: "state=savedQuote&act=closeDirty", ready: "document.querySelector('.oui-toasts .oui-toast')" },
-  { n: "calc-offline", q: "state=offline", ready: "document.querySelector('[data-spoolman-offline]')" },
   { n: "calc-loading", q: "state=loading", ready: "document.querySelector('header')" },
   { n: "error", q: "state=hostError", ready: "document.querySelector('.host-error')" },
   { n: "quotes", q: "state=ok&view=quotes", ready: "document.querySelector('#quotes-title')" },
-  { n: "stock", q: "state=ok&view=stock", ready: "document.querySelector('[data-testid=filament-table]')" },
-  { n: "stock-offline", q: "state=offline&view=stock", ready: "document.querySelector('[data-stock-offline]')" },
+  { n: "stock", q: "state=ok&view=stock", ready: "document.querySelector('#stock-extras-h')" },
   { n: "settings", q: "state=ok&view=settings", ready: "document.querySelector('[role=tabpanel]')" },
   { n: "settings-sheet", q: "state=ok&view=settings", ready: "document.querySelector('#settings-sheet')", steps: [`document.getElementById('settings-sheet').scrollIntoView({ block: 'start' }); await new Promise(r => setTimeout(r, 450)); return true;`] }, // Settings is one page since 0.5.0
   { n: "dialog-help", q: "state=ok", ready: "document.querySelector('[data-testid=help-open]')", steps: [click("[data-testid=help-open]")] },
   { n: "popover-printer", q: "state=ok", ready: "document.querySelector('header .chip')", steps: [click("header [aria-haspopup=dialog].chip")] },
   { n: "menu-extras", q: "state=ok", ready: "document.querySelector('[data-section=extras]')", steps: [`const b = document.querySelector('[data-section=extras] .sec-btn'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); await new Promise(r => setTimeout(r, 400)); return true;`, click("[data-section=extras] button[aria-haspopup=menu]")] },
-  { n: "picker-spool", q: "state=ok", ready: "document.querySelector('.card .chip')", steps: [click(".card .chip"), click(".mrow .actions button")] },
+  { n: "picker-filament", q: "state=ok", ready: "document.querySelector('.card .chip')", steps: [click(".card .chip"), click(".mrow .actions button")] },
 ];
 const SETS = [["light", "pt-BR", "w1280"], ["dark", "en", "w1280"], ["light", "en", "w720"], ["dark", "pt-BR", "w720"], ["light", "pt-BR", "z200"], ["dark", "en", "z200"], ["dark", "en", "t1280"], ["light", "en", "w1900"], ["dark", "en", "n420"], ["light", "en", "dock"]];
 // One browser for the run; each worker (WORKERS, default 2) is a page of it with its own storage.

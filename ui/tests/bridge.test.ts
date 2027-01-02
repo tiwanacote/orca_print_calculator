@@ -48,7 +48,7 @@ describe("real injected bridge shape", () => {
   });
   test("cmd -> res round-trip (object payloads)", async () => {
     installRealShape((m, deliver) => { if (m.type === "cmd") queueMicrotask(() => deliver({ type: "res", id: m.id, ok: true, data: { echoed: m.args } })); });
-    expect(await call("spoolman_fetch", { url: "http://x" })).toEqual({ echoed: { url: "http://x" } });
+    expect(await call("plate_shape", { id: "7" })).toEqual({ echoed: { id: "7" } });
   });
   test("cmd -> res round-trip (JSON string payloads)", async () => {
     installRealShape((m, deliver) => { if (m.type === "cmd") queueMicrotask(() => deliver(JSON.stringify({ type: "res", id: m.id, ok: true, data: { s: 1 } }))); });
@@ -64,9 +64,9 @@ describe("real injected bridge shape", () => {
     expect(got).toEqual([{ plates: [1] }, { plates: [2] }]);
   });
   test("error shape: res {ok:false, error:<code>, detail?} rejects with a BridgeError carrying the code", async () => {
-    installRealShape((m, deliver) => { if (m.type === "cmd") queueMicrotask(() => deliver({ type: "res", id: m.id, ok: false, error: "unreachable", detail: "ECONNREFUSED" })); });
-    await expect(call("spoolman_fetch", { url: "u" })).rejects.toMatchObject({ code: "unreachable" });
-    await expect(call("spoolman_fetch", { url: "u" })).rejects.toBeInstanceOf(BridgeError);
+    installRealShape((m, deliver) => { if (m.type === "cmd") queueMicrotask(() => deliver({ type: "res", id: m.id, ok: false, error: "missing", detail: "no plate 7" })); });
+    await expect(call("plate_shape", { id: "7" })).rejects.toMatchObject({ code: "missing" });
+    await expect(call("plate_shape", { id: "7" })).rejects.toBeInstanceOf(BridgeError);
   });
   test("a second host object (reload) gets its own single registration", async () => {
     const a = installRealShape((m, d) => { if (m.type === "cmd") queueMicrotask(() => d({ type: "res", id: m.id, ok: true, data: 1 })); });

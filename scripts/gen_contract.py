@@ -16,8 +16,6 @@ import shutil
 import sys
 import tempfile
 import threading
-import time
-import urllib.error
 import zipfile
 from pathlib import Path
 
@@ -26,62 +24,12 @@ OUT = ROOT / "tests" / "contract"
 FIX = ROOT / "tests" / "fixtures"
 sys.path.insert(0, str(ROOT / "tests"))
 
-from fakes import LifecycleEvent as LE, LifecycleEvtCode as Code, Preset, ctx, install_orca, model_object, run_spooler, load_plugin  # noqa: E402
+from fakes import LifecycleEvent as LE, LifecycleEvtCode as Code, Preset, ctx, install_orca, model_object, load_plugin  # noqa: E402
 
 NOW = "2026-11-10T12:00:00Z"
 STORAGE = "/orca-data/orca_plugins/plugin_data/orca_print_calculator"  # stands in for the temp storage dir
 TEMP = "/orca-temp"  # stands in for the temp G-code dir
 INPUTS = OUT / "inputs"
-
-SPOOLMAN = {
-    "/api/v1/info": {"version": "0.22.1"},
-    "/api/v1/setting/currency": {"value": '"BRL"', "is_set": True},
-    "/api/v1/filament": [
-        {"id": 3, "name": "PLA+ White", "vendor": {"name": "eSun"}, "material": "PLA", "price": 89.9, "weight": 1000,
-         "color_hex": "ffffff"},
-        {"id": 12, "name": "PETG Blue", "vendor": {"name": "Overture"}, "material": "PETG", "price": 119,
-         "weight": 1000, "color_hex": "2E6FBF"},
-        {"id": 20, "name": "TPU 95A", "vendor": None, "material": "TPU", "price": None, "weight": 500,
-         "color_hex": None},
-    ],
-    "/api/v1/spool?allow_archived=true": [
-        {"id": 1, "filament": {"id": 3}, "price": 95.0, "initial_weight": 1000, "remaining_weight": 412.5,
-         "archived": False,
-         "last_used": "2026-11-01T10:00:00Z"},  # spool price overrides filament price
-        {"id": 2, "filament": {"id": 12}, "price": None, "initial_weight": 1000, "remaining_weight": 0, "archived": False,
-         "last_used": None},
-        {"id": 3, "filament": {"id": 3}, "price": 70.0, "initial_weight": 1000, "archived": True,
-         "last_used": "2026-12-01T10:00:00Z"},  # archived: must not win though it is newer
-        {"id": 4, "filament_id": "x"},  # malformed row: skipped by the host
-    ],
-}
-
-
-class Resp:
-    def __init__(self, url, body):
-        self.url, self.raw = url, json.dumps(body).encode()
-
-    def geturl(self):
-        return self.url
-
-    def read(self, n=-1):
-        out, self.raw = (self.raw, b"") if n < 0 else (self.raw[:n], self.raw[n:])
-        return out
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
-
-
-def opener(error=None):
-    def fn(req, timeout=None):
-        if error is not None:
-            raise error
-        url = req.full_url
-        return Resp(url, SPOOLMAN[url[url.index("/api/"):]])
-    return fn
 
 
 def sliced_3mf(slice_info=None, project=None):
@@ -111,18 +59,11 @@ def b64(data):
 class Run:
     """One fresh host + fake orca. `steps` records what went in and everything the host posted."""
 
-    def __init__(self, spooler=False, saved=False):
+    def __init__(self, saved=False):
         self.orca = install_orca()
         self.storage = Path(self.orca.storage_dir)
         self.datadir = self.storage.parents[2]
         self.tmp = Path(tempfile.mkdtemp())
-        if spooler:
-            run_spooler(self.datadir)
-            (self.datadir / "spooler").mkdir()
-            (self.datadir / "spooler" / "spooler_settings.json").write_text(
-                json.dumps({"spoolman_url": "http://192.168.1.10:7912"}))
-            (self.datadir / "spooler" / "profiles.json").write_text(
-                json.dumps({"filaments": {"3": {"U1": "Generic PLA @U1"}, "12": {"U1": "Generic PETG (#12)"}}}))
         if saved:
             shutil.copy(INPUTS / "settings.json", self.storage / "settings.json")
             shutil.copy(INPUTS / "quotes.json", self.storage / "quotes.json")
@@ -149,18 +90,12 @@ class Run:
         self.steps.append({"in": inbound, "out": out})
         return out
 
-    def send(self, msg, wait=False):
+    def send(self, msg):
         self.page.on_message(msg)
-        if wait:  # spoolman_fetch answers from its own thread
-            end = time.time() + 5
-            while not any(m.get("type") == "res" and m.get("id") == msg["id"] for m in self.page.posted[self.seen:]):
-                if time.time() > end:
-                    raise SystemExit("no answer to %s" % msg)
-                time.sleep(0.005)
         return self.record(msg)
 
-    def cmd(self, cmd, args=None, id=1, wait=False):
-        return self.send({"type": "cmd", "id": id, "cmd": cmd, "args": {} if args is None else args}, wait)
+    def cmd(self, cmd, args=None, id=1):
+        return self.send({"type": "cmd", "id": id, "cmd": cmd, "args": {} if args is None else args})
 
     def lifecycle(self, event, **kw):
         self.page.on_lifecycle_event(event, ctx(**kw))
@@ -225,7 +160,7 @@ def unreadable_quotes(r):
     r.cmd("save_quotes", {"quotes": []}, id=2)
 
 
-def saved_spooler(r):
+def saved_files(r):
     r.send({"type": "ready"})
     r.cmd("get_state")
     settings = json.loads((INPUTS / "settings.json").read_text("utf-8"))
@@ -309,26 +244,6 @@ def slice_integrity(r):
         r.slice(0, None, None, text=time_line + "; filament used [g] = 100\n; filament_settings_id = House PETG\n" + fields)
 
 
-def spoolman(r):
-    r.host.opener = opener()
-    r.cmd("spoolman_fetch", {"url": "http://192.168.1.10:7912"}, id=1, wait=True)
-    r.host.opener = opener(urllib.error.URLError(ConnectionRefusedError("refused")))
-    r.cmd("spoolman_fetch", {"url": "http://192.168.1.10:7912"}, id=2, wait=True)
-    r.host.opener = opener(urllib.error.HTTPError("http://h/api/v1/info", 503, "down", {}, None))
-    r.cmd("spoolman_fetch", {"url": "http://192.168.1.10:7912"}, id=3, wait=True)
-    r.host.opener = opener(urllib.error.URLError(TimeoutError("slow")))
-    r.cmd("spoolman_fetch", {"url": "http://192.168.1.10:7912"}, id=4, wait=True)
-    r.cmd("spoolman_fetch", {"url": "ftp://nas"}, id=5)
-    r.host.opener = lambda req, timeout=None: Resp("http://elsewhere.example/api/v1/info", {})
-    r.cmd("spoolman_fetch", {"url": "http://192.168.1.10:7912"}, id=6, wait=True)
-    r.host.opener = opener(urllib.error.URLError(PermissionError("audit")))
-    r.cmd("spoolman_fetch", {"url": "http://192.168.1.10:7912"}, id=7, wait=True)
-    endless = Resp("http://192.168.2.20:7912/api/v1/info", {})
-    endless.read = lambda n=-1: b"x" * max(n, 1)  # body past the 20 MB cap
-    r.host.opener = lambda req, timeout=None: endless
-    r.cmd("spoolman_fetch", {"url": "http://192.168.2.20:7912"}, id=8, wait=True)
-
-
 def import_sliced(r):
     big = "<config>" + " " * (5 * 1024 * 1024) + "</config>"
     cases = [
@@ -370,14 +285,13 @@ def export_misc(r):
 
 SCENARIOS = {
     "first_run": (first_run, {}),
-    "saved_spooler": (saved_spooler, {"spooler": True, "saved": True}),
+    "saved_files": (saved_files, {"saved": True}),
     "slice_single": (slice_single, {}),
     "slice_all": (slice_all, {}),
     "slice_parts": (slice_parts, {}),
     "slice_bambu": (slice_bambu, {}),
     "slice_no_consumption": (slice_no_consumption, {}),
     "slice_integrity": (slice_integrity, {}),
-    "spoolman": (spoolman, {}),
     "unreadable_quotes": (unreadable_quotes, {}),
     "import_sliced": (import_sliced, {}),
     "export_misc": (export_misc, {}),

@@ -59,7 +59,7 @@ describe("hide decimals", () => {
   });
   test("a currency with no decimals has no checkbox", async () => {
     load("daily");
-    store.spoolman.data = { ...store.spoolman.data, currency: "JPY" }; await nextTick();
+    store.settings = { ...store.settings, currency: "JPY" }; await nextTick();
     expect(box(await show(PricePanel))).toBeNull();
   });
 });

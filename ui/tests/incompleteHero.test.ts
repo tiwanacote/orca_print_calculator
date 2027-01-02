@@ -1,5 +1,5 @@
-// C03/B-26/C04/C06: the price says where it is partial, next to the numbers; the quantities say how they compose; an
-// offline Spoolman says which prices stand in. Values never change with the layout.
+// C03/B-26/C04/C06: the price says where it is partial, next to the numbers; the quantities say how they compose.
+// Values never change with the layout.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { nextTick, type App } from "vue";
 import PlateCard from "../src/components/plates/PlateCard.vue";

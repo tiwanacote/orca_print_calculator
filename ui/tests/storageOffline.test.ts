@@ -13,7 +13,7 @@ import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/sr
 
 type Sent = { cmd: string; args: Record<string, unknown> };
 const flush = async () => { for (let i = 0; i < 8; i++) { await vi.advanceTimersByTimeAsync(50); await nextTick(); } };
-const OFFLINE = { host: HOST, plates: plates(), settings: null, quotes: null, spooler: null, unreadable: ["settings", "quotes"], unloaded: ["settings", "quotes"] };
+const OFFLINE = { host: HOST, plates: plates(), settings: null, quotes: null, unreadable: ["settings", "quotes"], unloaded: ["settings", "quotes"] };
 const saved = () => ({ ...fxSettings(), currency: "EUR" });
 
 function boot(states: unknown[]): { sent: Sent[] } {
@@ -45,9 +45,8 @@ describe("storage not available when the page loaded", () => {
     S.patchSettings({ onboarded: true });
     await vi.advanceTimersByTimeAsync(700);
     await flush();
-    // the file's Spoolman address arrived with it: read that server now (review r3)
-    expect(sent.map((s) => s.cmd)).toEqual(["get_state", "get_state", "spoolman_fetch", "save_settings"]);
-    expect((sent[3]!.args.settings as { currency: string }).currency).toBe("EUR");   // the file's, not the defaults
+    expect(sent.map((s) => s.cmd)).toEqual(["get_state", "get_state", "save_settings"]);
+    expect((sent[2]!.args.settings as { currency: string }).currency).toBe("EUR");   // the file's, not the defaults
     expect(S.store.unloaded).toEqual([]);
   });
 

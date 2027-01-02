@@ -315,54 +315,6 @@ class Merges(unittest.TestCase):
         self.assertEqual({f["key"]: f["minor"] for f in out["filaments"]}, {"a": 6000, "c": 7000, "d": 8000})
         self.assertEqual(out["filamentPicks"], {"PLA|#ffffff": "a", "PLA|#00aaff": "c", "PETG|#aa3300": "d"})
 
-    def test_picks_follow_the_server(self):
-        """Review r3: spool picks never merge across a Spoolman server switch made in one window."""
-        m = self.core.merge_settings
-        def doc(url, picks, **kw):
-            return {"spoolman": {"url": url, **kw}, "slotSpools": picks, "slotOverrides": {}, "x": 1}
-        a, b = "http://a.example:7912", "http://b.example:7912"
-        base = doc(a, {"P#1": {"spoolId": 1}})
-        other_edit = doc(a, {"P#1": {"spoolId": 2}, "P#2": {"spoolId": 3}})
-        # this window switched to B (and cleared its picks); another window edited A's picks meanwhile: none of A's survive
-        out = m(base, doc(b, {}), other_edit)
-        self.assertEqual((out["spoolman"]["url"], out["slotSpools"]), (b, {}))
-        # the other way round: another window switched to B; this window's later A pick edit is dropped, not saved under B
-        out = m(base, doc(a, {"P#1": {"spoolId": 9}}), doc(b, {}))
-        self.assertEqual((out["spoolman"]["url"], out["slotSpools"]), (b, {}))
-        # the same server written differently, or cleared (the picks' server remembered), still merges row by row
-        for same in ("http://A.example:7912/", "http://a.example:7912/api/v1"):
-            out = m(base, doc(same, {"P#1": {"spoolId": 1}, "P#3": {"spoolId": 4}}), other_edit)
-            self.assertEqual(sorted(out["slotSpools"]), ["P#1", "P#2", "P#3"])
-        out = m(base, doc("", {"P#1": {"spoolId": 1}}, picksUrl=a), other_edit)
-        self.assertEqual(out["slotSpools"]["P#1"], {"spoolId": 2})
-        self.assertEqual(m(doc("http://a", {}), doc("http://a:80", {"P#1": 1}), doc("http://a", {}))["slotSpools"], {"P#1": 1})
-        # the address goes with the picks: this window rewrote or cleared A while another switched to C -> C and C's picks
-        c = "http://c.example:7912"
-        for mine in (doc("http://A.example:7912/", {"P#1": {"spoolId": 1}}), doc("", {"P#1": {"spoolId": 1}}, picksUrl=a)):
-            out = m(base, mine, doc(c, {"P#5": {"spoolId": 5}}))
-            self.assertEqual((out["spoolman"], out["slotSpools"]), ({"url": c}, {"P#5": {"spoolId": 5}}))
-        # this window switched to B while another cleared A (picksUrl A): no stale picksUrl next to B
-        out = m(base, doc(b, {}), doc("", {"P#1": {"spoolId": 1}}, picksUrl=a))
-        self.assertEqual((out["spoolman"], out["slotSpools"]), ({"url": b}, {}))
-        # both windows moved to the same new server: its picks merge row by row
-        self.assertEqual(m(base, doc(b, {}), doc(b, {"P#5": 5}))["slotSpools"], {"P#5": 5})
-        # review r4: "Reset all settings" forgets the server (no url, no picksUrl); in either save order no pick of A's
-        # survives next to an empty address that could later price them against another server
-        reset, picked = doc("", {}), doc(a, {"P#1": {"spoolId": 1}, "P#2": {"spoolId": 20}})
-        for out in (m(base, reset, picked), m(base, picked, reset)):
-            self.assertEqual((out["spoolman"], out["slotSpools"]), ({"url": ""}, {}))
-        # review r5: no server yet, then two windows each connect a different one: picks stay with their server
-        none = doc("", {})
-        a_picks = doc(a, {"P#1": {"filamentId": 1, "spoolId": 3}})
-        for mine, disk, want in ((doc(b, {}), a_picks, (b, {})), (doc(b, {"P#2": {"spoolId": 7}}), a_picks, (b, {"P#2": {"spoolId": 7}})), (a_picks, doc(b, {}), (a, a_picks["slotSpools"]))):
-            out = m(none, mine, disk)
-            self.assertEqual((out["spoolman"]["url"], out["slotSpools"]), want)
-        # no server yet and only one window picked one: its picks merge as usual
-        self.assertEqual(m(none, doc("", {"P#2": 2}), a_picks)["slotSpools"], {"P#1": {"filamentId": 1, "spoolId": 3}, "P#2": 2})
-        # never-written file: this window's document as it is, unchanged
-        mine = doc(b, {})
-        self.assertIs(m(base, mine, None), mine)
-
     def test_quotes_edges(self):
         m = self.core.merge_quotes
         self.assertEqual(m([], [quote("a", 1)], None), [quote("a", 1)])

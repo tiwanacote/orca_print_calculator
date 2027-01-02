@@ -1,7 +1,8 @@
 // Your own values on the dev page, whatever the `?state=`: `own.local.json` beside this file, which git ignores (docs/development.md).
 // The scenarios keep theirs, because the tests are written on them.
+import { defaultSettings } from "../state/defaults";
 import { safeDigits } from "../state/derive";
-import type { Defaults, HostState, SpoolmanData } from "../state/types";
+import type { Defaults, HostState } from "../state/types";
 
 /** What the file may say; what it leaves out stays as the scenario has it. Amounts as Settings keeps them, `filamentPerKg` in whole units. */
 export type OwnValues = {
@@ -17,7 +18,7 @@ export function ownState(s: HostState, own: OwnValues): HostState {
   return {
     ...s,
     plates: perKg === undefined ? s.plates : s.plates.map((p) => ({ ...p, slots: p.slots.map((x) => (x.costPerKg === null ? x : { ...x, costPerKg: perKg })) })),
-    settings: was && {
+    settings: !was ? (currency ? defaultSettings(currency, "Direct", currency) : null) : { // a first run has only the currency: the rest is what it asks for
       ...was, ...(currency ? { currency, defaultsCurrency: currency } : {}), ...(own.defaultChannelId ? { defaultChannelId: own.defaultChannelId } : {}),
       defaults: { ...was.defaults, ...(minor === null ? {} : { filamentPerKgMinor: minor }), ...own.defaults },
       filaments: minor === null ? was.filaments : was.filaments.map((f) => (f.minor === null ? f : { ...f, minor })),
@@ -26,9 +27,4 @@ export function ownState(s: HostState, own: OwnValues): HostState {
     // only their currency: a saved quote keeps the numbers it was saved with
     quotes: currency && s.quotes ? s.quotes.map((q) => ({ ...q, currency })) : s.quotes,
   };
-}
-
-export function ownSpoolman(d: SpoolmanData, { currency, filamentPerKg: price }: OwnValues): SpoolmanData {
-  const priced = <T extends { price: number | null }>(x: T): T => (price === undefined ? x : { ...x, price });
-  return { currency: currency ?? d.currency, filaments: d.filaments.map(priced), spools: d.spools.map(priced) };
 }

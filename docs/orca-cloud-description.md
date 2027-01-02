@@ -12,7 +12,7 @@ Price an OrcaSlicer project from the sliced plates. Check filament, print time a
 ## Start with a slice
 
 1. Subscribe on this page. In OrcaSlicer 2.5.0 or newer, open **Plugins**, refresh and enable Print Calculator. Leave full access off.
-2. In **Print Calculator**, use **Set up once** to choose filament pricing, energy cost and your hourly rate. Spoolman is optional.
+2. In **Print Calculator**, use **Set up once** to enter what a kg of filament costs you, the energy price and your hourly rate.
 3. Slice a plate, choose **Slice all** or import a sliced `.gcode.3mf`. Use **Refresh** if a plate is missing.
 
 To price a part without slicing, choose **Add manual entry** under **Plates** and enter the filament weight and print time in hours and minutes. It is priced like a sliced plate and saved alongside the sliced plates in a quote.
@@ -21,7 +21,7 @@ To price a part without slicing, choose **Add manual entry** under **Plates** an
 
 ## Check the inputs
 
-Under **Plates**, select each filament to see its grams, price per kg and price source. Use **Change** to choose a Spoolman spool or enter a price. Check for missing quantities and prices before quoting. The stock view makes no deductions.
+Under **Plates**, select each filament to see its grams, price per kg and price source. Use **Change** to choose one of your filaments. You add them in **Settings › Costs** by material, brand, color name and color, with a price of their own or your general cost per kg. A saved quote keeps the filament it used, so you can print the next order with the same one. Check for missing quantities and prices before quoting.
 
 ![Include the work behind each print](https://raw.githubusercontent.com/bloodf/orca_print_calculator/main/assets/orca-cloud/orca_print_calculator-feature-02-costs-en.png)
 
@@ -39,7 +39,7 @@ Choose **Save quote** to keep the figures with a quote number. Reopen or duplica
 
 ## Privacy
 
-Quotes and exports stay on your computer. No telemetry. The optional Spoolman connection reads stock and pricing from the address you configure. While Spooler is running, the calculator can use local Spooler files to suggest its server address and match presets.
+Quotes and exports stay on your computer. No telemetry, and the plugin does not use the network.
 
 ## Languages
 

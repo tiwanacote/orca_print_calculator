@@ -5,7 +5,7 @@
   "currency": "BRL",
   "defaultsCurrency": null,
   "spoolman": {
-    "url": "http://192.168.1.10:7912"
+    "url": "http://192.0.2.10:7912"
   },
   "defaults": {
     "energyPerKwh": "0.95",

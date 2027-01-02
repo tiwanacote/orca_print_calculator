@@ -100,8 +100,8 @@ python3 -m unittest discover tests
 ## What the tests cover, and what they do not
 
 Every automated test here is mock-only: the pricing engine and Vue UI run in jsdom or headless Chrome with a mock
-host, the Python host runs against a fake `orca` module, and Spoolman is a local fake HTTP server. Nothing starts
-OrcaSlicer, a printer, a camera or a real Spoolman, and no test writes to one. The live checks are the manual
+host, and the Python host runs against a fake `orca` module. Nothing starts
+OrcaSlicer, a printer or a camera, and no test writes to one. The live checks are the manual
 procedure in [live-run.md](live-run.md); until a run is recorded there, behaviour inside OrcaSlicer 2.5 rests on users' use
 and on the host paths checked against OrcaSlicer 2.5.3's source.
 

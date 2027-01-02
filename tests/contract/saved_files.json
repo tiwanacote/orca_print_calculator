@@ -333,7 +333,7 @@
       },
       "slotOverrides": {},
       "spoolman": {
-       "url": "http://192.168.1.10:7912"
+       "url": "http://192.0.2.10:7912"
       },
       "ui": {
        "open": {},
@@ -341,18 +341,6 @@
       },
       "version": 1
      },
-     "spooler": {
-      "presetToFilament": {
-       "Generic PETG (#12)": 12,
-       "Generic PLA @U1": 3
-      },
-      "presetToSpool": {},
-      "url": "http://192.168.1.10:7912"
-     },
-     "spoolerLooked": [
-      "/orca-data/spooler"
-     ],
-     "spoolerState": "running",
      "unloaded": [],
      "unreadable": []
     },
@@ -442,7 +430,7 @@
      },
      "slotOverrides": {},
      "spoolman": {
-      "url": "http://192.168.1.10:7912"
+      "url": "http://192.0.2.10:7912"
      },
      "ui": {
       "open": {},
@@ -535,7 +523,7 @@
       },
       "slotOverrides": {},
       "spoolman": {
-       "url": "http://192.168.1.10:7912"
+       "url": "http://192.0.2.10:7912"
       },
       "ui": {
        "open": {},
@@ -878,7 +866,7 @@
       },
       "slotOverrides": {},
       "spoolman": {
-       "url": "http://192.168.1.10:7912"
+       "url": "http://192.0.2.10:7912"
       },
       "ui": {
        "open": {},
@@ -886,18 +874,6 @@
       },
       "version": 1
      },
-     "spooler": {
-      "presetToFilament": {
-       "Generic PETG (#12)": 12,
-       "Generic PLA @U1": 3
-      },
-      "presetToSpool": {},
-      "url": "http://192.168.1.10:7912"
-     },
-     "spoolerLooked": [
-      "/orca-data/spooler"
-     ],
-     "spoolerState": "running",
      "unloaded": [],
      "unreadable": []
     },

@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { h, nextTick } from "vue";
 import { createOrcaApp as createApp } from "../src/orcaUi";
-import { defaultSettings, mergeSettings, migrateSettings } from "../src/state/defaults";
+import { defaultSettings, mergeSettings, migrateSettings, resetNames } from "../src/state/defaults";
 import { parseQuotes } from "../src/state/validate";
 import { savedQuotes } from "../src/mock/fixtures";
 import QuotesView from "../src/views/QuotesView.vue";
@@ -33,20 +33,19 @@ describe("migrateSettings / mergeSettings", () => {
     expect(mergeSettings({ sheet: { accent: "teal" } } as never, base()).sheet.accent).toBe("#446600"); // unreadable: the default
   });
   test("wrong-typed pieces are ignored, valid ones kept", () => {
-    const s = mergeSettings({ defaults: "x", sheet: { nextNo: "7", shopName: "S" }, manualPrices: { a: 100, b: "x" }, slotOverrides: { p: { filamentId: 1 }, q: 5 }, extrasCatalog: [{ key: "k", label: "L", unitMinor: 5, qtyE3: 1000, per: "piece" }, { label: 1 }] } as never, base());
+    const s = mergeSettings({ defaults: "x", sheet: { nextNo: "7", shopName: "S" }, manualPrices: { a: 100, b: "x" }, extrasCatalog: [{ key: "k", label: "L", unitMinor: 5, qtyE3: 1000, per: "piece" }, { label: 1 }] } as never, base());
     expect(s.defaults).toEqual(base().defaults);
     expect(s.sheet.nextNo).toBe(1);
     expect(s.sheet.shopName).toBe("S");
     expect(s.manualPrices).toEqual({ a: 100 });
-    expect(Object.keys(s.slotOverrides)).toEqual(["p"]);
     expect(s.extrasCatalog).toHaveLength(1);
   });
-  test("slot spools: older files have none; a damaged row is kept aside, never dropped", () => {
-    expect(mergeSettings({ language: "en" } as never, base()).slotSpools).toEqual({});
-    const raw = { slotSpools: { "Centauri 2#1": { filamentId: 3, spoolId: 12, preset: "Elegoo PLA", extra: 1 }, "Centauri 2#2": { filamentId: 3 }, "Centauri 2#3": "x", "Centauri 2#4": { filamentId: 3, spoolId: "9" } } };
-    const s = mergeSettings(raw as never, base());
-    expect(s.slotSpools).toEqual({ "Centauri 2#1": { filamentId: 3, spoolId: 12, preset: "Elegoo PLA" }, "Centauri 2#2": { filamentId: 3 } });
-    expect(s.invalid?.slotSpools).toEqual({ "Centauri 2#3": "x", "Centauri 2#4": { filamentId: 3, spoolId: "9" } });
+  test("what an older version kept for Spoolman stays in the file as it was, rows set aside included", () => {
+    const old = { spoolman: { url: "http://192.0.2.10:7912", refreshS: 5 }, slotSpools: { "Centauri 2#1": { filamentId: 3, spoolId: 12 } }, slotOverrides: { p: { filamentId: 1 } } };
+    const aside = { slotSpools: { "Centauri 2#3": "x" } };
+    const s = mergeSettings({ ...old, invalid: aside, printers: { A: "junk" } } as never, base());
+    expect(s).toMatchObject({ ...old, invalid: { ...aside, printers: { A: "junk" } } });
+    expect(resetNames({ ...old, invalid: aside })).toEqual([]); // nothing was reset, so nothing is said
   });
   test("migrateSettings: missing or unknown version is treated as version 1 and stamped", () => {
     expect(migrateSettings({ language: "en" })?.version).toBe(1);

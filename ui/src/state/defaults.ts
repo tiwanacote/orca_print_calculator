@@ -35,9 +35,9 @@ export const directChannel = (name: string) => {
 
 export const defaultSettings = (currency: string | null, directName: string, presetCurrency?: string | null): Settings => ({
   version: 1, onboarded: false, language: "auto", csvSeparator: "auto", currency, defaultsCurrency: presetFor(presetCurrency) ? presetCurrency! : null,
-  spoolman: { url: "", refreshS: 30 }, defaults: defaultDefaults(presetCurrency),
+  defaults: defaultDefaults(presetCurrency),
   channels: [directChannel(directName)], comparedChannelIds: ["direct"], defaultChannelId: "direct",
-  printers: {}, slotOverrides: {}, slotSpools: {}, filaments: [], filamentPicks: {}, manualPrices: {}, extrasCatalog: [],
+  printers: {}, filaments: [], filamentPicks: {}, manualPrices: {}, extrasCatalog: [],
   sheet: { shopName: "", footer: "", validityDays: 15, nextNo: 1, ...EMPTY_BRAND },
   ui: { open: {}, sheetMode: "summary" },
 });
@@ -142,7 +142,6 @@ const SCALARS: Record<string, (v: unknown) => boolean> = {
 /** Highest quote number a settings file keeps; the Quote sheet field uses the same limit. */
 export const NEXT_NO_MAX = 999_999_999;
 const NESTED: Record<string, Record<string, (v: unknown) => boolean>> = {
-  spoolman: { url: (v) => typeof v === "string", picksUrl: (v) => typeof v === "string", refreshS: (v) => v === 0 || int(10, 300)(v) },
   sheet: { shopName: (v) => typeof v === "string", footer: (v) => typeof v === "string", validityDays: int(0, 3650), nextNo: int(1, NEXT_NO_MAX), showMade: bool, ...BRAND_SHAPES, ...DESIGN_SHAPES },
   ui: { open: (v) => isRec(v) && Object.values(v).every(bool), sheetMode: (v) => v === "itemized" || v === "summary", wholeAmounts: bool },
 };
@@ -172,25 +171,22 @@ export function migrateSettings(saved: unknown): Partial<Settings> | null {
   if (!isRec(saved)) return null;
   const ch = listRows(saved.channels, migrateChannel);
   const pr = mapRows(saved.printers, migratePrinter);
-  const so = mapRows(saved.slotOverrides, (o) => (isRec(o) && natural(o.filamentId) ? o : null));
-  const ss = mapRows(saved.slotSpools, (o) => (isRec(o) && natural(o.filamentId) && (o.spoolId === undefined || natural(o.spoolId)) && (o.preset === undefined || typeof o.preset === "string")
-    ? { filamentId: o.filamentId, ...(o.spoolId === undefined ? {} : { spoolId: o.spoolId }), ...(o.preset === undefined ? {} : { preset: o.preset }) } : null));
   const mp = mapRows(saved.manualPrices, (n) => (natural(n) ? n : null));
   const fl = listRows(saved.filaments, migrateFilament);
   const fp = mapRows(saved.filamentPicks, (k) => (typeof k === "string" && k ? k : null));
   const ex = listRows(saved.extrasCatalog, migrateExtra);
   const out: Record<string, unknown> = { ...saved, version: 1 };
   if (ch.kept.length) out.channels = ch.kept; else delete out.channels;
-  out.printers = pr.kept; out.slotOverrides = so.kept; out.slotSpools = ss.kept; out.filaments = fl.kept; out.filamentPicks = fp.kept; out.manualPrices = mp.kept; out.extrasCatalog = ex.kept;
+  out.printers = pr.kept; out.filaments = fl.kept; out.filamentPicks = fp.kept; out.manualPrices = mp.kept; out.extrasCatalog = ex.kept;
   // Dropped rows stay in the file (settings.invalid) so a save never deletes what the user typed, even if we cannot read it.
   const old = isRec(saved.invalid) ? saved.invalid : {};
-  const bag: Record<string, unknown> = {};
+  const bag: Record<string, unknown> = { ...old }; // rows of a setting this version no longer has stay too
   const keep = (name: string, now: unknown): void => {
     const before = old[name];
     const merged = Array.isArray(now) ? union(Array.isArray(before) ? before : [], now) : { ...(isRec(before) ? before : {}), ...(now as Record<string, unknown>) }; // spread defines own keys, so "__proto__" stays data
     if (Array.isArray(merged) ? merged.length : Object.keys(merged).length) bag[name] = merged;
   };
-  keep("channels", ch.dropped); keep("printers", pr.dropped); keep("extrasCatalog", ex.dropped); keep("slotOverrides", so.dropped); keep("slotSpools", ss.dropped); keep("filaments", fl.dropped); keep("filamentPicks", fp.dropped); keep("manualPrices", mp.dropped);
+  keep("channels", ch.dropped); keep("printers", pr.dropped); keep("extrasCatalog", ex.dropped); keep("filaments", fl.dropped); keep("filamentPicks", fp.dropped); keep("manualPrices", mp.dropped);
   if (Object.keys(bag).length) out.invalid = bag; else delete out.invalid;
   out.defaults = migrateDefaults(saved.defaults, defaultDefaults()).value;
   for (const [k, ok] of Object.entries(SCALARS)) if (own(out, k) && !ok(out[k])) delete out[k];
@@ -210,7 +206,6 @@ export function mergeSettings(raw: unknown, base: Settings): Settings {
     ...base, ...saved, version: 1, channels,
     // A cost default the file lacks takes the built-in value; a saved "not set" stays not set.
     defaults: migrateDefaults((raw as Rec).defaults, base.defaults).value,
-    spoolman: { ...base.spoolman, ...saved.spoolman },
     sheet: { ...base.sheet, ...saved.sheet },
     ui: { ...base.ui, ...saved.ui },
     comparedChannelIds: Array.isArray(saved.comparedChannelIds) ? saved.comparedChannelIds : channels.map((c) => c.id),

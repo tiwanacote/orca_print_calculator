@@ -21,15 +21,15 @@ beforeEach(() => { setLocale("en"); clearToasts(); calls().mockReset(); calls().
 afterEach(() => { app?.unmount(); root?.remove(); app = null; root = null; S.store.quarantined = []; S.store.unreadable = []; });
 
 describe("rows a migration drops are kept on disk and announced", () => {
-  const bad = { channels: [{ id: "ok", name: "Ok", taxBp: 0, surchargeMinor: 0, tiers: [{ minMinor: 0, pctBp: 0, fixedMinor: 0, shippingMinor: 0 }] }, "junk", { id: 5 }], printers: { A: { watts: 100 }, B: "junk" }, extrasCatalog: [{ key: "k", label: "L", unitMinor: 1, qtyE3: 1000, per: "piece" }, { label: 1 }], slotOverrides: { p: { filamentId: 1 }, q: 7 }, manualPrices: { a: 1, b: "x" } };
+  const bad = { channels: [{ id: "ok", name: "Ok", taxBp: 0, surchargeMinor: 0, tiers: [{ minMinor: 0, pctBp: 0, fixedMinor: 0, shippingMinor: 0 }] }, "junk", { id: 5 }], printers: { A: { watts: 100 }, B: "junk" }, extrasCatalog: [{ key: "k", label: "L", unitMinor: 1, qtyE3: 1000, per: "piece" }, { label: 1 }], manualPrices: { a: 1, b: "x" } };
   test("dropped rows go to settings.invalid and come back on the next load", () => {
     const s = mergeSettings(bad as never, defaultSettings(null, "Direct"));
-    expect(s.invalid).toEqual({ channels: ["junk", { id: 5 }], printers: { B: "junk" }, extrasCatalog: [{ label: 1 }], slotOverrides: { q: 7 }, manualPrices: { b: "x" } });
+    expect(s.invalid).toEqual({ channels: ["junk", { id: 5 }], printers: { B: "junk" }, extrasCatalog: [{ label: 1 }], manualPrices: { b: "x" } });
     const again = mergeSettings(JSON.parse(JSON.stringify(s)), defaultSettings(null, "Direct"));
     expect(again.invalid).toEqual(s.invalid); // written back, not lost, and not duplicated
   });
   test("the notice names the collections that lost rows", () => {
-    expect(resetNames(bad).sort()).toEqual(["channels", "extrasCatalog", "manualPrices", "printers", "slotOverrides"]);
+    expect(resetNames(bad).sort()).toEqual(["channels", "extrasCatalog", "manualPrices", "printers"]);
   });
   test("a clean file has no invalid bag", () => {
     expect(mergeSettings(fxSettings() as never, defaultSettings(null, "Direct")).invalid).toBeUndefined();
@@ -88,27 +88,11 @@ describe("save queue", () => {
   });
 });
 
-describe("bridge", () => {
-  test("spoolman_fetch waits 30 s (the host's worst case is 25 s)", async () => {
-    const real = await vi.importActual<typeof import("../src/bridge")>("../src/bridge");
-    vi.useFakeTimers();
-    window.orca = { postMessage: () => undefined, onMessage: () => undefined };
-    let code = "";
-    void real.call("spoolman_fetch", { url: "http://x" }).catch((e) => { code = (e as { code: string }).code; });
-    await vi.advanceTimersByTimeAsync(29_000);
-    expect(code).toBe("");
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(code).toBe("timeout");
-    vi.useRealTimers();
-    delete window.orca;
-  });
-});
-
 describe("unreadable files", () => {
   async function bootWith(unreadable: string[]): Promise<void> {
     const handlers: ((m: unknown) => void)[] = [];
     (window as unknown as { __orcaDispatch: (m: unknown) => void }).__orcaDispatch = (m) => handlers.forEach((fn) => fn(m));
-    calls().mockImplementation((async (cmd: string) => (cmd === "get_state" ? { host: HOST, plates: fxPlates(), settings: null, quotes: null, spooler: null, unreadable } : {})) as never);
+    calls().mockImplementation((async (cmd: string) => (cmd === "get_state" ? { host: HOST, plates: fxPlates(), settings: null, quotes: null, unreadable } : {})) as never);
     S.store.status = "loading";
     await S.loadState();
   }
@@ -133,7 +117,7 @@ describe("unreadable files", () => {
     expect(S.store.unreadable).toEqual([]);
   });
   test("the contract: a missing `unreadable` key means none", async () => {
-    calls().mockImplementation((async (cmd: string) => (cmd === "get_state" ? { host: HOST, plates: [], settings: fxSettings(), quotes: savedQuotes(), spooler: null } : {})) as never);
+    calls().mockImplementation((async (cmd: string) => (cmd === "get_state" ? { host: HOST, plates: [], settings: fxSettings(), quotes: savedQuotes() } : {})) as never);
     S.store.status = "loading";
     await S.loadState();
     expect(S.store.unreadable).toEqual([]);

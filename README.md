@@ -21,7 +21,7 @@
 
 ## ✨ What it does
 
-Print Calculator adds a tab to OrcaSlicer that prices every build plate of the open project. Slice a plate and it shows up with its print time, the grams of each filament and what they cost. Filament prices come from your Spoolman spools or from the filament preset, electricity from your printer's power, and you add labour, extras, shipping, tax and the fees of the place where you sell. You get a suggested price per piece with profit, margin and break-even, which you can save as a quote, print, or export.
+Print Calculator adds a tab to OrcaSlicer that prices every build plate of the open project. Slice a plate and it shows up with its print time, the grams of each filament and what they cost. Filament costs what you say: one general cost per kg, or the price of a filament of your own list. Electricity comes from your printer's power, and you add labour, extras, shipping, tax and the fees of the place where you sell. You get a suggested price per piece with profit, margin and break-even, which you can save as a quote, print, or export.
 
 <p align="center">
   <picture>
@@ -41,18 +41,17 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 | Requirement | Detail |
 |---|---|
 | OrcaSlicer | 2.5 or newer |
-| Spoolman | Optional. Without it the plugin uses the cost stored in each filament preset, or a price you type |
 | Printer | Any. Only G-code from a Snapmaker U1 has been checked against real files (see the [FAQ](#-faq)) |
-| Screenshots | Every screenshot here is the plugin's page in a browser with sample data and a mock host |
+| Screenshots | Every screenshot here is the plugin's page in a browser with sample data and a mock host. They were taken before the filament list, so they still show Spoolman, which the plugin no longer uses |
 
 ## 🧰 Features
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/orca-cloud/orca_print_calculator-feature-01-filament-en.png" alt="Account for filament costs: plate 1 open, showing each filament slot with its grams, price per kg and the Spoolman spool it came from" width="100%"><br>
+      <img src="assets/orca-cloud/orca_print_calculator-feature-01-filament-en.png" alt="Account for filament costs: plate 1 open, showing each filament slot with its grams and price per kg" width="100%"><br>
       <b>Filament cost</b><br>
-      Each filament slot is priced per kg from the Spoolman spool it matches. With no match it uses a price you typed or the preset cost, and labels which one.
+      A general cost per kg prices every filament. Add the ones you buy by material, brand, color name and color, choose which one each plate uses, and the quote keeps it.
     </td>
     <td width="50%" valign="top">
       <img src="assets/orca-cloud/orca_print_calculator-feature-02-costs-en.png" alt="Include the work behind each print: the Printer and energy section open, with average power, printer price, lifetime, price per kWh and failure rate" width="100%"><br>
@@ -81,30 +80,31 @@ The plugin is on Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://cloud
 | | Slicing | The plugin reads the G-code OrcaSlicer writes when you slice. "Slice all" fills every plate, one after another. |
 | | Out-of-date warning | When something changes after a slice, the tab marks the project "may be out of date". |
 | | Sliced file import | **Import sliced file** reads plates from a `.gcode.3mf` exported with File, Export, Export all sliced file (up to 100 MB). Imported plates stay on screen when you slice; a "New slice" notice offers "Use it". |
-| | Manual entry | **Add manual entry** (on the empty Plates panel and in its header) prices a part already printed, or a custom quote, with no sliced file: a name, the filament weight in grams, the print time in hours and minutes, how many pieces both are for, and optionally the material, a color and a price per kg. It is priced like a sliced plate (energy, wear, labour, failure, extras, fees and margin), is sold loose or goes into a product, stays when you slice, is saved with the quote, and **Edit** on its row changes or removes it, also on a reopened quote. With no price per kg, pick a Spoolman spool or type the price on the plate. |
+| | Manual entry | **Add manual entry** (on the empty Plates panel and in its header) prices a part already printed, or a custom quote, with no sliced file: a name, the filament weight in grams, the print time in hours and minutes, how many pieces both are for, and optionally the material, a color and a price per kg. It is priced like a sliced plate (energy, wear, labour, failure, extras, fees and margin), is sold loose or goes into a product, stays when you slice, is saved with the quote, and **Edit** on its row changes or removes it, also on a reopened quote. With no price per kg it takes the general cost, or the filament you choose on the plate. |
+| | Your filaments | **Settings › Costs** takes a **General cost per kg** and **Your filaments**: each with its material, brand, color name and color, and a price of its own if it has one. Material, brand and name are picked from a list or typed. **Change** on a plate chooses one of them, and a saved quote keeps it with its brand and name, so you can print the next order with the same one ([how it works](#-faq)). |
 | | Printer power | Average watts are suggested from the printer model and marked "Estimated". Models with no entry get a generic 120 W. Your own value wins. Each printer takes two powers, one for PLA and similar and one for ABS and similar; the plugin picks from the material of each plate, and lowers it by a percentage you set when the bed is cold. |
 | | Your printers | List the printers of your workshop with their power, price and lifetime. OrcaSlicer says which one each plate was sliced for, and the plate pays for that one; you can change it on the plate. A printer that is not in the list uses the suggested power, without wear. |
 | | Cost sections | **Printer and energy** (power, printer price and lifetime, price per kWh, maintenance, fixed cost per print hour, failure rate), **Labor**, **Extras and accessories**, **Shipping** and **Channel fees and tax**. |
 | | Customer tax | IVA, VAT, GST or any other name, with its rate, in **Settings › Pricing**. It is added after the subtotal, on a line of its own, or your prices already include it and the sheet says how much of the total is tax. It can apply to shipping or not, and each quote can change it or leave it out ([how taxes work](#-taxes)). |
-| | Extras and stock | A catalogue of extras with an optional count on hand, and a read-only summary of your Spoolman filament. An extra is charged per unit sold (of every row, or of the product or part you choose), per printed plate or once per order. The calculator warns when a quote needs more than you have. Nothing is deducted. |
+| | Extras and stock | A catalogue of extras with an optional count on hand. An extra is charged per unit sold (of every row, or of the product or part you choose), per printed plate or once per order. The calculator warns when a quote needs more than you have. Nothing is deducted. |
 | | Sales channels | Your own channels, each with a percent fee, a fixed fee, tax and optional price tiers. **Compare channels** shows them side by side. |
 | | Rounding and minimum | A minimum order amount and four rounding modes: Exact, Round to 3 significant digits, Ends in 9, Ends in 0 or 5. Rounding always goes up. |
 | | Volume discounts | Discount tiers, applied to each product or loose part by its own quantity. |
 | | Quote sheet | **Print quote** opens the sheet and the print dialog, where you can save a PDF. It has one row per product or loose part, never what a product is made of. The sheet carries your logo, company details, payment terms and accent colour. Pick one of three designs in **Settings › Quote sheet** or upload your own HTML ([how to](#-quote-designs)). Beside the preview, each quote can have its own design, row names, material, colour and photos. |
 | | Export | CSV and HTML files go to the `exports` folder in the plugin's data folder. The path of the last export stays under the export buttons with **Copy path**, and **Settings › General** shows the folder. **Export list** in the Quotes tab writes one CSV row per quote shown, named to the minute (`quotes-YYYY-MM-DD-HHMM.csv`). CSV files use ";" and a decimal comma in Portuguese, Spanish, German, Polish, Russian and Italian, where Excel expects them, and "," with "." otherwise; **Settings › General › CSV separator** changes it. Column names, row kinds and yes/no stay in English; item names follow the page language. |
 | | Starting values | In BRL, USD and EUR every cost starts with a typical value (price per kWh, labour rate, 5% failure rate, 100% markup, and the price and lifetime of a printer you add). Other currencies start empty. |
-| | Settings | One page with every group (connections, costs, pricing, sales channels, printers, quote sheet, general) and an index that jumps to each. Changes save on their own. |
-| | Currency and theme | Any currency, taken from Spoolman or set in Settings. The page follows OrcaSlicer's dark and light themes, in lime with a deep green bar; both are checked in headless Chrome, not yet on a recorded run inside OrcaSlicer. |
+| | Settings | One page with every group (costs, pricing, sales channels, printers, quote sheet, general) and an index that jumps to each. Changes save on their own. |
+| | Currency and theme | Any currency, set in Settings; the first one is suggested from your language. The page follows OrcaSlicer's dark and light themes, in lime with a deep green bar; both are checked in headless Chrome, not yet on a recorded run inside OrcaSlicer. |
 
 <a id="-how-to-use"></a>
 
 ## 🛠️ How to use
 
-1. Open the **Print Calculator** tab. On the first run, **Set up once** asks for three things: filament prices (connect Spoolman, or skip and use preset prices), the energy price and your hourly rate. If Spooler is installed, it offers the Spoolman address Spooler already uses. **Settings › Connections** shows whether Spooler is running in this OrcaSlicer ("Spooler isn't running in this OrcaSlicer." when it is not) and **Check again** looks once more.
-2. To connect Spoolman later, open **Settings › Connections**, type the **Spoolman address** (for example `http://localhost:7912`) and press **Test connection**. OrcaSlicer asks once whether the plugin may reach that address.
+1. Open the **Print Calculator** tab. On the first run, **Set up once** asks for three things: what a kg of filament costs you, the energy price and your hourly rate. You can skip any of them.
+2. To add the filaments you buy, open **Settings › Costs** and, under **Your filaments**, press **Add a filament**. One with no price of its own takes the general cost.
 3. Slice a plate, or use "Slice all". Each plate appears under **Plates**. Press **Refresh** if one is missing, or use **Import sliced file** for a `.gcode.3mf`. Cancelling the import leaves the current plates in place. For a part with no sliced file, **Add manual entry** takes the filament weight and print time instead.
-4. Click the filament chips of a plate to see the price per kg of each slot and what priced it. **Change** picks the Spoolman spool loaded in that slot (best matches first), goes back to **Auto**, or lets you type a price per kg.
-5. Open the sections under **Costs** and fill in what applies: **Printer and energy**, **Labor**, **Extras and accessories**, **Shipping**, **Channel fees and tax**, **Customer tax**. [Taxes](#-taxes) says which costs to enter with tax and which without.
+4. Click the filament chips of a plate to see the price per kg of each slot and what priced it. **Change** opens your filaments, the best match first: choose the one you print with, go back to the general cost, or add another.
+5. Open the sections under **Costs** and fill in what applies: **Filament**, **Printer and energy**, **Labor**, **Extras and accessories**, **Shipping**, **Channel fees and tax**, **Customer tax**. [Taxes](#-taxes) says which costs to enter with tax and which without.
 6. In **Quote**, type the name and the quantity ordered of each product or part. **New product** puts parts together: how many of each one product takes.
 7. In **Price**, choose the **Sales channel** and the **Markup**. **Where the price goes** splits the price by cost line, fees, tax and profit.
 8. Press **Save quote**. Then **Print quote** for a sheet or a PDF, or **CSV** for a file. Saved quotes are in the **Quotes** tab.
@@ -143,7 +143,7 @@ For one quote only, such as a customer who is exempt, open **Customer tax** at t
 
 ### Enter your costs with or without tax?
 
-The plugin uses every cost exactly as you type it, and never adds or removes tax from it. That includes filament prices that come from Spoolman or from an Orca preset.
+The plugin uses every cost exactly as you type it, and never adds or removes tax from it. That includes filament prices that come from an Orca preset.
 
 | Your case | Filament, electricity, supplies, printer | Labor rate |
 |---|---|---|
@@ -308,15 +308,12 @@ There are four ways to write a name:
 
 ## 🔒 Privacy and safety
 
-No telemetry. Nothing leaves your machine except requests to the Spoolman address you entered. The plugin only reads from Spoolman and never writes to it. It is not connected to any marketplace: channel fees are the numbers you type.
+No telemetry. The plugin does not use the network: nothing leaves your machine. It is not connected to any marketplace: channel fees are the numbers you type.
 
 | Access | Why |
 |---|---|
-| `threading` | Fetch from Spoolman without freezing the window. |
 | Read access to OrcaSlicer's temporary slicing folder | Read the G-code OrcaSlicer writes for each plate. |
-| Network, only to the Spoolman address you enter | Read spools, filaments and currency. Only redirects within the same address are followed. |
 | Files in the plugin's own data folder | Store settings and quotes, write exports and the log. |
-| Read Spooler's files (`spooler/profiles.json` and `spooler/spooler_settings.json` in OrcaSlicer's data folder), only while Spooler runs | Take the Spoolman address and the preset links Spooler made. OrcaSlicer 2.5 lets plugins read its data folder without a prompt; if a read is refused anyway, Settings › Connections says "Files not readable" instead of "Connected". |
 
 The plugin does not ask for full access.
 
@@ -329,7 +326,7 @@ Its data folder is under `orca_plugins/plugin_data/` inside OrcaSlicer's data fo
 | `quote-deletions.json` | A hash of each deleted quote ID and a random marker. This keeps another window from bringing back a deleted quote. Only the window that deleted that revision can undo it. Keep this file with your saved quotes when moving or restoring them. |
 | `templates/`, `photos/` | The quote designs you uploaded, and the photos and drawings of quotes. Keep them with `settings.json` and `quotes.json` when moving them. A photo older than 30 days that no quote uses is deleted. |
 | `exports/` | CSV and HTML exports. If a name is taken, the next file gets `-2`, `-3` and so on. **Copy path** uses the new name. |
-| `plugin.log` | A rotating log of 512 kB with one backup. It records plate captures and errors, and never your Spoolman address. |
+| `plugin.log` | A rotating log of 512 kB with one backup. It records plate captures and errors. |
 
 Prices from the calculator are suggestions. Review them before you quote a customer, and check channel fees against each platform's current fee table.
 
@@ -344,31 +341,30 @@ Orca Cloud lists a version only after its release is published, so it can be beh
 </details>
 
 <details>
-<summary>How do I link a filament slot to a Spoolman spool?</summary>
+<summary>Which price does each filament take?</summary>
 
-Click the filament chips of a plate, then **Change** on the slot. The list shows your Spoolman spools, the ones with the slot's material and the nearest colour first. Pick the spool that is loaded in that slot, or **Auto**. The pick is remembered for that printer preset and slot number, so four slots that share one filament preset can each have their own spool, and it is still there after a restart. You can also type a price per kg.
+The first of these that exists:
 
-A slot without a preset name keeps its manual price or reel selection on that plate only. When you replace the plate, choose again. A sliced file keeps the price and notes of the preset used to slice it.
+1. The price of the filament you chose from your list ("own price").
+2. A price per kg you typed in an earlier version, or in a manual entry ("typed").
+3. Your **General cost per kg** ("general cost").
+4. The cost in the OrcaSlicer preset ("Orca preset").
 
-A picked spool prices the slot with its own price (spool price divided by its initial weight, else the filament price), and the stock note compares the slot's grams with what is left on that spool.
+With none of them, the slot says "No price", counts as 0, and the price panel says so. A filament of your list with no price of its own takes the general cost.
 
-With **Auto**, each slot is matched in this order and the first match wins:
+To choose one, click the filament chips of a plate, then **Change**. Your filaments with the slot's material and the nearest color come first. OrcaSlicer only says the preset and the color, never the brand on the spool, so you choose once: it goes on every plate with the same preset and color, and is remembered for the next slice and after a restart. Pick **General cost** in that list to undo it.
 
-1. A filament or spool picked for that preset in an older version ("Picked").
-2. Spooler's links, if you use Spooler: the preset Spooler made for a spool, then the one it made for a filament ("Spooler link").
-3. `(#ID)` in the filament preset name.
-4. `Spoolman filament N` in the preset's `filament_notes`.
-5. The Spoolman extra field `orca_filament_preset` on a spool or a filament, when it names the slot's preset ("Preset in Spoolman").
-6. The only Spoolman filament with the slot's material and about the same colour ("Material and color").
-7. No match: a price per kg you typed for that preset ("Typed"), else the preset `filament_cost` per kg, labelled "Orca preset" with a hint to pick a spool.
+The displayed price per kg is rounded. The material line uses the original one.
+</details>
 
-Each slot says what priced it: "Spoolman spool", "Spoolman filament", "Orca preset" or "typed". Spoolman ids are not shown.
+<details>
+<summary>How do I print another order with the same filament?</summary>
 
-A slot with no price counts as 0 and the price panel says so. A slot matched to a Spoolman filament that has no price (no priced spool, no filament price) is priced the same way: typed price, then preset price.
+Open the quote: each plate and **Costs › Filament** name the filament it was priced with, such as "Grilon3 PLA Azul Francia". The quote has its own copy, with the brand, the color name and the price. It stays the same if you later change that filament in Settings, or remove it.
 
-Without a picked or linked spool, the price per kg comes from the most recently used spool of the filament that is not archived (spool price divided by initial weight). Without one it comes from the filament price divided by the filament weight.
+To change it in that quote, press **Edit** in **Costs › Filament**. Settings stay as they are unless you tick **Save in my list**. **Use current slice** keeps the filaments you chose.
 
-The displayed price per kg is rounded. The material line uses the original price and weight. A 2 kg spool bought for $16.99 displays $8.50/kg and costs $16.99 if you use it all.
+The customer's sheet never prints the brand. **Fill in material and color**, beside the sheet, writes the material and the color name, and you can edit both.
 </details>
 
 <details>
@@ -454,7 +450,7 @@ Measure a print with a smart plug: kWh divided by print hours, times 1000, is th
 <details>
 <summary>What does the stock warning count?</summary>
 
-The calculator adds up all uses of each extra across the units sold, the printed plates and the order. For a chosen or linked reel, only that reel's remaining weight counts. Otherwise it pools the active reels for the filament, after allowing for pinned demand. A saved quote keeps its price source, reel choice and local Spoolman server address so reopening can check today's stock. These details stay out of customer documents. When the server changes or the original inventory cannot be verified, check the reels yourself. Nothing is deducted automatically.
+The calculator adds up all uses of each extra across the units sold, the printed plates and the order, and compares them with the count you typed in **Extras and stock**. Extras with no count are not checked, and filament is not counted. Nothing is deducted automatically.
 </details>
 
 <details>
@@ -466,7 +462,7 @@ OrcaSlicer does not say which plate changed, so the tab marks the whole project.
 <details>
 <summary>Has it been tested inside OrcaSlicer?</summary>
 
-It is released on Orca Cloud and runs inside OrcaSlicer 2.5 for its subscribers. The automated tests run outside OrcaSlicer: the page and the pricing engine against a mock host, the Python host against a fake `orca` module, Spoolman against a local fake server. How the host finds slices, plates and Spooler's files was checked against OrcaSlicer 2.5.3's source on macOS. A full recorded run of the checklist in [docs/live-run.md](docs/live-run.md) is still to be done.
+It is released on Orca Cloud and runs inside OrcaSlicer 2.5 for its subscribers. The automated tests run outside OrcaSlicer: the page and the pricing engine against a mock host, and the Python host against a fake `orca` module. How the host finds slices and plates was checked against OrcaSlicer 2.5.3's source on macOS. A full recorded run of the checklist in [docs/live-run.md](docs/live-run.md) is still to be done.
 
 Known limits:
 
@@ -480,12 +476,6 @@ Known limits:
 <summary>No plates appear. What now?</summary>
 
 Slice a plate in OrcaSlicer, press **Refresh**, or import a sliced `.gcode.3mf`. In `plugin.log`, look for `G-code read failed` (the file could not be read), `slice written outside the temp folder this plugin may read` (the page also says so), `the sliced plate is unknown` or `slicing job complete with no export stashed`.
-</details>
-
-<details>
-<summary>What do the Spoolman errors mean?</summary>
-
-"Can't reach Spoolman at that address" means the address or network is wrong. "That address answered, but it isn't Spoolman" means a different service answered. "OrcaSlicer didn't allow access to this address. Try again and choose Yes when OrcaSlicer asks." means you answered No to OrcaSlicer's prompt (the first request to a new address asks again on its own, so the prompt appears without a second click). "Spoolman redirected to another address" means you should enter the final address. While Spoolman is offline, filament uses preset prices.
 </details>
 
 <details>
@@ -513,7 +503,7 @@ English, Brazilian Portuguese, Spanish, German, Simplified Chinese, Polish, Russ
 | <img src="https://raw.githubusercontent.com/bloodf/kobracontrol/main/assets/orca-cloud/kobracontrol-tile.png" alt="Kobra Control icon" width="40"> | 🟣 [Kobra Control](https://github.com/bloodf/kobracontrol) | Run the Anycubic Kobra X from OrcaSlicer over your LAN. | [Install](https://cloud.orcaslicer.com/p/59c786285255) |
 | <img src="https://raw.githubusercontent.com/bloodf/u1control/main/assets/orca-cloud/u1control-tile.png" alt="U1 Control icon" width="40"> | 🔵 [U1 Control](https://github.com/bloodf/u1control) | Run the Snapmaker U1 from OrcaSlicer: toolheads, camera, files. | [Install](https://cloud.orcaslicer.com/p/55b8c347d443) |
 
-Each plugin works on its own; installed together they share data where it helps.
+Each plugin works on its own.
 
 ## 🤝 Contributing
 

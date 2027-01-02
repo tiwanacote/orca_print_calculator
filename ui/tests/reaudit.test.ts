@@ -98,9 +98,9 @@ describe("3. no number animation on the hero price", () => {
   });
 });
 
-describe("4. changing the currency code without Spoolman", () => {
+describe("4. changing the currency code", () => {
   test("records the previous code so the mismatch alert shows", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.settings = { ...store.settings, defaultsCurrency: null };
     const el = await show(LanguageCurrency);
     const input = el.querySelector<HTMLInputElement>("input")!;
@@ -112,7 +112,7 @@ describe("4. changing the currency code without Spoolman", () => {
     expect(txt(el)).toContain("Defaults were entered in BRL");
   });
   test("an already-set defaultsCurrency is kept (it names where the numbers were entered)", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.settings = { ...store.settings, currency: "BRL", defaultsCurrency: "USD" };
     const el = await show(LanguageCurrency);
     const input = el.querySelector<HTMLInputElement>("input")!;

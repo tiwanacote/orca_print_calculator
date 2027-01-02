@@ -105,7 +105,7 @@
       },
       "slotOverrides": {},
       "spoolman": {
-       "url": "http://192.168.1.10:7912"
+       "url": "http://192.0.2.10:7912"
       },
       "ui": {
        "open": {},
@@ -113,11 +113,6 @@
       },
       "version": 1
      },
-     "spooler": null,
-     "spoolerLooked": [
-      "/orca-data/spooler"
-     ],
-     "spoolerState": "absent",
      "unloaded": [],
      "unreadable": [
       "quotes"

@@ -33,44 +33,6 @@ class TmpCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.dir, True)
 
 
-class SpoolerFiles(TmpCase):
-    def write(self, name, text):
-        (self.dir / "spooler").mkdir(exist_ok=True)
-        (self.dir / "spooler" / name).write_text(text, "utf-8")
-
-    def test_nesting_bomb_profiles_never_raises(self):
-        # read_spooler_files promises "Never raises"; json.loads raises RecursionError on deep nesting.
-        self.write("profiles.json", "[" * 200000 + "]" * 200000)
-        info = core.read_spooler_files(self.dir)
-        self.assertTrue(info["detected"])
-        self.assertEqual(info["preset_to_filament"], {})
-
-    def test_non_ascii_digit_key_keeps_detection(self):
-        # "²".isdigit() is True but int("²") raises: one odd key must not hide Spooler or the other rows.
-        self.write("profiles.json", json.dumps({"filaments": {"²": {"a": "P"}, "3": {"a": "Q"}}}))
-        info = core.read_spooler_files(self.dir)
-        self.assertTrue(info["detected"])
-        self.assertEqual(info["preset_to_filament"], {"Q": 3})
-
-    def test_oversized_and_non_dict_files(self):
-        self.write("profiles.json", "[1, 2]")
-        self.write("spooler_settings.json", json.dumps({"spoolman_url": "ftp://x"}))
-        info = core.read_spooler_files(self.dir)
-        self.assertEqual((info["detected"], info["spoolman_url"], info["preset_to_filament"]), (True, None, {}))
-        with mock.patch.object(core, "JSON_FILE_CAP", 1):
-            self.assertIsNone(core._read_small_json(self.dir / "spooler" / "profiles.json"))
-
-    def test_unicode_preset_names_and_empty_values(self):
-        self.write("profiles.json", json.dumps({"filaments": {"7": {"a": "Vendor/PLA Ç 日本", "b": "", "c": 5}}}))
-        self.assertEqual(core.read_spooler_files(self.dir)["preset_to_filament"],
-                         {"Vendor/PLA Ç 日本": 7, "PLA Ç 日本": 7})
-
-    def test_not_utf8_file_is_ignored(self):
-        (self.dir / "spooler").mkdir()
-        (self.dir / "spooler" / "profiles.json").write_bytes(b"\xff\xfe{")
-        self.assertTrue(core.read_spooler_files(self.dir)["detected"])
-
-
 class Sliced3mf(unittest.TestCase):
     def test_lying_central_directory_offset_is_bad_zip(self):
         # A central-directory offset past its real place makes zipfile seek to a negative local header: ValueError.
@@ -306,47 +268,6 @@ class Exports(TmpCase):
                 self.assertRaises(core.CoreError) as cm:
             core.write_export(self.dir, "x", "x")
         self.assertEqual(cm.exception.code, "bad_name")
-
-
-class Urls(unittest.TestCase):
-    def test_normalize_edges(self):
-        ok = {"LOCALHOST:7912/api/v1/": "http://localhost:7912", "https://[::1]:8000/sm/API/V1": "https://[::1]:8000/sm",
-              "http://ünï.example": "http://ünï.example"}
-        for text, want in ok.items():
-            with self.subTest(text=text):
-                self.assertEqual(core.normalize_base_url(text), want)
-        bad = {None: "empty", "  ": "empty", "a b": "invalid", "ftp://x": "scheme", "http://u:p@x": "credentials",
-               "http://x:99999": "port", "http://:80": "host", "x\x00": "invalid"}
-        for text, code in bad.items():
-            with self.subTest(text=text), self.assertRaises(ValueError) as cm:
-                core.normalize_base_url(text)
-            self.assertEqual(str(cm.exception), code)
-
-    def test_origin_bad_port(self):
-        self.assertEqual(core._origin("http://x:99999/"), ("http", "x", -1))
-
-    def test_deadline_already_passed(self):
-        with self.assertRaises(core.CoreError) as cm:
-            core._get_json("http://x", "/a", lambda *a, **k: None, 5, core.clock() - 1)
-        self.assertEqual(cm.exception.code, "timeout")
-
-    def test_currency_errors(self):
-        def raise_(code):
-            def opener(req, timeout=None):
-                raise core.CoreError(code)
-            return opener
-        self.assertIsNone(core._currency("http://x", raise_("http_404"), 5, core.clock() + 5))
-        with self.assertRaises(core.CoreError):
-            core._currency("http://x", raise_("http_500"), 5, core.clock() + 5)
-        for payload in ({"value": '"BR'}, {"value": "EURO"}, [], {"is_set": False}):
-            with self.subTest(payload=payload), \
-                    mock.patch.object(core, "_get_json", return_value=payload):
-                self.assertIsNone(core._currency("http://x", None, 5, 0))
-
-    def test_extra_text_bad_json(self):
-        self.assertIsNone(core._extra_text({"extra": {core.ORCA_PRESET_FIELD: '"broken'}}, core.ORCA_PRESET_FIELD))
-        self.assertIsNone(core._extra_text({"extra": "nope"}, core.ORCA_PRESET_FIELD))
-        self.assertIsNone(core._extra_text({"extra": {core.ORCA_PRESET_FIELD: '"  "'}}, core.ORCA_PRESET_FIELD))
 
 
 if __name__ == "__main__":

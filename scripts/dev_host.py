@@ -9,8 +9,7 @@ stdin, one JSON object per line:
     {"slice": [plate, head, tail]}              worker GCodeExportFinished + SlicingJobComplete, fixture files
     {"lifecycle": "<LifecycleEvent>", ...ctx}   any other lifecycle event (ctx: msg, name, index)
     {"state": {...}}                            merge into the fake orca.state (printer, project, plate, ...)
-stdout: every message the host posts, one JSON object per line. <storage-dir> must end in
-orca_plugins/plugin_data/<name> for Spooler detection, like Orca's own layout.
+stdout: every message the host posts, one JSON object per line.
 """
 
 import json
@@ -38,7 +37,7 @@ def main(storage):
     orca = install_orca(storage=storage)
     pkg = load_plugin(ROOT / "src")
     page = pkg.CalculatorPage()
-    page.post_message = emit  # any thread, like the real host
+    page.post_message = emit
     page.on_load()
     tmp = Path(storage) / "_gcode"
     tmp.mkdir(exist_ok=True)

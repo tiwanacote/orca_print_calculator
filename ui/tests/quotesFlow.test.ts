@@ -5,7 +5,7 @@ import { mount, txt } from "./priceKit";
 import { BridgeError } from "../src/bridge";
 import { copyText } from "../src/clipboard";
 import { setLocale, t } from "../src/i18n";
-import { HOST, plates, settings, spoolman } from "../src/mock/fixtures";
+import { HOST, plates, settings } from "../src/mock/fixtures";
 import { exportQuote, exportQuoteList, exportText, sheetFor } from "../src/quoteFlow";
 import { deleteQuote, openQuote, saveQuote } from "../src/state/quotes";
 import { defaultSettings, mergeSettings, newDraft } from "../src/state/defaults";
@@ -38,7 +38,6 @@ beforeEach(() => {
   store.status = "ready";
   store.host = HOST;
   store.plates = plates();
-  store.spoolman = { state: "ok", data: spoolman(), error: null };
   store.quotes = [];
   store.draft = { ...newDraft(store.settings), quantity: 10, title: "Desk organizer", customer: "Ana Souza" };
   store.view = "calc";

@@ -217,7 +217,7 @@ describe("flags", () => {
     expect(txt(el)).toContain("Online store was skipped: its fees are invalid.");
   });
   test("preset prices: Set opens the general cost of this quote", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     const area = await show(SectionsArea);
     const el = await show(PriceFlags);
     const flag = el.querySelector<HTMLElement>("[data-flag=presetPrices]")!;

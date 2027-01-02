@@ -123,7 +123,7 @@ describe("settling an unexplained legacy zero", () => {
 
 describe("legacyQuote mock scenario (used for the screenshots)", () => {
   test("is a readable legacy quote: valid on disk, blocked until the zero is settled", () => {
-    load("noSpoolman");
+    load("presetPrices");
     const { state } = buildScenario("legacyQuote");
     const { quotes, bad } = parseQuotes(JSON.parse(JSON.stringify(state.quotes)));
     expect(bad).toEqual([]);

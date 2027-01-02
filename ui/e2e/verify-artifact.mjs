@@ -1,5 +1,5 @@
 // Runs the PRODUCTION single-file artifact (ui/dist/index.html, with its CSP meta) in headless Chrome against the mock host,
-// in real time, and records what it did. MOCK only: no Orca, Spoolman or printer is involved.
+// in real time, and records what it did. MOCK only: no Orca or printer is involved.
 // usage: node e2e/verify-artifact.mjs <dist/index.html> <hostmock.js> <outDir>
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";

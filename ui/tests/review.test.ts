@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { BridgeError, call } from "../src/bridge";
 import { setLocale } from "../src/i18n";
 import { createMockHost } from "../src/mock/host";
-import { savedQuotes, settings as fxSettings, spoolman as fxSpoolman } from "../src/mock/fixtures";
+import { savedQuotes, settings as fxSettings } from "../src/mock/fixtures";
 import { duplicateQuote, openQuote, saveQuote, useCurrentSlice } from "../src/state/quotes";
 import * as S from "../src/state/store";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
@@ -69,34 +69,6 @@ describe("CRITICAL: settings are never saved before a successful get_state", () 
   });
 });
 
-describe("MEDIUM: Spoolman fetch replies are matched to their request", () => {
-  test("a slow failing reply for an old URL is dropped", async () => {
-    const handlers: ((m: unknown) => void)[] = [];
-    (window as unknown as { __orcaDispatch: (m: unknown) => void }).__orcaDispatch = (m) => handlers.forEach((h) => h(m));
-    const later = (p: unknown, ms: number) => setTimeout(() => dispatch(p), ms);
-    window.orca = {
-      onMessage: (cb) => { handlers.push(cb); },
-      postMessage: (m) => {
-        const x = m as { type: string; id: number; cmd: string; args: { url: string } };
-        if (x.type !== "cmd") return;
-        if (x.cmd === "get_state") return void later({ type: "res", id: x.id, ok: true, data: { host: { projectName: null, printerModel: null, printerVendor: null, pluginVersion: "x" }, plates: [], settings: fxSettings({ spoolman: { url: "" } }), quotes: [], spooler: null } }, 10);
-        if (x.cmd === "spoolman_fetch") return void (x.args.url.includes("bad") ? later({ type: "res", id: x.id, ok: false, error: "timeout" }, 15000) : later({ type: "res", id: x.id, ok: true, data: fxSpoolman() }, 100));
-        later({ type: "res", id: x.id, ok: true, data: {} }, 10);
-      },
-    };
-    stop = S.init();
-    await vi.advanceTimersByTimeAsync(50);
-    S.patchSettings({ spoolman: { url: "http://bad.lan:7912" } }); void S.fetchSpoolman(true);
-    await vi.advanceTimersByTimeAsync(1000);
-    S.patchSettings({ spoolman: { url: "http://good.lan:7912" } }); void S.fetchSpoolman(true);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(S.store.spoolman.state).toBe("ok");
-    await vi.advanceTimersByTimeAsync(15000);
-    expect(S.store.spoolman.state).toBe("ok");
-    expect(S.store.spoolman.data.filaments.length).toBeGreaterThan(0);
-  });
-});
-
 describe("MEDIUM: save is single-flight and numbers never repeat", () => {
   test("double save returns the same record and adds one quote", async () => {
     stop = boot("ok");
@@ -118,7 +90,7 @@ describe("MEDIUM: save is single-flight and numbers never repeat", () => {
     const original = host.postMessage.bind(host);
     host.postMessage = (m: unknown) => {
       const x = m as { type: string; id: number; cmd: string };
-      if (x.type === "cmd" && x.cmd === "get_state") return void setTimeout(() => dispatch({ type: "res", id: x.id, ok: true, data: { host: { projectName: "p", printerModel: null, printerVendor: null, pluginVersion: "x" }, plates: [], settings: fxSettings({ sheet: { shopName: "", footer: "", validityDays: 15, nextNo: 5 } as never }), quotes: savedQuotes(), spooler: null } }), 10);
+      if (x.type === "cmd" && x.cmd === "get_state") return void setTimeout(() => dispatch({ type: "res", id: x.id, ok: true, data: { host: { projectName: "p", printerModel: null, printerVendor: null, pluginVersion: "x" }, plates: [], settings: fxSettings({ sheet: { shopName: "", footer: "", validityDays: 15, nextNo: 5 } as never }), quotes: savedQuotes() } }), 10);
       original(m);
     };
     window.orca = host;
@@ -186,19 +158,15 @@ describe("LOW: openQuote keeps a pending live slice", () => {
 });
 
 describe("MEDIUM: every command has a timeout", () => {
-  test("spoolman_fetch (30 s) and the other commands (25 s) reject with `timeout`; import_sliced waits longer", async () => {
+  test("a command rejects with `timeout` after 25 s; import_sliced waits longer", async () => {
     window.orca = { postMessage: () => undefined, onMessage: () => undefined };
-    const p = call("spoolman_fetch", { url: "http://x" });
     const q = call("save_settings", { settings: {} as never });
     const imp = call("import_sliced", { name: "a.3mf", b64: "" });
     const outcomes: unknown[] = [];
-    void p.catch((e) => outcomes.push(["spoolman", (e as BridgeError).code]));
     void q.catch((e) => outcomes.push(["save", (e as BridgeError).code]));
     void imp.catch((e) => outcomes.push(["import", (e as BridgeError).code]));
     await vi.advanceTimersByTimeAsync(26_000);
     expect(outcomes).toEqual([["save", "timeout"]]);
-    await vi.advanceTimersByTimeAsync(5_000); // spoolman_fetch: 30 s
-    expect(outcomes).toEqual([["save", "timeout"], ["spoolman", "timeout"]]);
     await vi.advanceTimersByTimeAsync(120_000);
     expect(outcomes).toContainEqual(["import", "timeout"]);
   });

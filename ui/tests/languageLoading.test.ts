@@ -17,7 +17,7 @@ let page: Page, stop: (() => void) | null = null, app: VueApp | null = null, roo
 let sent: Cmd[] = [], deliver: (m: unknown) => void = () => undefined;
 const asked = (): string[] => sent.filter((m) => m.cmd === "get_language").map((m) => m.args.language);
 const state = (over: Partial<HostState> = {}, appLanguage: string | null = null): HostState =>
-  ({ host: { ...HOST, appLanguage }, plates: plates(), settings: { ...fxSettings(), language: "auto", spoolman: { ...fxSettings().spoolman, url: "" } }, quotes: [], spooler: null, ...over }) as HostState;
+  ({ host: { ...HOST, appLanguage }, plates: plates(), settings: { ...fxSettings(), language: "auto" }, quotes: [], ...over }) as HostState;
 
 /** Answers get_state with `s`; get_language waits for answer() unless `auto`. */
 function install(s: HostState | "host_error", auto = false): void {

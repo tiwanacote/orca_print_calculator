@@ -3,7 +3,7 @@
 // the flag, not the number, decides. An explicit flag (true) keeps a legitimate 0.
 //
 // Snapshots saved before the flags existed are read from their own provenance, never guessed:
-//  - a filament price of 0 is unknown: no source (Spoolman spool, filament, preset, manual) ever produced 0, only "no price";
+//  - a filament price of 0 is unknown: no source (list, general cost, preset, typed) ever produced 0, only "no price";
 //  - a slot weight of 0 stays unknown even when a sibling slot of the plate has a positive weight: the host never proved the
 //    sibling rule (core._slots drops all-zero slots and a missing used_g reads as null), so 0 could be "not reported". It
 //    may be confirmed one slot at a time;

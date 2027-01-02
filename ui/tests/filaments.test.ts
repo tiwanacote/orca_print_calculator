@@ -32,7 +32,7 @@ const at = (plate: number, row = 0): SlotMatchView => slotMatches.value[plate]![
 const price = (): number => { const s = derived.value.selected; if (!s?.ok) throw new Error("expected a price"); return s.price; };
 const filamentCost = (): number => { const r = derived.value.result; if (!r.ok) throw new Error("expected a result"); return r.lines.find((l) => l.id === "filament")!.perOrder; };
 /** The shop works in dollars from now on; its quotes were in reais. */
-const inDollars = (): void => { store.settings = { ...store.settings, currency: "USD" }; store.spoolman.data.currency = null; };
+const inDollars = (): void => { store.settings = { ...store.settings, currency: "USD" }; };
 const last = <T>(xs: readonly T[]): T => xs[xs.length - 1]!;
 const mounted: { app: App; root: HTMLElement }[] = [];
 const show = async (c: Parameters<typeof mount>[0]): Promise<HTMLElement> => { const m = mount(c); mounted.push(m); await flush(); return m.root; };

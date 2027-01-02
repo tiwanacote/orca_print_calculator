@@ -28,7 +28,7 @@ const UPLOAD = `<!doctype html><html><head><style>@page{margin:10mm} :root{--c:{
 
 /** Runs in the page. Clicks through as a person would, and leaves what it saw in a <meta> for --dump-dom. */
 function drive({ design, rows, pixel, upload }) {
-  window.__opcInstall("noSpoolman");
+  window.__opcInstall("presetPrices");
   const deliver = window.__orcaDispatch, post = window.orca.postMessage.bind(window.orca);
   const seen = { errors: [], prints: 0, saved: null };
   window.__orcaDispatch = (res) => {

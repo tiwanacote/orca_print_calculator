@@ -10,7 +10,7 @@ import { chipLabel, presetName, sourceText } from "./slots";
 
 const props = defineProps<{ slot: HostSlot; match: SlotMatchView }>();
 defineEmits<{ toggle: [] }>();
-const swatch = computed(() => safeColor(props.match.filament?.color) ?? safeColor(props.slot.color)); // the real spool's, else the slicer's
+const swatch = computed(() => safeColor(props.match.filament?.color) ?? safeColor(props.slot.color)); // the chosen filament's, else the slicer's
 const g = computed(() => (props.slot.grams === null ? null : grams(props.slot.grams, locale.value)));
 const label = computed(() => t("a11y.chip", { preset: chipLabel(props.match), grams: g.value ?? t("a11y.unknown"), source: sourceText(props.match) }) + (swatch.value ? "" : `, ${t("a11y.colorUnknown")}`));
 </script>

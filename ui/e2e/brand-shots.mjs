@@ -1,5 +1,5 @@
 // MOCK screenshots for the store images and the README: the harness build with the mock host and its sample data,
-// in headless Chrome. Nothing here talks to OrcaSlicer, Spoolman or a printer.
+// in headless Chrome. Nothing here talks to OrcaSlicer or a printer.
 // usage: node e2e/brand-shots.mjs <harness index.html> <outDir> [filter]
 // The harness build: NODE_ENV=development pnpm exec vite build --mode development --outDir <dir>
 // scripts/brand_assets.py puts the "slot" captures into the empty square of each generated image.

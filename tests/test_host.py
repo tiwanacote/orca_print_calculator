@@ -12,28 +12,23 @@ import threading
 import time
 import types
 import unittest
-import urllib.error
 import zipfile
 from array import array
 from pathlib import Path
 from unittest import mock
 
-from fakes import LifecycleEvent as LE, LifecycleEvtCode as Code, Preset, ctx, install_orca, model_object, run_spooler, load_plugin, require_built
+from fakes import LifecycleEvent as LE, LifecycleEvtCode as Code, Preset, ctx, install_orca, model_object, load_plugin, require_built
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
 SRC = ROOT / "src"
 
-# Field lists copied from ui/src/state/types.ts (HostState, HostInfo, HostPlate, HostSlot, SpoolerInfo)
-# and ui/src/engine/match.ts (SpoolmanFilament, SpoolmanSpool).
-STATE_KEYS = {"host", "plates", "settings", "quotes", "spooler", "spoolerState", "spoolerLooked", "unreadable", "unloaded", "restored", "reset", "busy", "noLock", "exportsDir"}
+# Field lists copied from ui/src/state/types.ts (HostState, HostInfo, HostPlate, HostSlot).
+STATE_KEYS = {"host", "plates", "settings", "quotes", "unreadable", "unloaded", "restored", "reset", "busy", "noLock", "exportsDir"}
 HOST_KEYS = {"projectName", "printerModel", "printerVendor", "printerPreset", "printerModels", "pluginVersion", "appLanguage"}
 PLATE_KEYS = {"index", "name", "seconds", "stale", "shape", "slicedAt", "source", "fileName", "slots", "consumption", "parts",
               "printer", "bedTemp"}
 SLOT_KEYS = {"n", "preset", "grams", "color", "costPerKg", "notes", "material"}
-SPOOLER_KEYS = {"url", "presetToFilament", "presetToSpool"}
-FILAMENT_KEYS = {"id", "name", "vendor", "material", "price", "weight", "colorHex", "orcaPreset"}
-SPOOL_KEYS = {"id", "filamentId", "price", "initialWeight", "remainingWeight", "archived", "lastUsed", "orcaPreset"}
 
 
 def gcode_file(folder, head="snapmaker_u1_temp_plate1.head.txt", tail="snapmaker_u1_temp_plate1.tail.txt", name=".1.0.gcode"):
@@ -113,8 +108,7 @@ class Loading(HostCase):
         self.assertEqual(self.orca.registered, [self.pkg.CalculatorPage])
         self.assertEqual(len(self.orca.permissions), 1)
         perms = self.orca.permissions[0]
-        self.assertEqual(set(perms), {"threading", "fs_read"})
-        self.assertIs(perms["threading"], True)
+        self.assertEqual(set(perms), {"fs_read"})  # no network, no threads, no other program
         self.assertEqual(len(perms["fs_read"]), 1)
         root = perms["fs_read"][0]
         self.assertTrue(os.path.isabs(root))
@@ -304,7 +298,6 @@ class Rpc(HostCase):
         self.assertEqual(state["plates"], [])
         self.assertIsNone(state["settings"])
         self.assertIsNone(state["quotes"])
-        self.assertIsNone(state["spooler"])
 
     def test_state_lists_the_models_of_the_printers_the_user_has_in_orca(self):
         """Once each, whatever the nozzle; not the ones switched off, the built-in default or a project's own."""
@@ -360,102 +353,6 @@ class Rpc(HostCase):
         (Path(self.orca.storage_dir) / "settings.json").write_text("{nope", "utf-8")
         self.assertIsNone(self.cmd("get_state")["data"]["settings"])
         self.assertTrue(any(p.name.startswith("settings.json.corrupt-") for p in Path(self.orca.storage_dir).iterdir()))
-
-    def test_spooler_detected(self):
-        datadir = Path(self.orca.storage_dir).parents[2]
-        run_spooler(datadir)
-        (datadir / "spooler").mkdir()
-        (datadir / "spooler" / "spooler_settings.json").write_text(json.dumps({"spoolman_url": "http://10.0.0.2:7912"}))
-        (datadir / "spooler" / "profiles.json").write_text(json.dumps({"filaments": {"3": {"U1": "Generic PLA @U1"}},
-                                                                     "spools": {"8": {"U1": "Red #8 @U1"}}}))
-        spooler = self.cmd("get_state")["data"]["spooler"]
-        self.assertEqual(set(spooler), SPOOLER_KEYS)
-        self.assertEqual(spooler["url"], "http://10.0.0.2:7912")
-        self.assertEqual(spooler["presetToFilament"]["Generic PLA @U1"], 3)
-        self.assertEqual(spooler["presetToSpool"]["Red #8 @U1"], 8)
-
-    def spooler_files(self, url="http://10.0.0.2:7912"):
-        root = Path(self.orca.storage_dir).parents[2] / "spooler"
-        root.mkdir(exist_ok=True)
-        (root / "spooler_settings.json").write_text(json.dumps({"spoolman_url": url}))
-
-    def test_spooler_found_later_is_seen_without_restart(self):  # nothing read before is kept: a miss is never sticky
-        self.assertIsNone(self.cmd("get_state")["data"]["spooler"])
-        self.spooler_files()
-        run_spooler(Path(self.orca.storage_dir).parents[2])
-        self.assertEqual(self.cmd("get_state")["data"]["spooler"]["url"], "http://10.0.0.2:7912")
-
-    def test_spooler_changes_reach_the_next_get_state(self):  # Spooler's Sync Presets rewrites profiles.json
-        run_spooler(Path(self.orca.storage_dir).parents[2])
-        root = Path(self.orca.storage_dir).parents[2] / "spooler"
-        root.mkdir()
-        profiles = root / "profiles.json"
-        profiles.write_text(json.dumps({"filaments": {"3": {"U1": "Generic PLA @U1"}}}))
-        self.assertEqual(self.cmd("get_state")["data"]["spooler"]["presetToFilament"], {"Generic PLA @U1": 3})
-        profiles.write_text(json.dumps({"filaments": {"7": {"U1": "Generic PLA @U1"}}}))
-        os.utime(profiles, (time.time() + 5, time.time() + 5))
-        self.assertEqual(self.cmd("get_state")["data"]["spooler"]["presetToFilament"], {"Generic PLA @U1": 7})
-
-    def test_check_again_rereads(self):
-        self.assertIsNone(self.cmd("get_state")["data"]["spooler"])
-        self.spooler_files()
-        run_spooler(Path(self.orca.storage_dir).parents[2])   # Spooler started since
-        looked = [str(Path(self.orca.storage_dir).parents[2] / "spooler")]
-        self.assertEqual(self.cmd("check_requirements")["data"], {"spooler": {"url": "http://10.0.0.2:7912", "presetToFilament": {}, "presetToSpool": {}},
-                                                                  "spoolerState": "running", "spoolerLooked": looked})
-
-    def test_spooler_running_but_not_set_up_is_detected(self):  # Bambu Lab source or no Spoolman yet: no URL, no presets
-        root = Path(self.orca.storage_dir).parents[2] / "spooler"
-        state = self.cmd("get_state")["data"]
-        self.assertIsNone(state["spooler"])
-        self.assertEqual(state["spoolerLooked"], [str(root)])   # shown on the page when Spooler isn't found
-        root.mkdir()
-        (root / "presence.json").write_text(json.dumps({"schema": "orca-plugin-presence", "plugin": "spooler"}))
-        self.assertIsNone(self.cmd("get_state")["data"]["spooler"])   # files alone are not Spooler (an uninstall leaves them)
-        run_spooler(root.parent)
-        self.assertEqual(self.cmd("get_state")["data"]["spooler"], {"url": None, "presetToFilament": {}, "presetToSpool": {}})
-
-    def test_spooler_found_from_the_package_folder_without_storage(self):  # cloud install, storage not up yet
-        datadir = Path(self.tmp) / "OrcaSlicer"
-        pkg = datadir / "orca_plugins" / "_subscribed" / "owner" / "uuid" / "__whl_extracted__" / "orca_print_calculator"
-        (datadir / "spooler").mkdir(parents=True)
-        (datadir / "system").mkdir()   # OrcaSlicer makes it at startup, before any plugin loads
-        (datadir / "spooler" / "spooler.log").write_text("loaded")
-        run_spooler(datadir)
-        with mock.patch.object(self.host_mod.Host, "storage", lambda host: ""), \
-                mock.patch.object(self.host_mod, "__file__", str(pkg / "host.py")):
-            self.assertEqual(self.pkg.HOST.spooler_folders(), [datadir / "spooler"])
-            self.assertIsNotNone(self.pkg.HOST.spooler_state()["spooler"])
-
-    def test_refused_spooler_read_reaches_the_page(self):  # CALC-005: not "Connected" with nothing in it
-        datadir = Path(self.orca.storage_dir).parents[2]
-        (datadir / "spooler").mkdir(exist_ok=True)
-        (datadir / "spooler" / "profiles.json").write_text("{}")
-        run_spooler(datadir)
-        real = self.host_mod.core._read_small_json
-
-        def refuse(path):
-            raise PermissionError("audit: permission required")
-        self.host_mod.core._read_small_json = refuse
-        try:
-            spooler = self.cmd("check_requirements")["data"]["spooler"]
-        finally:
-            self.host_mod.core._read_small_json = real
-        self.assertEqual(spooler, {"url": None, "presetToFilament": {}, "presetToSpool": {}, "readError": "denied"})
-
-    def test_no_requirement_check_at_import_or_register(self):
-        def boom(*a, **k):
-            raise AssertionError("read_spooler_files ran before the page asked")
-        install_orca()
-        real = self.host_mod.core.read_spooler_files
-        self.host_mod.core.read_spooler_files = boom
-        try:
-            pkg = load_plugin(SRC)  # fresh import: same core module object is replaced, so patch it again
-            pkg.host.core.read_spooler_files = boom
-            pkg.PrintCalculator().register_capabilities()
-            pkg.CalculatorPage().on_load()
-        finally:
-            self.host_mod.core.read_spooler_files = real
 
 
 class Capture(HostCase):
@@ -998,208 +895,7 @@ class ExportFile(HostCase):
         self.assertEqual(self.cmd("export_file", {"name": "a.csv"})["error"], "bad_args")
 
 
-class FakeResp(io.BytesIO):
-    def __init__(self, url, body):
-        super().__init__(json.dumps(body).encode())
-        self.url = url
-
-    def geturl(self):
-        return self.url
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        self.close()
-
-
-def spoolman_opener(calls=None, error=None):
-    bodies = {
-        "/api/v1/info": {"version": "0.27.1"},
-        "/api/v1/setting/currency": {"value": '"BRL"', "is_set": True},
-        "/api/v1/filament": [{"id": 3, "name": "PLA+ White", "vendor": {"name": "eSun"}, "material": "PLA", "price": 89.9,
-                              "weight": 1000, "color_hex": "FFFFFF"}],
-        "/api/v1/spool?allow_archived=true": [{"id": 1, "filament": {"id": 3}, "price": 95.0, "initial_weight": 1000,
-                                                "remaining_weight": 412.5, "archived": False, "last_used": "2026-11-01T10:00:00Z"}],
-    }
-
-    def opener(req, timeout=None):
-        if calls is not None:
-            calls.append(threading.current_thread() is threading.main_thread())
-        if error is not None:
-            raise error
-        url = req.full_url
-        path = url[url.index("/api/"):]
-        return FakeResp(url, bodies[path])
-    return opener
-
-
-class Spoolman(HostCase):
-    def test_fetch_on_worker_thread(self):
-        calls = []
-        self.host_mod.opener = spoolman_opener(calls)
-        self.page.on_message({"type": "cmd", "id": 5, "cmd": "spoolman_fetch", "args": {"url": "localhost:7912"}})
-        res = self.wait_res(5)
-        self.assertTrue(res["ok"], res)
-        self.assertEqual(calls, [False] * 4)  # every request off the UI thread
-        data = res["data"]
-        self.assertEqual(set(data), {"currency", "filaments", "spools"})
-        self.assertEqual(data["currency"], "BRL")
-        self.assertEqual(data["filaments"], [{"id": 3, "name": "PLA+ White", "vendor": "eSun", "material": "PLA",
-                                              "price": 89.9, "weight": 1000.0, "colorHex": "#FFFFFF", "orcaPreset": None}])
-        self.assertEqual(set(data["spools"][0]), SPOOL_KEYS)
-        self.assertEqual(data["spools"][0]["filamentId"], 3)
-        self.assertEqual(data["spools"][0]["remainingWeight"], 412.5)  # SpoolPicker shows grams left
-        self.assertEqual(set(data["filaments"][0]), FILAMENT_KEYS)
-        self.assertEqual(self.orca.violations, [])
-
-    def test_skipped_rows_are_logged(self):  # CALC-019: core counts malformed rows; the log says so
-        opener = spoolman_opener()
-
-        def with_bad_row(req, timeout=None):
-            res = opener(req, timeout)
-            if req.full_url.endswith("/api/v1/filament"):
-                return FakeResp(req.full_url, [{"id": "x"}, {"id": 3, "name": "PLA", "vendor": None, "material": "PLA"}])
-            return res
-        self.host_mod.opener = with_bad_row
-        with self.assertLogs("orca_print_calculator", "INFO") as logs:
-            self.page.on_message({"type": "cmd", "id": 9, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-            self.assertTrue(self.wait_res(9)["ok"])
-        self.assertTrue([r for r in logs.output if "1 malformed row" in r], logs.output)
-
-    def test_error_codes(self):
-        cases = [
-            (urllib.error.URLError(ConnectionRefusedError("refused")), "unreachable"),
-            (urllib.error.URLError(TimeoutError("slow")), "timeout"),
-            (urllib.error.HTTPError("http://h/api/v1/info", 503, "down", {}, None), "http_503"),
-            (urllib.error.URLError(PermissionError("audit")), "denied"),
-        ]
-        for i, (error, code) in enumerate(cases, start=10):
-            with self.subTest(code=code):
-                self.host_mod.opener = spoolman_opener(error=error)
-                self.page.on_message({"type": "cmd", "id": i, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-                res = self.wait_res(i)
-                self.assertEqual((res["ok"], res["error"]), (False, code))
-
-    def test_redirected_and_too_large_keep_their_codes(self):  # M2: distinct end to end
-        self.host_mod.opener = lambda req, timeout=None: FakeResp("http://elsewhere.example/api/v1/info", {})
-        self.page.on_message({"type": "cmd", "id": 40, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.assertEqual(self.wait_res(40)["error"], "redirected")
-        big = FakeResp("http://h:7912/api/v1/info", {})
-        big.read = big.read1 = lambda n=-1: b"x" * (n if n > 0 else 1)
-        self.host_mod.opener = lambda req, timeout=None: big
-        self.page.on_message({"type": "cmd", "id": 41, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.assertEqual(self.wait_res(41)["error"], "too_large")
-
-    def test_bad_url_and_args(self):
-        self.assertEqual(self.cmd("spoolman_fetch", {"url": "ftp://h"})["error"], "bad_url")
-        self.assertEqual(self.cmd("spoolman_fetch", {})["error"], "bad_args")
-
-    def test_denied_retries_with_only_a_probe_on_ui_thread(self):  # M1
-        self.host_mod.opener = spoolman_opener(error=urllib.error.URLError(PermissionError("audit")))
-        self.page.on_message({"type": "cmd", "id": 20, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.assertEqual(self.wait_res(20)["error"], "denied")
-        calls = []
-        self.host_mod.opener = spoolman_opener(calls)
-        self.page.on_message({"type": "cmd", "id": 21, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912/"}})
-        self.assertEqual(calls[:1], [True])  # one /api/v1/info probe on the UI thread, where Orca can prompt
-        res = self.wait_res(21)
-        self.assertTrue(res["ok"])
-        self.assertEqual(calls, [True] + [False] * 4)  # the full fetch ran on the worker
-
-    def test_denied_probe_reports_denied_and_stays_on_ui_path(self):
-        self.host_mod.opener = spoolman_opener(error=urllib.error.URLError(PermissionError("audit")))
-        self.page.on_message({"type": "cmd", "id": 22, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.wait_res(22)
-        self.assertEqual(self.cmd("spoolman_fetch", {"url": "http://h:7912"}, id=23)["error"], "denied")
-        calls = []
-        self.host_mod.opener = spoolman_opener(calls)
-        self.page.on_message({"type": "cmd", "id": 24, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.assertTrue(self.wait_res(24)["ok"])
-        self.assertEqual(calls[0], True)
-
-    def test_one_fetch_in_flight_per_url(self):  # L8
-        gate, calls = threading.Event(), []
-        inner = spoolman_opener()
-
-        def slow(req, timeout=None):
-            calls.append(req.full_url)
-            gate.wait(5)
-            return inner(req, timeout)
-        self.host_mod.opener = slow
-        before = threading.active_count()
-        for rid in (50, 51, 52):
-            self.page.on_message({"type": "cmd", "id": rid, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.assertLessEqual(threading.active_count(), before + 1)
-        gate.set()
-        for rid in (50, 51, 52):
-            self.assertTrue(self.wait_res(rid)["ok"])
-        self.assertEqual(len(calls), 4)  # one fetch served all three requests
-
-    def test_an_answer_for_a_page_that_was_reloaded_is_dropped(self):
-        gate, inner = threading.Event(), spoolman_opener()
-
-        def slow(req, timeout=None):
-            gate.wait(5)
-            return inner(req, timeout)
-        self.host_mod.opener = slow
-        self.page.on_message({"type": "cmd", "id": 2, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.page.on_unload()
-        fresh = self.pkg.CalculatorPage()  # the WebView reloaded: its request ids start again at 1
-        fresh.on_load()
-        fresh.on_message({"type": "ready"})
-        gate.set()
-        deadline = time.time() + 2
-        while self.pkg.HOST.inflight and time.time() < deadline:
-            time.sleep(0.01)
-        time.sleep(0.05)
-        self.assertEqual(self.pkg.HOST.inflight, {})
-        self.assertEqual([m for m in fresh.posted if m.get("type") == "res"], [])
-
-    def test_a_reloaded_page_joining_a_running_fetch_gets_its_own_answer(self):
-        gate, inner = threading.Event(), spoolman_opener()
-
-        def slow(req, timeout=None):
-            gate.wait(5)
-            return inner(req, timeout)
-        self.host_mod.opener = slow
-        self.page.on_message({"type": "cmd", "id": 2, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.page.on_unload()
-        fresh = self.pkg.CalculatorPage()
-        fresh.on_load()
-        fresh.on_message({"type": "ready"})
-        fresh.on_message({"type": "cmd", "id": 7, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        gate.set()
-        found = fresh.wait_for(lambda posted: [m["id"] for m in posted if m.get("type") == "res"] or None, 5)
-        time.sleep(0.05)
-        self.assertEqual([m["id"] for m in fresh.posted if m.get("type") == "res"], [7])
-
-    def test_url_host_never_logged(self):
-        self.host_mod.opener = spoolman_opener(error=urllib.error.URLError(ConnectionRefusedError("refused")))
-        self.page.on_message({"type": "cmd", "id": 30, "cmd": "spoolman_fetch", "args": {"url": "http://secret-nas.lan:7912"}})
-        self.wait_res(30)
-        logging.getLogger("orca_print_calculator").handlers[0].flush()
-        self.assertNotIn("secret-nas", (Path(self.orca.storage_dir) / "plugin.log").read_text("utf-8"))
-
-
-
 class ReviewFixes(HostCase):  # T5.3
-    def test_thread_start_failure_does_not_wedge_the_url(self):  # HIGH
-        from unittest import mock
-        self.host_mod.opener = spoolman_opener()
-        with mock.patch.object(threading.Thread, "start", side_effect=RuntimeError("can't start new thread")):
-            self.page.on_message({"type": "cmd", "id": 1, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.assertEqual(self.wait_res(1)["error"], "host_error")
-        self.assertEqual(self.pkg.HOST.inflight, {})
-        self.page.on_message({"type": "cmd", "id": 2, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.assertTrue(self.wait_res(2)["ok"])
-
-    def test_worker_crash_still_clears_inflight(self):
-        self.host_mod.opener = spoolman_opener()
-        self.host_mod.spoolman_data = lambda raw: 1 / 0
-        self.page.on_message({"type": "cmd", "id": 3, "cmd": "spoolman_fetch", "args": {"url": "http://h:7912"}})
-        self.assertEqual(self.wait_res(3)["error"], "host_error")
-        self.assertTrue(self.page.wait_for(lambda _: self.pkg.HOST.inflight == {}))
 
     def test_wrong_type_settings_set_aside(self):
         store = Path(self.orca.storage_dir)

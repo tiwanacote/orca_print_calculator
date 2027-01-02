@@ -57,7 +57,7 @@ async function start(kind: Kind, initial?: SavedQuote[]) {
       const msg = JSON.parse(JSON.stringify(raw)) as Request;
       const ok = (data: unknown) => deliver(JSON.stringify({ type: "res", id: msg.id, ok: true, data }));
       switch (msg.cmd) {
-        case "get_state": return ok({ host: HOST, plates: [plate()], quotes: disk, settings: settings({ language: "en", spoolman: { url: "" } }) });
+        case "get_state": return ok({ host: HOST, plates: [plate()], quotes: disk, settings: settings({ language: "en" }) });
         case "save_quotes": writes.push(msg); return;
         case "save_settings": return ok({});
         case "export_file": files.push(msg.args); return ok({ path: "/mock/" + msg.args.name });

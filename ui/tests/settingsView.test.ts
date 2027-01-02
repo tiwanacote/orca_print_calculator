@@ -16,7 +16,7 @@ let app: App | null = null;
 let root: HTMLElement | null = null;
 const flush = async () => { for (let i = 0; i < 4; i++) { await nextTick(); await Promise.resolve(); } };
 beforeEach(async () => {
-  setLocale("en"); clearToasts(); load("ok"); settingsTab.value = "spoolman"; localStorage.clear(); // OuiSettings remembers the last tab
+  setLocale("en"); clearToasts(); load("ok"); settingsTab.value = "costs"; localStorage.clear(); // OuiSettings remembers the last tab
   store.status = "ready";
   root = document.createElement("div");
   document.body.appendChild(root);
@@ -93,16 +93,14 @@ describe("section index", () => {
   const links = () => [...root!.querySelectorAll<HTMLButtonElement>("nav [role=tab]")];
   const groups = () => [...root!.querySelectorAll(".grp")].map((g) => g.id);
   test("one tab per group in reading order, the first selected and the only group shown", () => {
-    expect(groups().sort()).toEqual(["channels", "costs", "general", "pricing", "printers", "sheet", "spoolman"].map((id) => `settings-${id}`));
-    expect(links().map((l) => l.textContent?.trim())).toEqual(["Connections", "Costs", "Pricing", "Sales channels", "Printers", "Quote sheet", "General"]);
-    expect(links().filter((l) => l.getAttribute("aria-selected") === "true").map((l) => l.dataset.section)).toEqual(["settings-spoolman"]);
-    expect([...root!.querySelectorAll<HTMLElement>(".grp")].filter((g) => !g.hidden).map((g) => g.id)).toEqual(["settings-spoolman"]);
+    expect(groups().sort()).toEqual(["channels", "costs", "general", "pricing", "printers", "sheet"].map((id) => `settings-${id}`));
+    expect(links().map((l) => l.textContent?.trim())).toEqual(["Costs", "Pricing", "Sales channels", "Printers", "Quote sheet", "General"]);
+    expect(links().filter((l) => l.getAttribute("aria-selected") === "true").map((l) => l.dataset.section)).toEqual(["settings-costs"]);
+    expect([...root!.querySelectorAll<HTMLElement>(".grp")].filter((g) => !g.hidden).map((g) => g.id)).toEqual(["settings-costs"]);
     expect(root!.querySelector("#settings-extras")).toBeNull();
   });
-  test("seven pages, none for one control: Connections holds Spoolman and Spooler, General holds language, currency and About", () => {
-    expect(links()).toHaveLength(7);
-    expect(root!.querySelector("#settings-spoolman [data-reqs]")).not.toBeNull();
-    expect(root!.querySelector("#settings-spoolman #settings-spoolman-url")).not.toBeNull();
+  test("six pages, none for one control: General holds language, currency and About", () => {
+    expect(links()).toHaveLength(6);
     const general = root!.querySelector("#settings-general")!;
     expect(general.querySelector("[data-about]")?.getAttribute("aria-label")).toBe("About");
     expect(general.textContent).toContain("Language");

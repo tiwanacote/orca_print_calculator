@@ -1,17 +1,14 @@
 """Regression tests for the T3.5 security review (core.py). Each mirrors a PoC from the review.
 Run: python3 -m unittest discover tests"""
-import http.server
+import ast
 import io
 import json
 import os
-import socket
 import struct
 import sys
 import tempfile
-import threading
 import time
 import unittest
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -22,162 +19,17 @@ import core  # noqa: E402
 FIX = Path(__file__).resolve().parent / "fixtures"
 
 
-def serve(case, handler):
-    """Loopback server owned by `case`: its cleanup stops the loop, closes the listening socket and joins the thread
-    (cleanups run last-in first-out, so a server started later is stopped first)."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    server.daemon_threads = True  # a handler still sending (the trickle test) must not block the join
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-
-    def stop():
-        server.shutdown()
-        server.server_close()
-        thread.join(5)
-        case.assertFalse(thread.is_alive(), "server thread still running")
-    case.addCleanup(stop)
-    return server
-
-
-def quiet(cls):
-    cls.log_message = lambda self, *a: None
-    return cls
-
-
-@quiet
-class Recorder(http.server.BaseHTTPRequestHandler):
-    hits = []
-
-    def do_GET(self):
-        Recorder.hits.append(self.path)
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(b"[]")
-
-
-def redirector(location):
-    @quiet
-    class Redirect(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            if self.path.startswith("/moved"):
-                body = json.dumps({"version": "1"}).encode()
-                self.send_response(200)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-                return
-            self.send_response(302)
-            self.send_header("Location", location(self))
-            self.end_headers()
-    return Redirect
-
-
-class RedirectSsrf(unittest.TestCase):  # M2
-    def setUp(self):
-        Recorder.hits = []
-        self.target = serve(self, Recorder)
-
-    def fetch_code(self, location):
-        a = serve(self, redirector(location))
-        with self.assertRaises(core.CoreError) as ctx:
-            core.spoolman_fetch("127.0.0.1:%d" % a.server_port, timeout=2)
-        return ctx.exception.code
-
-    def test_cross_host_redirect_is_not_followed(self):
-        url = "http://127.0.0.1:%d/internal-admin?action=x" % self.target.server_port
-        self.assertEqual(self.fetch_code(lambda h: url), "redirected")
-        self.assertEqual(Recorder.hits, [])  # the hop was never requested
-
-    def test_ftp_redirect_never_connects(self):
-        listener = socket.socket()
-        listener.bind(("127.0.0.1", 0))
-        listener.listen(1)
-        listener.settimeout(0.5)
-        self.addCleanup(listener.close)
-        url = "ftp://127.0.0.1:%d/x" % listener.getsockname()[1]
-        self.assertEqual(self.fetch_code(lambda h: url), "redirected")
-        with self.assertRaises(socket.timeout):
-            listener.accept()[0].close()
-
-    def test_file_redirect_refused(self):
-        self.assertEqual(self.fetch_code(lambda h: "file:///etc/passwd"), "redirected")
-
-    def test_same_origin_redirect_followed(self):
-        a = serve(self, redirector(lambda h: "/moved"))
-        info = core._get_json("http://127.0.0.1:%d" % a.server_port, "/api/v1/info", core.open_url, 2,
-                              time.monotonic() + 5)
-        self.assertEqual(info, {"version": "1"})
-
-    def test_handler_rejects_downgrade_and_port_change(self):
-        handler = core._SameOriginRedirect()
-        req = urllib.request.Request("https://sm.lan/api/v1/info")
-        for new in ("http://sm.lan/api/v1/info", "https://sm.lan:8443/api/v1/info", "https://other.lan/x"):
-            with self.assertRaises(core.CoreError, msg=new) as ctx:
-                handler.redirect_request(req, None, 302, "Found", {}, new)
-            self.assertEqual(ctx.exception.code, "redirected")
-        self.assertIsNotNone(handler.redirect_request(req, None, 302, "Found", {}, "https://SM.lan:443/x"))
-
-
-@quiet
-class Trickle(http.server.BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.0"
-
-    def do_GET(self):
-        self.send_response(200)
-        self.end_headers()
-        try:
-            for ch in b'{"version":"x"' + b" " * 40 + b"}":
-                self.wfile.write(bytes([ch]))
-                self.wfile.flush()
-                time.sleep(0.2)
-        except OSError:
-            pass
-
-
-class Deadline(unittest.TestCase):  # M1
-    def test_trickle_server_hits_total_deadline(self):
-        s = serve(self, Trickle)
-        with self.assertRaises(core.CoreError) as ctx:
-            core.spoolman_fetch("127.0.0.1:%d" % s.server_port, timeout=1, deadline=1.5)
-        self.assertEqual(ctx.exception.code, "timeout")  # wall time is bounded by the fake-clock test below
-
-    def test_total_deadline_with_fake_clock(self):
-        now = [0.0]
-
-        def tick():
-            now[0] += 0.5
-            return now[0]
-        self.addCleanup(setattr, core, "clock", core.clock)
-        core.clock = tick
-
-        class Drip(io.BytesIO):
-            def read1(self, n=-1):
-                return b" "  # never ends, never errors: only the deadline stops it
-        timeouts = []
-
-        def opener(req, timeout=None):
-            timeouts.append(timeout)
-            return Drip()
-        with self.assertRaises(core.CoreError) as ctx:
-            core.spoolman_fetch("http://h", opener=opener, timeout=5, deadline=15)
-        self.assertEqual(ctx.exception.code, "timeout")
-        self.assertEqual(timeouts, [5])  # one request; per-op timeout never above the time left
-        self.assertLessEqual(now[0], 15 + 1.0)  # stopped within one clock tick of the deadline
-
-    def test_probe_only_requests_info(self):
-        seen = []
-
-        def opener(req, timeout=None):
-            seen.append(req.full_url)
-            return io.BytesIO(b'{"version": "1"}')
-        core.spoolman_probe("http://h:7912", opener=opener)
-        self.assertEqual(seen, ["http://h:7912/api/v1/info"])
-
-    def test_json_depth_bomb_is_bad_json(self):
-        deep = b"[" * 200000 + b"]" * 200000
-        with self.assertRaises(core.CoreError) as ctx:
-            core.spoolman_fetch("http://h", opener=lambda req, timeout=None: io.BytesIO(deep))
-        self.assertEqual(ctx.exception.code, "bad_json")
+class NoNetwork(unittest.TestCase):
+    """The plugin asks for no network permission, so it must not be able to need one: no module that opens a connection, and no
+    thread or program of its own that could."""
+    def test_nothing_that_connects_is_imported_or_started(self):
+        barred = {"http", "urllib", "socket", "ssl", "ftplib", "smtplib", "asyncio", "socketserver", "xmlrpc", "subprocess", "multiprocessing"}
+        for path in sorted((Path(core.__file__).parent).glob("*.py")):
+            tree = ast.parse(path.read_text("utf-8"))
+            names = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+            names |= {(n.module or "").split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+            self.assertEqual(names & barred, set(), path.name)
+            self.assertNotIn("Thread", {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}, path.name)
 
 
 class StoreCaps(unittest.TestCase):  # M3, L3

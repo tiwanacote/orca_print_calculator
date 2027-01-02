@@ -14,7 +14,7 @@ const run = async <T>(p: Promise<T>, ms = 1000): Promise<T> => { const out = p.t
 
 describe("mock host: every ?state= is defined", () => {
   test("names", () => {
-    expect([...SCENARIO_NAMES]).toEqual(["ok", "loading", "hostError", "empty", "stale", "noSpoolman", "offline", "unmatched", "impossible", "savedQuote", "firstRun", "narrow", "unknown", "imported", "legacyQuote", "parts", "partsMany", "partsMixed", "products", "printers", "power", "daily"]);
+    expect([...SCENARIO_NAMES]).toEqual(["ok", "loading", "hostError", "empty", "stale", "presetPrices", "unmatched", "impossible", "savedQuote", "firstRun", "narrow", "unknown", "imported", "legacyQuote", "parts", "partsMany", "partsMixed", "products", "printers", "power", "daily"]);
     expect(isScenario("unknown")).toBe(true);
     expect(isScenario("nope")).toBe(false);
   });
@@ -59,14 +59,6 @@ describe("mock host: commands", () => {
     const again = await run(call("get_state", {}));
     expect(again.settings?.onboarded).toBe(false);
     expect(again.quotes).toEqual([]);
-  });
-  test("spoolman_fetch: data, or unreachable when offline", async () => {
-    use("ok");
-    const data = await run(call("spoolman_fetch", { url: "http://x" }));
-    expect(data.currency).toBe("BRL");
-    expect(data.spools.length).toBe(14);
-    use("offline");
-    await expect(run(call("spoolman_fetch", { url: "http://x" }))).rejects.toMatchObject({ code: "unreachable" });
   });
   test("import_sliced: file name picks the result", async () => {
     use("ok");

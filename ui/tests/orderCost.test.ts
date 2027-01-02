@@ -165,7 +165,7 @@ describe("H03: older quotes keep their numbers", () => {
     expect(store.draft.frozenInput!.calc).toBe(CALC_VERSION);
   });
   test.each(LOCALES)("a saved calc 7 quote keeps its selected fees until explicit repricing in %s", async (lang) => {
-    load("noSpoolman");
+    load("presetPrices");
     setLocale(lang);
     // Cost 889. At 2100 both the fee and the tax round up, so net slips from 1780 to 1779.
     const slot = { n: 1, key: "m", label: "m", gramsMg: 88900, pricePerKgMinor: 10000 };

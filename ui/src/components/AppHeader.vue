@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The app bar: mark and name, the project with its printer and the Spoolman state, the four task tabs, then the page actions
+// The app bar: mark and name, the project with its printer, the four task tabs, then the page actions
 // (import, refresh, help). The state text gives way first; the tabs drop to their own line when the bar is narrow.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
 import { computed } from "vue";
@@ -14,7 +14,6 @@ import Art from "./base/Art.vue";
 import ImportButton from "./plates/ImportButton.vue";
 import { refresh, refreshing } from "./plates/refresh";
 import PrinterChip from "./PrinterChip.vue";
-import SpoolmanStatus from "./SpoolmanStatus.vue";
 
 const props = defineProps<{ view: View }>();
 const emit = defineEmits<{ "update:view": [value: View] }>();
@@ -39,7 +38,6 @@ const canReload = computed(() => ready.value && props.view === "calc" && !store.
     </template>
     <template #actions>
       <template v-if="ready">
-        <SpoolmanStatus :state="store.spoolman.state" :spools="store.spoolman.data.spools.length" :error="store.spoolman.error ?? undefined" />
         <template v-if="canReload">
           <ImportButton bar />
           <Button severity="secondary" size="small" type="button" class="ah-act" :aria-busy="refreshing ? 'true' : undefined" :aria-label="t('plates.refresh')" :title="t('plates.refresh')" data-testid="refresh" @click="refresh">
@@ -59,11 +57,7 @@ const canReload = computed(() => ready.value && props.view === "calc" && !store.
 .app-header .oui-appbar-status > :not(.proj) { min-width: 0; }
 .app-header .ah-act { gap: 6px; }
 /* What gives way as the bar narrows, each step at a narrower width than the one before, so the bar never asks for more room as
-   it shrinks: the Spoolman count shortens to the one word "Spoolman", then to its dot; then the action labels (their names stay
-   as title and accessible name). German, Spanish, Polish and Russian tab names are longer: their action labels give way sooner. */
-.app-header .sm-short { display: none; }
-@container oui-appbar (max-width: 1499px) { .app-header .sm-text { display: none; } .app-header .sm-short { display: inline; } }
-@container oui-appbar (max-width: 1439px) { .app-header .sm-short { display: none; } .app-header .sp-chip .oui-status { gap: 0; padding-inline: 7px; } }
+   it shrinks: the action labels go (their names stay as title and accessible name). German, Spanish, Polish and Russian tab names are longer: their action labels give way sooner. */
 @container oui-appbar (max-width: 1379px) { :lang(de) .app-header .ah-label, :lang(es) .app-header .ah-label, :lang(pl) .app-header .ah-label, :lang(ru) .app-header .ah-label { display: none; } :lang(de) .app-header .ah-act, :lang(es) .app-header .ah-act, :lang(pl) .app-header .ah-act, :lang(ru) .app-header .ah-act { padding-inline: 8px; } }
 /* Brazilian Portuguese tab names are long too: at a 1280 px window the project and printer names were cut short. The Refresh label
    gives way first there (the import label, the main action, stays). */

@@ -22,7 +22,7 @@ const controls = {
 
 // Another window revises the first quote. Reject our edit and fail only the automatic re-read.
 function install(lang) {
-  window.__opcInstall("noSpoolman");
+  window.__opcInstall("presetPrices");
   const post = window.orca.postMessage.bind(window.orca), deliver = window.__orcaDispatch;
   const copy = (value) => JSON.parse(JSON.stringify(value));
   const log = window.conflictTest = { reads: 0, writes: [], rows: [] };

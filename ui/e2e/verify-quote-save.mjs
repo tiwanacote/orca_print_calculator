@@ -11,7 +11,7 @@ const [, , html, mock] = process.argv;
 const host = await readFile(mock, "utf8");
 
 function install(lang) {
-  window.__opcInstall("noSpoolman");
+  window.__opcInstall("presetPrices");
   const deliver = window.__orcaDispatch, post = window.orca.postMessage.bind(window.orca);
   window.__orcaDispatch = (res) => {
     if (res.data?.host) {

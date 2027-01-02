@@ -75,9 +75,9 @@ test.each([
   },
 );
 
-test("a Spoolman currency switch cannot introduce foreign amounts or unfreeze a saved record", async () => {
+test("a currency switch cannot introduce foreign amounts or unfreeze a saved record", async () => {
   const input = await applied("KWD", 24000);
-  store.spoolman.data.currency = "JPY";
+  store.settings.currency = "JPY";
   store.settings.defaultsCurrency = "JPY";
   store.settings.defaults.laborPerHourMinor = 6700;
   store.settings.channels = [];
@@ -114,7 +114,7 @@ test("applied settings still allow intentional same-currency calculator edits, i
 test("unacknowledged live defaults and overrides carried from a different currency cannot be saved or sent", async () => {
   await applied("USD", 2000);
   useCurrentSlice();
-  store.spoolman.data.currency = "JPY";
+  store.settings.currency = "JPY";
   expect(exportBlock()).toBeTruthy();
   expect(await saveQuote()).toBeNull();
   store.settings.defaultsCurrency = "JPY";

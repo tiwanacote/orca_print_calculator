@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = "orca_print_calculator"
 SRC = ROOT / "src" / PKG
 UI = ROOT / "ui"
-MODULES = ("core", "host", "mesh")  # mesh.py: copied from ui-foundation by copy_vendored()
+MODULES = ("core", "host")
 
 
 # Orca Cloud's review reads each Python source and refuses one over 150 kB (Spooler's i18n.py hit it); the page,
@@ -54,13 +54,6 @@ def build_ui():
     if not languages:
         raise SystemExit("ui build produced no languages in ui/dist/i18n")
     return index.read_text("utf-8"), languages
-
-
-def copy_vendored():
-    """ui-foundation's plugin mesh, as installed in ui/node_modules: the wheel ships that copy (committed too, so the
-    Python tests run on a fresh checkout)."""
-    src = UI / "node_modules" / "@orca-plugins" / "ui-foundation" / "python" / "mesh.py"
-    (SRC / "mesh.py").write_bytes(src.read_bytes().replace(b"\r\n", b"\n"))
 
 
 def write_assets(html, languages, png):
@@ -140,7 +133,6 @@ def build(out_dir=ROOT / "dist", release_tag=None):
     if release_tag is not None and release_tag.lstrip("v") != project["version"]:
         raise SystemExit("tag %s does not match version %s" % (release_tag, project["version"]))
     write_assets(*build_ui(), icon_png())
-    copy_vendored()
     files = wheel_files(project)
     check_sizes(files)
     files.update(dist_info(project, files))

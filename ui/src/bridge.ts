@@ -6,7 +6,7 @@
 // property to assign); the host delivers through window.__orcaDispatch(msg), which calls every registered callback.
 // `msg` may arrive as an object or as a JSON string; dispatch() accepts both.
 import type { PlateShape } from "./plateShape";
-import type { HostInfo, HostPlate, HostState, SavedQuote, Settings, SpoolerInfo, SpoolmanData } from "./state/types";
+import type { HostInfo, HostPlate, HostState, SavedQuote, Settings } from "./state/types";
 
 export interface OrcaHost {
   postMessage(msg: unknown): void;
@@ -23,10 +23,8 @@ declare global {
 export type Commands = {
   get_state: { args: Record<string, unknown>; data: HostState };
   get_language: { args: { language: string }; data: { texts: Record<string, string> } }; // a file of the package; `missing` when it has none
-  check_requirements: { args: Record<string, unknown>; data: { spooler: SpoolerInfo; spoolerLooked?: string[]; spoolerState?: string } };
   save_settings: { args: { settings: Settings; base?: unknown }; data: { settings?: unknown } };
   save_quotes: { args: { quotes: SavedQuote[]; base?: unknown }; data: { quotes?: unknown[] } }; // the list as saved, merged with other windows
-  spoolman_fetch: { args: { url: string }; data: SpoolmanData };
   import_sliced: { args: { name: string; b64: string }; data: { plates: HostPlate[] } };
   plate_shape: { args: { id: string }; data: PlateShape }; // HostPlate.shape; `missing` once the plate was sliced again or removed
   export_file: { args: { name: string; text: string }; data: { path: string } };
@@ -97,8 +95,8 @@ function host(): OrcaHost {
   return h;
 }
 
-/** Every command times out with the code `timeout` so no spinner can wait forever: get_state and get_language 10 s (docs/ux.md 6.2: the page waits for both), importing a big file 120 s, spoolman_fetch 30 s (the host's worst case is 25 s), the rest 25 s. */
-const TIMEOUTS: Record<CommandName, number> = { get_state: 10_000, get_language: 10_000, check_requirements: 10_000, import_sliced: 120_000, save_settings: 25_000, save_quotes: 25_000, spoolman_fetch: 30_000, plate_shape: 25_000, export_file: 25_000, put_file: 25_000, get_file: 25_000, delete_file: 25_000 };
+/** Every command times out with the code `timeout` so no spinner can wait forever: get_state and get_language 10 s (docs/ux.md 6.2: the page waits for both), importing a big file 120 s, the rest 25 s. */
+const TIMEOUTS: Record<CommandName, number> = { get_state: 10_000, get_language: 10_000, import_sliced: 120_000, save_settings: 25_000, save_quotes: 25_000, plate_shape: 25_000, export_file: 25_000, put_file: 25_000, get_file: 25_000, delete_file: 25_000 };
 
 export function call<K extends CommandName>(cmd: K, args: Commands[K]["args"], timeoutMs: number = TIMEOUTS[cmd]): Promise<Commands[K]["data"]> {
   return new Promise((resolve, reject) => {

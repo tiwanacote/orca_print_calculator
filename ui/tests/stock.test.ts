@@ -5,7 +5,6 @@ import ExtrasEditor from "../src/components/costs/ExtrasEditor.vue";
 import { setLocale } from "../src/i18n";
 import { brandOf, sampleSheetModel, sheetHtml } from "../src/quoteExport";
 import { defaultSettings, mergeSettings } from "../src/state/defaults";
-import { settingsTab } from "../src/state/settingsTab";
 import { DEFAULT_ACCENT, EMPTY_BRAND, MAX_LOGO_CHARS, validAccent, validLogo } from "../src/state/sheet";
 import { patchDraft, store } from "../src/state/store";
 import type { QuoteExtra, Settings } from "../src/state/types";
@@ -153,38 +152,5 @@ describe("StockView", () => {
     expect(store.settings.extrasCatalog.map((x) => x.label)).toEqual(["Box"]);
     lastToast()!.action!.run();
     expect(store.settings.extrasCatalog.map((x) => x.label)).toEqual(["Ring", "Box"]);
-  });
-
-  test("Spoolman filament table: non-archived spools and remaining grams, — when unknown", async () => {
-    seed();
-    store.spoolman = { state: "ok", error: null, data: { currency: "BRL",
-      filaments: [
-        { id: 1, name: "PLA Black", vendor: "Acme", material: "PLA", price: 100, weight: 1000 },
-        { id: 2, name: "PETG Blue", vendor: null, material: "PETG", price: 100, weight: 1000 },
-      ] as never,
-      spools: [
-        { id: 1, filamentId: 1, price: null, initialWeight: 1000, archived: false, lastUsed: null, remainingWeight: 400 },
-        { id: 2, filamentId: 1, price: null, initialWeight: 1000, archived: false, lastUsed: null, remainingWeight: 250.5 },
-        { id: 3, filamentId: 1, price: null, initialWeight: 1000, archived: true, lastUsed: null, remainingWeight: 900 },
-        { id: 4, filamentId: 2, price: null, initialWeight: 1000, archived: false, lastUsed: null },
-      ] } };
-    const root = mount(StockView);
-    await flush();
-    const rows = [...root.querySelectorAll("[data-testid=filament-table] tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent?.trim()));
-    expect(rows).toEqual([["PLA Black", "PLAAcme", "2", "651 g"], ["PETG Blue", "PETG", "1", "—"]]); // material chip, then the vendor
-    expect(root.textContent).not.toContain("192.168");
-  });
-
-  test("not connected: a muted sentence and a button to the Spoolman settings tab", async () => {
-    seed();
-    store.spoolman = { state: "unset", error: null, data: { currency: null, filaments: [], spools: [] } };
-    settingsTab.value = "general";
-    const root = mount(StockView);
-    await flush();
-    expect(root.querySelector("[data-testid=filament-table]")).toBeNull();
-    expect(root.textContent).toContain("Connect Spoolman to see your filament stock here.");
-    [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Set up Spoolman")!.click();
-    expect(store.view).toBe("settings");
-    expect(settingsTab.value).toBe("spoolman");
   });
 });

@@ -89,7 +89,7 @@ describe.each(LANGS)("the page in %s", (lang) => {
     expect(document.body.textContent).toContain(d["breakdown.title"]);
     expect(document.body.textContent).toContain(d["quote.save"]);
     expect(leftovers(lang)).toEqual([]);
-    for (const [name, mark] of [["nav.quotes", "quotes.search"], ["nav.stock", "stock.col.spools"], ["nav.settings", "settings.group.general"]] as const) {
+    for (const [name, mark] of [["nav.quotes", "quotes.search"], ["nav.stock", "stock.extras"], ["nav.settings", "settings.group.general"]] as const) {
       tab(d[name]).click();
       await tick(50);
       expect(shownText(), name).toContain(d[mark]);
@@ -122,7 +122,7 @@ describe.each(LANGS)("the page in %s", (lang) => {
     expect(leftovers(lang)).toEqual([]);
   });
   test("first run, an empty project and a lost host are in that language too", async () => {
-    for (const scenario of ["firstRun", "empty", "hostError", "unknown", "offline"] as const) {
+    for (const scenario of ["firstRun", "empty", "hostError", "unknown"] as const) {
       await boot(scenario);
       setLanguage(lang);
       setLocale(lang); // the host-error screen has no settings to save: the language is set directly
@@ -194,7 +194,6 @@ describe("sentences built from parts", () => {
     setLocale("zh-CN");
     expect(lead(t("plates.staleAlert"))).toEqual(["盘的数据可能已过期。", "请在 OrcaSlicer 中重新切片以刷新。"]);
     expect(lead(t("plates.newSlice"))).toEqual(["OrcaSlicer 有新的切片。", ""]);
-    expect(lead(t("spoolman.offlineAlert"))[0]).toBe("Spoolman 无响应。");
     setLocale("de");
     expect(lead(t("plates.staleAlert"))[0]).toBe("Die Platten sind möglicherweise veraltet.");
     expect(lead("v1.2 is out. Update")).toEqual(["v1.2 is out.", "Update"]);

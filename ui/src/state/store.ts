@@ -1,7 +1,6 @@
 // The one reactive store (docs/ux.md §5.1, §7). Plain Vue reactive + computed; every update replaces, never mutates.
 // Quote actions live in state/quotes.ts.
-import { computed, reactive, shallowReactive, watch } from "vue";
-import { autoRefresh, cleanEvery, userBusy } from "../autorefresh";
+import { computed, reactive, shallowReactive } from "vue";
 import { call, errorCode, on, ready, type HostEvent, type PlatesEvent, type ReadError } from "../bridge";
 import { filesText } from "../files";
 import { failText } from "../hostError";
@@ -16,8 +15,7 @@ import { withoutRow, withPhoto } from "./sheet";
 import { revisionOf, settleReadReceipt, stable } from "./dirty";
 import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import { parseQuotes } from "./validate";
-import { spoolmanFetch } from "../spoolmanFetch";
-import type { Draft, HostInfo, HostPlate, HostState, OverridableKey, Defaults, PlateControl, SavedQuote, Settings, SpoolerInfo, SpoolmanData, SpoolmanState, View } from "./types";
+import type { Draft, HostInfo, HostPlate, HostState, OverridableKey, Defaults, PlateControl, SavedQuote, Settings, View } from "./types";
 
 export type Status = "loading" | "ready" | "error";
 const EMPTY_HOST: HostInfo = { projectName: null, printerModel: null, printerVendor: null, pluginVersion: "" };
@@ -59,19 +57,14 @@ export const store = reactive({
   exportsDir: null as string | null,
   lastExport: null as string | null,
   quarantined: [] as unknown[],
-  spooler: null as SpoolerInfo,
-  spoolerLooked: [] as string[],
-  /** Spooler on the plugin mesh: running, stale, other_process, newer, incompatible, update or absent ("" from an older host). */
-  spoolerState: "" as string,
-  spoolman: { state: "unset" as SpoolmanState, data: { currency: null, filaments: [], spools: [] } as SpoolmanData, error: null as string | null },
   draft: newDraft(defaultSettings(null, "Direct")),
   saveStatus: "idle" as "idle" | "saved" | "error",
 });
 
 // ---- derived (docs/ux.md §5.1 derive.ts computeds) ----
-// A saved quote that is open keeps its own currency; otherwise Spoolman, the saved setting, then the host locale.
-export const currency = computed(() => store.draft.currency ?? store.spoolman.data.currency ?? store.settings.currency ?? guessCurrency());
-export const liveCurrency = computed(() => store.spoolman.data.currency ?? store.settings.currency ?? guessCurrency());
+// A saved quote that is open keeps its own currency; otherwise the saved setting, then the host locale.
+export const currency = computed(() => store.draft.currency ?? store.settings.currency ?? guessCurrency());
+export const liveCurrency = computed(() => store.settings.currency ?? guessCurrency());
 export const canApplySettings = computed(() => currency.value === liveCurrency.value
   && (!store.settings.defaultsCurrency || store.settings.defaultsCurrency === liveCurrency.value));
 export const pricingSettings = computed(() => store.draft.applied ? { ...store.settings, ...store.draft.applied.settings } : store.settings);
@@ -83,7 +76,6 @@ export const currencyConflict = computed(() => {
   if (d.frozenInput) return false;
   return !canApplySettings.value || (!!d.sliceCurrency && d.sliceCurrency !== currency.value);
 });
-export const currencySource = computed<"spoolman" | "settings">(() => (store.spoolman.data.currency ? "spoolman" : "settings"));
 export const digits = computed(() => safeDigits(currency.value));
 /** Settings and the catalog edit the shop's own amounts: always in today's currency, never an open saved quote's. */
 export const liveDigits = computed(() => safeDigits(liveCurrency.value));
@@ -103,9 +95,6 @@ export const selected = computed(() => derived.value.selected);
 export const slotMatches = computed(() => derived.value.slotMatches);
 export const notCounted = computed(() => derived.value.notCounted);
 export const fieldErrors = computed(() => derived.value.fieldErrors);
-// A configured Spoolman that does not answer; a retry of it ("connecting" with the error kept) is still down, so the notice
-// and its close hold until it answers again.
-export const spoolmanDown = computed(() => !!store.settings.spoolman.url && (store.spoolman.state === "offline" || (store.spoolman.state === "connecting" && store.spoolman.error !== null)));
 export const plateOrigin = computed<"live" | "import" | "saved">(() => (store.draft.frozenPlates ? "saved" : store.plates.some((p) => p.source === "file") ? "import" : "live"));
 
 // ---- settings: auto-save, debounced 600 ms trailing; flushed on hidden and before view switch ----
@@ -131,7 +120,6 @@ async function saveSettingsNow(quiet: boolean, retried = false): Promise<void> {
   if (store.unreadable.includes("settings")) return;
   try {
     const sent = JSON.parse(JSON.stringify(store.settings)) as Settings;
-    const url = store.settings.spoolman.url;
     const saved = await call("save_settings", { settings: sent, base: seen.settings });
     // The host merged in what other windows changed meanwhile: show it, unless this page changed something since sending.
     const merged = saved?.settings ? settingsFrom({ settings: saved.settings } as HostState).settings : null;
@@ -139,7 +127,6 @@ async function saveSettingsNow(quiet: boolean, retried = false): Promise<void> {
       store.settings = merged;
       void followLanguage(store.settings.language, store.host.appLanguage);
       seen.settings = JSON.parse(JSON.stringify(merged));
-      spoolmanMoved(url);
     } else seen.settings = sent; // edited meanwhile: the merge was not shown, so the base stays what this page sent
     if (!quiet) {
       store.saveStatus = "saved";
@@ -288,66 +275,6 @@ function onHost(data: unknown): void {
   }
 }
 
-// ---- spoolman ----
-let failedUrl = "";
-let fetchSeq = 0; // a reply counts only if no newer fetch started meanwhile (the user may have changed the address)
-let dataUrl: string | null = null; // the address the filaments, spools and currency in the store came from
-const NO_SPOOLMAN_DATA: SpoolmanData = { currency: null, filaments: [], spools: [] };
-/** Read Spoolman again; false when it couldn't be reached. Also run on a timer (startAutoRefresh). */
-export async function fetchSpoolman(silent = false): Promise<boolean> {
-  const url = store.settings.spoolman.url.trim();
-  const mine = ++fetchSeq;
-  // Prices and currency belong to the connection they came from: no address, or another one, means they are gone.
-  // (A temporary failure of the same address keeps them as last known; that is the offline branch below.)
-  if (dataUrl !== null && dataUrl !== url) { store.spoolman = { ...store.spoolman, data: NO_SPOOLMAN_DATA }; dataUrl = null; }
-  if (!url) { store.spoolman = { state: "unset", data: NO_SPOOLMAN_DATA, error: null }; return true; }
-  // A retry of the address that failed keeps its error (it is still down until it answers); another address starts clean.
-  // A quiet re-read of the address already shown keeps showing its data until the answer (no "connecting" flash).
-  if (!(silent && store.spoolman.state === "ok" && dataUrl === url)) store.spoolman = { ...store.spoolman, state: "connecting", error: url === failedUrl ? store.spoolman.error : null };
-  try {
-    const data = await spoolmanFetch(url);
-    if (mine !== fetchSeq) return true;
-    store.spoolman = { state: "ok", data, error: null };
-    dataUrl = url;
-    if (!silent) showToast({ title: t("spoolman.refreshed") });
-    return true;
-  } catch (e) {
-    if (mine !== fetchSeq) return true;
-    // Offline: chips fall back to Orca presets; saved overrides stay in settings (docs/ux.md §6.7); currency stays as last known.
-    store.spoolman = { state: "offline", data: { currency: store.spoolman.data.currency, filaments: [], spools: [] }, error: errorCode(e) };
-    failedUrl = url;
-    return false;
-  }
-}
-
-/** Settings replaced from the file (another window's save merged in) with another Spoolman address: the shown prices and
- *  currency are the old server's, so read the new one now, whatever the auto-refresh setting. */
-function spoolmanMoved(before: string): void {
-  if (store.settings.spoolman.url !== before) void fetchSpoolman(true);
-}
-
-/** Re-read Spoolman every settings.spoolman.refreshS seconds (30 by default, 0 = off) while the page shows; after
- *  failures it waits longer (up to 5 min), and never while a dialog, picker or form field is in use. */
-function startAutoRefresh(): () => void {
-  let every = cleanEvery(store.settings.spoolman.refreshS);
-  const a = autoRefresh({ load: () => (store.status === "ready" ? fetchSpoolman(true) : Promise.resolve(true)), every: () => every, held: userBusy });
-  const off = watch(() => store.settings.spoolman.refreshS, (v) => { every = cleanEvery(v); a.restart(); });
-  return () => { off(); a.stop(); };
-}
-
-/** Settings › Requirements › Check again: the host re-reads Spooler's files; a set Spoolman address is probed again. */
-export async function checkRequirements(): Promise<void> {
-  try {
-    const res = await call("check_requirements", {});
-    store.spooler = res.spooler ?? null;
-    store.spoolerLooked = res.spoolerLooked ?? [];
-    store.spoolerState = res.spoolerState ?? "";
-  } catch (e) {
-    console.error("check_requirements", e);
-  }
-  await fetchSpoolman(true);
-}
-
 // ---- boot ----
 /** A save refused with this code is retried once after the files are read again (get_state): the host refuses to
  * write over a file it has not read, e.g. one it could not read before its storage folder was available. */
@@ -392,7 +319,7 @@ export function acceptQuotes(raw: unknown[] | null, parsed = parseQuotes(raw)): 
 
 let quoteRead = 0;
 /** Read unloaded files, all files after a refused settings save, or just quotes. Only an exact receipt can bind the active draft. Keep live plates.
- * A quote conflict must not also reset the user's settings, language or connection. */
+ * A quote conflict must not also reset the user's settings or language. */
 export async function recoverState(scope: boolean | "quotes" = false): Promise<boolean> {
   if (store.status !== "ready") return false;
   const wanted = scope === "quotes" ? ["quotes"] : scope ? ["settings", "quotes"] : store.unloaded;
@@ -415,14 +342,12 @@ export async function recoverState(scope: boolean | "quotes" = false): Promise<b
   if (wanted.includes("settings") && !still.includes("settings")) {
     const { settings, reset } = settingsFrom(s);
     if (settings) {
-      const url = store.settings.spoolman.url;
       // the file wins over what the page showed meanwhile (built-ins, maybe edited): say so when that changes anything
       if (JSON.stringify(settings) !== JSON.stringify(store.settings)) showToast({ title: t("host.settingsLoaded") });
       store.settings = settings;
       seen.settings = JSON.parse(JSON.stringify(settings)); // as shown (normalized), so only real edits count as changed
       store.settingsReset = reset;
       void followLanguage(store.settings.language, store.host.appLanguage);
-      spoolmanMoved(url);
     } else still.push("settings");
   }
   if (read && !superseded && !still.includes("quotes")) {
@@ -491,14 +416,9 @@ function applyState(s: HostState): void {
   void followLanguage(store.settings.language, store.host.appLanguage);
   acceptQuotes(s.quotes ?? null, { quotes, bad });
   seen.settings = fromFile.settings ? JSON.parse(JSON.stringify(store.settings)) : null; // as shown (normalized)
-  store.spooler = s.spooler ?? null;
-  store.spoolerLooked = s.spoolerLooked ?? [];
-  store.spoolerState = s.spoolerState ?? "";
   store.plates = s.plates ?? [];
   store.draft = newDraft(store.settings, store.host.projectName);
   store.pendingPlates = null;
-  store.spoolman = { state: "unset", data: NO_SPOOLMAN_DATA, error: null };
-  dataUrl = null;
 }
 
 export async function loadState(): Promise<void> {
@@ -512,7 +432,6 @@ export async function loadState(): Promise<void> {
     await followLanguage(s.settings?.language, s.host?.appLanguage);
     applyState(s);
     store.status = "ready";
-    void fetchSpoolman(true);
   } catch (e) {
     store.status = "error";
     store.error = errorCode(e);
@@ -539,7 +458,6 @@ export function init(): () => void {
   setLocale(store.settings.language, store.host.appLanguage); // the browser's; its texts are asked for once the state says which one
   ready();
   void loadState();
-  const stopAuto = startAutoRefresh();
-  booted = () => { offs.forEach((o) => o()); document.removeEventListener("visibilitychange", onHide); stopAuto(); clearTimeout(busyTimer); };
+  booted = () => { offs.forEach((o) => o()); document.removeEventListener("visibilitychange", onHide); clearTimeout(busyTimer); };
   return booted;
 }

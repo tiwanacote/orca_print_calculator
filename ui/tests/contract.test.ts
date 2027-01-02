@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { call, errorCode } from "../src/bridge";
 import { failText } from "../src/hostError";
 import { errorText, importFile, importState } from "../src/components/plates/importFlow";
-import { spoolmanErrorMessage } from "../src/components/settings/spoolmanError";
 import { setLocale, t } from "../src/i18n";
 import * as ids from "../src/ids";
 import { plates } from "../src/mock/fixtures";
@@ -31,7 +30,7 @@ const file = (rel: string): unknown => {
   return JSON.parse(JSON.stringify(v));
 };
 const load = (name: string): Step[] => file(`${name}.json`) as Step[];
-const SCENARIOS = ["first_run", "saved_spooler", "slice_single", "slice_all", "slice_parts", "slice_bambu", "slice_no_consumption", "slice_integrity", "spoolman", "import_sliced", "export_misc", "unreadable_quotes"] as const;
+const SCENARIOS = ["first_run", "saved_files", "slice_single", "slice_all", "slice_parts", "slice_bambu", "slice_no_consumption", "slice_integrity", "import_sliced", "export_misc", "unreadable_quotes"] as const;
 const inputSettings = (): Settings => file("inputs/settings.json") as Settings;
 const inputQuotes = (): SavedQuote[] => file("inputs/quotes.json") as SavedQuote[];
 
@@ -64,16 +63,10 @@ const HostPlate = obj({
   parts: nul(list(obj({ key: str, name: str, pieces: num, volumeMm3: nul(num) }))),
   printer: nul(obj({ model: str })), bedTemp: nul(num),
 });
-const SpoolerInfo = nul(obj({ url: nul(str), presetToFilament: record(num), presetToSpool: opt(record(num)) }));
-const SpoolmanData = obj({
-  currency: nul(str),
-  filaments: list(obj({ id: num, name: str, vendor: nul(str), material: nul(str), price: nul(num), weight: nul(num), colorHex: nul(hex), orcaPreset: opt(nul(str)) })),
-  spools: list(obj({ id: num, filamentId: num, price: nul(num), initialWeight: nul(num), remainingWeight: opt(nul(num)), archived: bool, lastUsed: nul(iso), orcaPreset: opt(nul(str)) })),
-});
 // settings/quotes are written by the UI and handed back unchanged: object / array, contents owned by the UI.
-const HostState = obj({ host: HostInfo, plates: list(HostPlate), settings: nul(record(any)), quotes: nul(list(any)), spooler: SpoolerInfo, spoolerState: opt(str), spoolerLooked: opt(list(str)), unreadable: opt(list(str)), unloaded: opt(list(str)), restored: opt(list(str)), reset: opt(list(str)), busy: opt(list(str)), noLock: opt(list(str)), exportsDir: opt(nul(str)) });
+const HostState = obj({ host: HostInfo, plates: list(HostPlate), settings: nul(record(any)), quotes: nul(list(any)), unreadable: opt(list(str)), unloaded: opt(list(str)), restored: opt(list(str)), reset: opt(list(str)), busy: opt(list(str)), noLock: opt(list(str)), exportsDir: opt(nul(str)) });
 const DATA: Record<string, Check> = {
-  get_state: HostState, save_settings: obj({ settings: opt(record(any)) }), save_quotes: obj({ quotes: opt(list(any)) }), spoolman_fetch: SpoolmanData,
+  get_state: HostState, save_settings: obj({ settings: opt(record(any)) }), save_quotes: obj({ quotes: opt(list(any)) }),
   import_sliced: obj({ plates: list(HostPlate) }), export_file: obj({ path: str }),
   plate_shape: obj({ meshes: list(obj({ v: str, t: str })), items: list(obj({ mesh: num, at: list(num), piece: num, part: str })) }),
 };
@@ -161,7 +154,7 @@ describe("every host message has the shape the UI types declare", () => {
       const host = createMockHost(name);
       const got: Msg[] = [];
       host.onMessage((m) => got.push(m as Msg));
-      for (const [id, cmd, args] of [[1, "get_state", {}], [2, "spoolman_fetch", { url: "http://h" }], [3, "export_file", { name: "quote-0001.csv", text: "a" }], [4, "import_sliced", { name: "a.gcode.3mf", b64: "UEs=" }], [5, "plate_shape", { id: "lamp" }]] as const) {
+      for (const [id, cmd, args] of [[1, "get_state", {}], [2, "save_settings", { settings: {} }], [3, "export_file", { name: "quote-0001.csv", text: "a" }], [4, "import_sliced", { name: "a.gcode.3mf", b64: "UEs=" }], [5, "plate_shape", { id: "lamp" }]] as const) {
         host.postMessage({ type: "cmd", id, cmd, args });
         await vi.advanceTimersByTimeAsync(1000);
         const res = got.find((m) => m.id === id)!;
@@ -183,39 +176,34 @@ test("the page draws the shape the host reads from OrcaSlicer's pieces", () => {
 });
 
 describe("boot through get_state", () => {
-  test("first run: no settings, no quotes, no Spooler; ready is sent and nothing is left unanswered", async () => {
+  test("first run: no settings, no quotes; ready is sent and nothing is left unanswered", async () => {
     const r = await boot(load("first_run"));
     expect(r.sent[0]).toEqual({ type: "ready" });
     expect(load("first_run")[0]!.out).toEqual([]); // the host answers ready with nothing: get_state is the one load path
     expect(S.store.status).toBe("ready");
     expect(S.store.settings.onboarded).toBe(false);
     expect(S.store.quotes).toEqual([]);
-    expect(S.store.spooler).toBeNull();
     expect(S.store.host).toEqual({ projectName: "Desk organizer", printerModel: "Snapmaker U1", printerVendor: "Snapmaker", printerPreset: "Snapmaker U1 (0.4 nozzle)", printerModels: ["Prusa MK4S", "Snapmaker U1"], pluginVersion: "0.0.0-dev", appLanguage: null });
-    expect(r.unanswered).toEqual([]); // no Spoolman URL yet: no fetch
+    expect(r.unanswered).toEqual([]);
   });
-  test("saved settings + quotes + Spooler round-trip; Spoolman data loads", async () => {
-    const r = await boot(load("saved_spooler"), load("spoolman"));
+  test("saved settings and quotes round-trip, with what an older version kept in them; nothing else is asked for", async () => {
+    const r = await boot(load("saved_files"));
     expect(S.store.status).toBe("ready");
     const { depreciationEnabled, failureMode, failureIncludesMachine, ...defaults } = inputSettings().defaults as Settings["defaults"] & Record<"depreciationEnabled" | "failureMode" | "failureIncludesMachine", unknown>;
     expect([depreciationEnabled, failureMode, failureIncludesMachine]).toEqual([true, "expected_waste", false]); // an older file: its wear and failure choices are dropped, and without the customer's tax it gets none, nor a profit per day
     expect(S.store.settings).toEqual({ ...inputSettings(), ...S.store.settings, channels: inputSettings().channels, defaults: { ...defaults, filamentPerKgMinor: null, tax: NO_TAX, dailyProfitMinor: 0, workday: WORKDAY } });
     expect(S.store.settings.sheet).toEqual({ ...EMPTY_BRAND, ...inputSettings().sheet }); // an older file without brand fields gets the empty brand
     expect(S.store.quotes).toEqual(inputQuotes());
-    expect(S.store.spooler).toEqual({ url: "http://192.168.1.10:7912", presetToFilament: { "Generic PLA @U1": 3, "Generic PETG (#12)": 12 }, presetToSpool: {} });
-    expect(r.sent.filter((m) => m.type === "cmd").map((m) => m.cmd)).toEqual(["get_state", "spoolman_fetch"]);
-    expect(S.store.spoolman.state).toBe("ok");
+    expect(r.sent.filter((m) => m.type === "cmd").map((m) => m.cmd)).toEqual(["get_state"]);
     expect(S.currency.value).toBe("BRL");
-    expect(S.store.spoolman.data.spools.map((s) => s.id)).toEqual([1, 2, 3]); // malformed row dropped by the host
-    expect(S.store.spoolman.data.spools[0]!.remainingWeight).toBe(412.5);
   });
   test("save_settings sends what get_state later returns", async () => {
-    const r = await boot(load("saved_spooler"));
+    const r = await boot(load("saved_files"));
     S.setLanguage("en");
     await vi.advanceTimersByTimeAsync(700);
     const save = r.sent.find((m) => m.cmd === "save_settings")!;
     expect(Object.keys(save.args as Msg)).toEqual(["settings", "base"]);
-    expect(load("saved_spooler")[2]!.out[0]).toMatchObject({ ok: true, data: {} });
+    expect(load("saved_files")[2]!.out[0]).toMatchObject({ ok: true, data: {} });
     expect(S.store.saveStatus).toBe("saved");
   });
   test("a host failure on get_state shows the error screen with the code", async () => {
@@ -312,17 +300,6 @@ describe("every host error code has copy in en and pt-BR", () => {
       expect(errorText("not_zip", 1)).toBe(t("import.error.notThreeMf"));
       expect(errorText("no_slice_info", 1)).toBe(t("import.error.notSliced"));
     });
-    test(`${lang}: Spoolman codes`, () => {
-      setLocale(lang);
-      const codes = errors("spoolman");
-      expect(codes.sort()).toEqual(["bad_url", "denied", "http_503", "redirected", "timeout", "too_large", "unreachable"]);
-      for (const c of codes) {
-        const text = spoolmanErrorMessage(c);
-        expect(looksRaw(text), `${c}: ${text}`).toBe(false);
-        expect(text, c).not.toMatch(/^Spoolman failed|^Falha/); // every code the host sends has its own sentence
-      }
-      expect(spoolmanErrorMessage("http_503")).toContain("503");
-    });
     test(`${lang}: other commands fail with a generic, translated toast`, () => {
       setLocale(lang);
       expect(errors("export_misc").sort()).toEqual(["bad_args", "bad_name", "host_error", "too_large", "unknown_command"]);
@@ -381,7 +358,7 @@ describe("import and export flows with real host answers", () => {
   });
   test("export: a saved quote goes out as export_file {name, text}; the host path is shown; bad_name fails cleanly", async () => {
     const misc = load("export_misc"); // save_quotes {quotes} -> export_file {path} -> export_file bad_name
-    const r = await boot(load("saved_spooler"), misc);
+    const r = await boot(load("saved_files"), misc);
     const live = load("slice_single");
     installedEmit(live, live.length - 1);
     S.patchDraft({ title: "Desk organizer", customer: "Ana Souza" });

@@ -4,7 +4,7 @@ Bug reports and pull requests are welcome at <https://github.com/bloodf/orca_pri
 
 ## Reporting a problem
 
-Say which OrcaSlicer version, operating system and printer you use, what you did and what you saw. If plates or prices are wrong, attach the lines from `plugin.log` (in the plugin data folder) around the time it happened. The log never contains your Spoolman address.
+Say which OrcaSlicer version, operating system and printer you use, what you did and what you saw. If plates or prices are wrong, attach the lines from `plugin.log` (in the plugin data folder) around the time it happened.
 
 ## Changing the code
 
@@ -24,7 +24,7 @@ A few rules the checks enforce or assume:
 - No colour literals in `ui/src`; use the `--oui-*` tokens ([brand/BRAND.md](brand/BRAND.md)).
 - Every string in the page exists in all eight languages (`ui/src/i18n/`). The page carries English; the others ship as files next to it, and the host sends the chosen one.
 - The built page stays under 1,410,000 bytes and runs under its Content-Security-Policy with no network access.
-- Tests are mock-only. Do not add a test that needs OrcaSlicer, a printer or a real Spoolman server.
+- Tests are mock-only. Do not add a test that needs OrcaSlicer or a printer.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/). User-visible changes get a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased". Releases are described in [docs/release.md](docs/release.md).
 

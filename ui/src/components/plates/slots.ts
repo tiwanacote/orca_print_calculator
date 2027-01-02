@@ -7,7 +7,7 @@ import type { Filament, SlotMatchView } from "../../state/types";
 
 export const UNKNOWN = "—";
 
-/** A preset as people read it: the last path segment (`_local/spooler/3D Procer PLA @Snapmaker U1` -> `3D Procer PLA`), without `@printer` or any `(#id)`. */
+/** A preset as people read it: the last path segment (`_local/shop/3D Procer PLA @Snapmaker U1` -> `3D Procer PLA`), without `@printer` or any `(#id)`. */
 export const presetName = (preset: string): string => {
   const name = preset.split("/").pop()!.replace(/\s*@.*$/, "").replace(/\(#\d+\)/g, " ").replace(/\s+/g, " ").trim();
   return name || preset.split("/").pop()!.trim() || preset;

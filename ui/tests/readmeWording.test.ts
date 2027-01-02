@@ -8,18 +8,13 @@ import { derived, patchDefaults, saveProduct, setPlates, setRow } from "../src/s
 import { plate, sale } from "./saleKit";
 
 const read = (name: string): string => readFileSync(join(process.cwd(), "..", name), "utf8");
-const QUOTED: MessageKey[] = ["req.spooler.notFound", "req.spooler.unreadable", "req.connected"];
-const BOLD: MessageKey[] = ["items.title", "items.new", "quote.useCurrent", "plates.addManual"];
+const BOLD: MessageKey[] = ["items.title", "items.new", "quote.useCurrent", "plates.addManual", "filament.general", "filament.list", "filament.add", "filament.toList", "match.change", "match.source.general", "details.fill"];
 const TAX_LABELS: MessageKey[] = ["section.tax", "section.sales", "field.taxName", "field.taxRate", "field.taxIncluded", "field.taxShipping", "batch.title", "nav.quotes"];
 
 describe("README wording", () => {
   for (const [file, lang] of [["README.md", 0], ["README.pt-BR.md", 1]] as const) {
     test(`${file} quotes the page's current strings`, () => {
       const readme = read(file);
-      for (const key of QUOTED) {
-        const row = messages[key] as readonly string[];
-        expect(readme, key).toContain(`"${row[lang] ?? row[0]}"`);
-      }
       for (const key of BOLD) {
         const row = messages[key] as readonly string[];
         expect(readme, key).toContain(`**${row[lang] ?? row[0]}**`);

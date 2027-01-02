@@ -7,7 +7,6 @@ import ExtrasEditor from "../src/components/costs/ExtrasEditor.vue";
 import OrderControls from "../src/components/price/OrderControls.vue";
 import PriceFlags from "../src/components/price/PriceFlags.vue";
 import GapList from "../src/components/quotes/GapList.vue";
-import { useSpoolmanUrl } from "../src/components/settings/useSpoolmanUrl";
 import { t } from "../src/i18n";
 import { savedQuotes } from "../src/mock/fixtures";
 import { closeQuote, openQuote, useCurrentSlice } from "../src/state/quotes";
@@ -91,44 +90,3 @@ test("the channel picker follows the open quote's own channels, not today's", as
   expect(root.querySelector(".channel-select")).not.toBeNull();
 });
 
-describe("switching Spoolman servers (owner decision 2026-12-09)", () => {
-  const picks = () => {
-    load("ok");
-    S.store.settings = {
-      ...S.store.settings, spoolman: { ...S.store.settings.spoolman, url: "http://spoolman.example:7912" },
-      slotSpools: { "MyPrinter#1": { filamentId: 3, spoolId: 7, preset: "Any PLA" } },
-      slotOverrides: { "Any PETG": { filamentId: 4 } }, manualPrices: { "Any ABS": 9000 },
-    };
-  };
-  test("another server clears the per-slot spool picks; typed prices stay", () => {
-    picks();
-    expect(useSpoolmanUrl().use("http://other.example:7912")).toBe(true);
-    expect(S.store.settings.slotSpools).toEqual({});
-    expect(S.store.settings.slotOverrides).toEqual({});
-    expect(S.store.settings.manualPrices).toEqual({ "Any ABS": 9000 });
-  });
-  test.each(["http://spoolman.example:7912/", "HTTP://Spoolman.Example:7912", "http://spoolman.example:7912//", ""])("the same server written as %s keeps them", (same) => {
-    picks();
-    useSpoolmanUrl().use(same);
-    expect(S.store.settings.spoolman.url).toBe(same);
-    expect(Object.keys(S.store.settings.slotSpools)).toEqual(["MyPrinter#1"]);
-    expect(Object.keys(S.store.settings.slotOverrides)).toEqual(["Any PETG"]);
-  });
-  test("the default port is the same server", () => {
-    picks();
-    S.store.settings = { ...S.store.settings, spoolman: { ...S.store.settings.spoolman, url: "http://spoolman.example" } };
-    useSpoolmanUrl().use("http://spoolman.example:80/");
-    expect(Object.keys(S.store.settings.slotSpools)).toEqual(["MyPrinter#1"]);
-  });
-  test("cleared, then the same server again keeps them; then another server clears them", () => {
-    picks();
-    useSpoolmanUrl().use("");
-    useSpoolmanUrl().use("http://spoolman.example:7912/");
-    expect(Object.keys(S.store.settings.slotSpools)).toEqual(["MyPrinter#1"]);
-    useSpoolmanUrl().use("");
-    useSpoolmanUrl().use("http://other.example:7912");
-    expect(S.store.settings.slotSpools).toEqual({});
-    expect(S.store.settings.slotOverrides).toEqual({});
-    expect(S.store.settings.spoolman.picksUrl).toBeUndefined();
-  });
-});

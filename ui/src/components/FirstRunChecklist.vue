@@ -2,12 +2,11 @@
 // Inline 3-step setup checklist above the plate list; never a modal (docs/ux.md §2.4).
 // A row shows its check as soon as its value is valid, but collapses only when focus leaves it, so typing is never interrupted.
 import Button from "@orca-plugins/ui-foundation/src/ui/Button.vue";
-import { computed, nextTick, reactive, watch } from "vue";
+import { computed, nextTick, reactive } from "vue";
 import { money, percent, perKwh } from "../format";
 import { t } from "../i18n";
 import { liveCurrency as currency, liveDigits as digits, finishOnboarding, locale, patchDefaults, store } from "../state/store";
 import { markupTarget, marginOf } from "../state/markup";
-import { showToast } from "@orca-plugins/ui-foundation/src/components";
 import { OuiIcon, OuiPanel } from "@orca-plugins/ui-foundation/src/components";
 import * as I from "@orca-plugins/ui-foundation/src/icons";
 import MoneyField from "./base/MoneyField.vue";
@@ -40,10 +39,6 @@ const summary = (row: Row): string => {
   const rate = d.value.laborPerHourMinor;
   return rate === null ? "" : t("setup.timeDone", { rate: money(rate, currency.value, locale.value), margin: percent(markupTarget(d.value), locale.value) });
 };
-// Connecting Spoolman can switch the currency (a guessed USD becomes the spools'). Typed amounts keep their digits, so say so.
-watch(currency, (now, was) => {
-  if (now !== was && (d.value.energyPerKwh !== null || d.value.laborPerHourMinor !== null)) showToast({ title: t("setup.currencyChanged", { currency: now }), timeout: 12000 });
-});
 const title = (row: Row): string => t(row === "filament" ? "setup.filament" : row === "energy" ? "setup.energy" : "setup.time");
 </script>
 

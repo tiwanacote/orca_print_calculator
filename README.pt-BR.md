@@ -21,7 +21,7 @@
 
 ## ✨ O que faz
 
-O Print Calculator cria uma aba no OrcaSlicer que precifica cada mesa do projeto aberto. Fatie uma mesa e ela aparece com o tempo de impressão, os gramas de cada filamento e quanto eles custam. O preço do filamento vem dos seus carretéis no Spoolman ou do perfil de filamento, a energia vem da potência da impressora, e você soma mão de obra, extras, frete, imposto e as taxas de onde você vende. O resultado é um preço sugerido por peça, com lucro, margem e ponto de empate, que você salva como orçamento, imprime ou exporta.
+O Print Calculator cria uma aba no OrcaSlicer que precifica cada mesa do projeto aberto. Fatie uma mesa e ela aparece com o tempo de impressão, os gramas de cada filamento e quanto eles custam. O filamento custa o que você informar: um custo geral por kg, ou o preço de um filamento da sua lista. A energia vem da potência da impressora, e você soma mão de obra, extras, frete, imposto e as taxas de onde você vende. O resultado é um preço sugerido por peça, com lucro, margem e ponto de empate, que você salva como orçamento, imprime ou exporta.
 
 <p align="center">
   <picture>
@@ -41,18 +41,17 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 | Requisito | Detalhe |
 |---|---|
 | OrcaSlicer | 2.5 ou mais novo |
-| Spoolman | Opcional. Sem ele, o plugin usa o custo guardado em cada perfil de filamento ou um preço que você digitar |
 | Impressora | Qualquer uma. Só o G-code de uma Snapmaker U1 foi conferido com arquivos reais (veja as [perguntas frequentes](#-perguntas-frequentes)) |
-| Capturas | Todas as capturas daqui são da página do plugin num navegador, com dados de exemplo e um host simulado |
+| Capturas | Todas as capturas daqui são da página do plugin num navegador, com dados de exemplo e um host simulado. Elas são anteriores à lista de filamentos, então ainda mostram o Spoolman, que o plugin não usa mais |
 
 ## 🧰 Recursos
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/orca-cloud/orca_print_calculator-feature-01-filament-pt-BR.png" alt="Calcule o custo do filamento: a mesa 1 aberta, com os gramas, o preço por kg e o carretel do Spoolman de cada slot de filamento" width="100%"><br>
+      <img src="assets/orca-cloud/orca_print_calculator-feature-01-filament-pt-BR.png" alt="Calcule o custo do filamento: a mesa 1 aberta, com os gramas e o preço por kg de cada slot de filamento" width="100%"><br>
       <b>Custo do filamento</b><br>
-      Cada slot de filamento recebe o preço por kg do carretel do Spoolman correspondente. Sem correspondência, vale um preço digitado por você ou o custo do perfil, e a aba diz qual.
+      Um custo geral por kg vale para todo filamento. Adicione os que você compra por material, marca, nome da cor e cor, escolha qual cada mesa usa, e o orçamento guarda essa escolha.
     </td>
     <td width="50%" valign="top">
       <img src="assets/orca-cloud/orca_print_calculator-feature-02-costs-pt-BR.png" alt="Inclua o trabalho de cada impressão: a seção Impressora e energia aberta, com potência média, preço da impressora, vida útil, preço do kWh e taxa de falha" width="100%"><br>
@@ -81,30 +80,31 @@ O plugin está no Orca Cloud: [cloud.orcaslicer.com/p/521c07cf6de2](https://clou
 | | Fatiamento | O plugin lê o G-code que o OrcaSlicer gera quando você fatia. O "Fatiar tudo" preenche todas as mesas, uma depois da outra. |
 | | Aviso de desatualizado | Quando algo muda depois de um fatiamento, a aba marca o projeto como "pode estar desatualizado". |
 | | Importar arquivo fatiado | **Importar arquivo fatiado** lê as mesas de um `.gcode.3mf` exportado em Arquivo, Exportar, Exportar todos os arquivos fatiados (até 100 MB). As mesas importadas continuam na tela quando você fatia; um aviso de "Novo fatiamento" oferece "Usar". |
-| | Entrada manual | **Adicionar entrada manual** (no painel Placas vazio e no cabeçalho dele) orça uma peça já impressa, ou um orçamento personalizado, sem arquivo fatiado: um nome, o peso do filamento em gramas, o tempo de impressão em horas e minutos, de quantas peças são os dois e, se quiser, o material, uma cor e um preço por kg. Ela é calculada como uma mesa fatiada (energia, desgaste, mão de obra, falhas, extras, taxas e margem), é vendida avulsa ou entra em um produto, continua na tela quando você fatia, é salva com o orçamento, e **Editar** na linha dela altera ou remove a entrada, também em um orçamento reaberto. Sem preço por kg, escolha um carretel do Spoolman ou informe o preço na mesa. |
+| | Entrada manual | **Adicionar entrada manual** (no painel Placas vazio e no cabeçalho dele) orça uma peça já impressa, ou um orçamento personalizado, sem arquivo fatiado: um nome, o peso do filamento em gramas, o tempo de impressão em horas e minutos, de quantas peças são os dois e, se quiser, o material, uma cor e um preço por kg. Ela é calculada como uma mesa fatiada (energia, desgaste, mão de obra, falhas, extras, taxas e margem), é vendida avulsa ou entra em um produto, continua na tela quando você fatia, é salva com o orçamento, e **Editar** na linha dela altera ou remove a entrada, também em um orçamento reaberto. Sem preço por kg, vale o custo geral, ou o filamento que você escolher na mesa. |
+| | Seus filamentos | **Ajustes › Custos** recebe um **Custo geral por kg** e **Seus filamentos**: cada um com material, marca, nome da cor e cor, e um preço próprio, se tiver. Material, marca e nome são escolhidos de uma lista ou digitados. **Trocar**, na mesa, escolhe um deles, e o orçamento salvo o guarda com marca e nome, para você imprimir o próximo pedido com o mesmo ([como funciona](#-perguntas-frequentes)). |
 | | Potência da impressora | Os watts médios são sugeridos pelo modelo da impressora, com o selo "Estimado". Modelos sem entrada recebem 120 W genéricos. O seu valor prevalece. Cada impressora aceita duas potências, uma para PLA e similares e outra para ABS e similares; o plugin escolhe pelo material de cada mesa fatiada e a reduz em uma porcentagem definida por você quando a mesa aquecida está fria. |
 | | Suas impressoras | Liste as impressoras da sua oficina com potência, preço e vida útil. O OrcaSlicer informa para qual delas cada mesa foi fatiada, e a mesa paga por essa; dá para trocar na própria mesa. Uma impressora fora da lista usa a potência sugerida, sem desgaste. |
 | | Seções de custo | **Impressora e energia** (potência, preço e vida útil da impressora, preço do kWh, manutenção, custo fixo por hora de impressão, taxa de falha), **Mão de obra**, **Extras e acessórios**, **Frete** e **Taxas do canal e imposto**. |
 | | Imposto do cliente | ICMS, ISS, IVA ou outro nome, com a alíquota, em **Ajustes › Preço**. Ele é somado depois do subtotal, em uma linha própria, ou seus preços já o incluem e a folha diz quanto do total é imposto. Pode valer ou não para o frete, e cada orçamento pode mudá-lo ou ficar sem ele ([como funcionam os impostos](#-impostos)). |
-| | Extras e estoque | Um catálogo de extras com a quantidade em estoque opcional e um resumo somente leitura do filamento no Spoolman. Um extra é cobrado por unidade vendida (de todas as linhas, ou do produto ou parte que você escolher), por mesa impressa ou uma vez por pedido. A calculadora avisa quando um orçamento precisa de mais do que você tem. Nada é descontado. |
+| | Extras e estoque | Um catálogo de extras com a quantidade em estoque opcional. Um extra é cobrado por unidade vendida (de todas as linhas, ou do produto ou parte que você escolher), por mesa impressa ou uma vez por pedido. A calculadora avisa quando um orçamento precisa de mais do que você tem. Nada é descontado. |
 | | Canais de venda | Os seus canais, cada um com taxa percentual, taxa fixa, imposto e faixas de preço opcionais. **Comparar canais** mostra todos lado a lado. |
 | | Arredondamento e mínimo | Pedido mínimo e quatro modos de arredondamento: Exato, Arredondar para 3 dígitos significativos, Termina em 9, Termina em 0 ou 5. O arredondamento sempre sobe. |
 | | Descontos por volume | Faixas de desconto, aplicadas a cada produto ou parte avulsa pela própria quantidade. |
 | | Folha de orçamento | **Imprimir orçamento** abre a folha e a janela de impressão, onde dá para salvar em PDF. Ela tem uma linha por produto ou parte avulsa, nunca as partes de um produto. A folha leva seu logo, dados da empresa, condições de pagamento e cor de destaque. Escolha um dos três modelos em **Ajustes › Folha de orçamento** ou envie o seu em HTML ([como fazer](#-modelos-de-orcamento)). Ao lado da prévia, cada orçamento pode ter seu próprio modelo, nomes dos itens, material, cor e fotos. |
 | | Exportação | Os arquivos CSV e HTML vão para a pasta `exports`, dentro da pasta de dados do plugin. O caminho da última exportação fica sob os botões de exportar, com **Copiar caminho**, e **Ajustes › Geral** mostra a pasta. **Exportar lista**, na aba Orçamentos, grava uma linha de CSV por orçamento listado, com nome até o minuto (`quotes-AAAA-MM-DD-HHMM.csv`). Os CSV usam ";" e vírgula decimal em português, espanhol, alemão, polonês, russo e italiano, como o Excel espera, e "," com "." nos outros idiomas; **Ajustes › Geral › Separador do CSV** muda isso. Nomes de coluna, tipos de linha e yes/no ficam em inglês; os nomes dos itens seguem o idioma da página. |
 | | Valores iniciais | Em BRL, USD e EUR todo custo começa com um valor típico (preço do kWh, mão de obra, 5% de falha, 100% de markup, e o preço e a vida útil de uma impressora que você adicionar). Outras moedas começam vazias. |
-| | Ajustes | Uma página com todos os grupos (conexões, custos, preço, canais de venda, impressoras, folha de orçamento, geral) e um índice que leva a cada um. As alterações são salvas sozinhas. |
-| | Moeda e tema | Qualquer moeda, vinda do Spoolman ou definida nos Ajustes. A página segue os temas escuro e claro do OrcaSlicer, em lima com uma barra verde-escura; os dois são conferidos no Chrome headless, ainda não numa execução registrada dentro do OrcaSlicer. |
+| | Ajustes | Uma página com todos os grupos (custos, preço, canais de venda, impressoras, folha de orçamento, geral) e um índice que leva a cada um. As alterações são salvas sozinhas. |
+| | Moeda e tema | Qualquer moeda, definida nos Ajustes; a primeira é sugerida pelo seu idioma. A página segue os temas escuro e claro do OrcaSlicer, em lima com uma barra verde-escura; os dois são conferidos no Chrome headless, ainda não numa execução registrada dentro do OrcaSlicer. |
 
 <a id="-como-usar"></a>
 
 ## 🛠️ Como usar
 
-1. Abra a aba **Print Calculator**. No primeiro uso, **Configure uma vez** pede três coisas: o preço do filamento (conecte o Spoolman, ou pule e use o preço dos perfis), o preço da energia e o valor da sua hora. Se o Spooler estiver instalado, ele oferece o endereço do Spoolman que o Spooler já usa. **Ajustes › Conexões** mostra se o Spooler está em execução neste OrcaSlicer ("O Spooler não está em execução neste OrcaSlicer." quando não está) e **Verificar de novo** procura outra vez.
-2. Para conectar o Spoolman depois, abra **Ajustes › Conexões**, digite o **Endereço do Spoolman** (por exemplo `http://localhost:7912`) e use **Testar conexão**. O OrcaSlicer pergunta uma vez se o plugin pode acessar esse endereço.
+1. Abra a aba **Print Calculator**. No primeiro uso, **Configure uma vez** pede três coisas: quanto custa para você um kg de filamento, o preço da energia e o valor da sua hora. Você pode pular qualquer uma.
+2. Para adicionar os filamentos que você compra, abra **Ajustes › Custos** e, em **Seus filamentos**, use **Adicionar um filamento**. Um filamento sem preço próprio usa o custo geral.
 3. Fatie uma mesa, ou use "Fatiar tudo". Cada mesa aparece em **Placas**. Use **Atualizar** se faltar alguma, ou **Importar arquivo fatiado** para um `.gcode.3mf`. Se você cancelar a importação, as mesas atuais serão mantidas. Para uma peça sem arquivo fatiado, **Adicionar entrada manual** recebe o peso do filamento e o tempo de impressão.
-4. Clique nos filamentos de uma mesa para ver o preço por kg de cada slot e de onde ele veio. **Trocar** escolhe o carretel do Spoolman que está naquele slot (os mais parecidos primeiro), volta para **Automático** ou deixa você digitar um preço por kg.
-5. Abra as seções em **Custos** e preencha o que se aplica: **Impressora e energia**, **Mão de obra**, **Extras e acessórios**, **Frete**, **Taxas do canal e imposto**, **Imposto do cliente**. [Impostos](#-impostos) diz quais custos informar com imposto e quais sem.
+4. Clique nos filamentos de uma mesa para ver o preço por kg de cada slot e de onde ele veio. **Trocar** abre os seus filamentos, primeiro os mais parecidos: escolha o que você vai usar, volte ao custo geral ou adicione outro.
+5. Abra as seções em **Custos** e preencha o que se aplica: **Filamento**, **Impressora e energia**, **Mão de obra**, **Extras e acessórios**, **Frete**, **Taxas do canal e imposto**, **Imposto do cliente**. [Impostos](#-impostos) diz quais custos informar com imposto e quais sem.
 6. Em **Orçamento**, informe o nome e a quantidade pedida de cada produto ou parte. **Novo produto** junta partes: quantas de cada um produto leva.
 7. Em **Preço**, escolha o **Canal de venda** e o **Markup**. **Para onde vai o preço** divide o preço por linha de custo, taxas, imposto e lucro.
 8. Use **Salvar orçamento**. Depois, **Imprimir orçamento** para uma folha ou um PDF, ou **CSV** para um arquivo. Os orçamentos salvos ficam na aba **Orçamentos**.
@@ -143,7 +143,7 @@ Para um só orçamento, como o de um cliente isento, abra **Imposto do cliente**
 
 ### Informe os custos com ou sem imposto?
 
-O plugin usa cada custo exatamente como você o digita, e nunca soma nem tira imposto dele. Isso inclui os preços de filamento que vêm do Spoolman ou de um perfil do Orca.
+O plugin usa cada custo exatamente como você o digita, e nunca soma nem tira imposto dele. Isso inclui os preços de filamento que vêm de um perfil do Orca.
 
 | Seu caso | Filamento, energia, insumos, impressora | Valor da hora |
 |---|---|---|
@@ -308,15 +308,12 @@ Há quatro formas de escrever um nome:
 
 ## 🔒 Privacidade e segurança
 
-Sem telemetria. Nada sai da sua máquina, a não ser as requisições ao endereço do Spoolman que você informou. O plugin só lê do Spoolman e nunca grava nele. Ele não se conecta a nenhum marketplace: as taxas dos canais são os números que você digita.
+Sem telemetria. O plugin não usa a rede: nada sai da sua máquina. Ele não se conecta a nenhum marketplace: as taxas dos canais são os números que você digita.
 
 | Acesso | Para quê |
 |---|---|
-| `threading` | Buscar no Spoolman sem travar a janela. |
 | Leitura na pasta temporária de fatiamento do OrcaSlicer | Ler o G-code que o OrcaSlicer gera para cada mesa. |
-| Rede, só para o endereço do Spoolman que você informar | Ler carretéis, filamentos e moeda. Só redirecionamentos dentro do mesmo endereço são seguidos. |
 | Arquivos na pasta de dados do próprio plugin | Guardar ajustes e orçamentos, gravar exportações e o log. |
-| Leitura dos arquivos do Spooler (`spooler/profiles.json` e `spooler/spooler_settings.json` na pasta de dados do OrcaSlicer), só enquanto o Spooler roda | Pegar o endereço do Spoolman e os vínculos de perfis que o Spooler criou. O OrcaSlicer 2.5 deixa plugins lerem a pasta de dados dele sem perguntar; se mesmo assim a leitura for recusada, Ajustes › Conexões mostra "Arquivos não lidos" em vez de "Conectado". |
 
 O plugin não pede acesso total.
 
@@ -329,7 +326,7 @@ A pasta de dados dele fica em `orca_plugins/plugin_data/`, dentro da pasta de da
 | `quote-deletions.json` | O hash do identificador de cada orçamento apagado e um marcador aleatório. Isso impede que outra janela restaure um orçamento apagado. Só a janela que apagou aquela versão pode desfazer a exclusão. Mantenha esse arquivo junto dos orçamentos ao movê-los ou restaurá-los. |
 | `templates/`, `photos/` | Os modelos de orçamento que você enviou, e as fotos e os desenhos dos orçamentos. Mantenha essas pastas junto de `settings.json` e `quotes.json` ao movê-los. Uma foto com mais de 30 dias que nenhum orçamento usa é apagada. |
 | `exports/` | Arquivos CSV e HTML exportados. Se o nome já existir, o próximo arquivo recebe `-2`, `-3` e assim por diante. **Copiar caminho** usa o novo nome. |
-| `plugin.log` | Um log rotativo de 512 kB com um backup. Registra capturas de mesas e erros, e nunca o endereço do seu Spoolman. |
+| `plugin.log` | Um log rotativo de 512 kB com um backup. Registra capturas de mesas e erros. |
 
 Os preços da calculadora são sugestões. Revise antes de passar um orçamento ao cliente e confira as taxas dos canais com a tabela atual de cada plataforma.
 
@@ -344,31 +341,30 @@ O Orca Cloud só lista uma versão depois que ela é publicada, então ele pode 
 </details>
 
 <details>
-<summary>Como ligo um slot de filamento a um carretel do Spoolman?</summary>
+<summary>Qual preço vale para cada filamento?</summary>
 
-Clique nos filamentos de uma mesa, depois em **Trocar** no slot. A lista mostra seus carretéis do Spoolman, primeiro os do mesmo material e da cor mais próxima. Escolha o carretel que está naquele slot, ou **Automático**. A escolha fica guardada para aquele perfil de impressora e número de slot, então quatro slots com o mesmo perfil de filamento podem ter cada um seu carretel, e ela continua lá depois de reiniciar. Você também pode digitar um preço por kg.
+O primeiro destes que existir:
 
-Se o slot não tiver nome de perfil, o preço digitado ou o carretel escolhido vale apenas para aquele slot naquela mesa. Ao substituir a mesa, escolha novamente. O arquivo fatiado mantém o preço e as notas do perfil usado no fatiamento.
+1. O preço do filamento que você escolheu da sua lista ("preço próprio").
+2. Um preço por kg digitado numa versão anterior, ou numa entrada manual ("digitado").
+3. O seu **Custo geral por kg** ("custo geral").
+4. O custo do perfil do OrcaSlicer ("perfil do Orca").
 
-Um carretel escolhido dá ao slot o próprio preço (preço do carretel dividido pelo peso inicial, senão o preço do filamento), e o aviso de estoque compara os gramas do slot com o que resta nesse carretel.
+Sem nenhum deles, o slot diz "Sem preço", conta como 0, e o painel de preço avisa. Um filamento da sua lista sem preço próprio usa o custo geral.
 
-Em **Automático**, cada slot é ligado nesta ordem, e a primeira correspondência vale:
+Para escolher, clique nos filamentos de uma mesa e depois em **Trocar**. Os seus filamentos com o material do slot e a cor mais próxima vêm primeiro. O OrcaSlicer só informa o perfil e a cor, nunca a marca do carretel, então você escolhe uma vez: a escolha vale para todas as mesas com o mesmo perfil e a mesma cor, e fica guardada para o próximo fatiamento e depois de reiniciar. Para desfazer, escolha **Custo geral** nessa lista.
 
-1. Um filamento ou carretel escolhido para aquele perfil numa versão anterior ("Escolhido").
-2. Os vínculos do Spooler, se você usa o Spooler: o perfil que o Spooler criou para um carretel, depois o criado para um filamento ("Vínculo do Spooler").
-3. `(#ID)` no nome do perfil de filamento.
-4. `Spoolman filament N` nas `filament_notes` do perfil.
-5. O campo extra `orca_filament_preset` do Spoolman num carretel ou filamento, quando ele nomeia o perfil do slot ("Perfil no Spoolman").
-6. O único filamento do Spoolman com o material do slot e mais ou menos a mesma cor ("Material e cor").
-7. Sem correspondência: um preço por kg digitado por você para esse perfil ("Digitado"), senão o `filament_cost` do perfil por kg, marcado como "perfil do Orca" com uma dica para escolher um carretel.
+O preço por kg exibido é arredondado. O cálculo do material usa o original.
+</details>
 
-Cada slot diz de onde veio o preço: "Carretel do Spoolman", "Filamento do Spoolman", "perfil do Orca" ou "digitado". Os ids do Spoolman não aparecem.
+<details>
+<summary>Como imprimo outro pedido com o mesmo filamento?</summary>
 
-Um slot sem preço conta como 0 e o painel de preço avisa. Um slot ligado a um filamento do Spoolman sem preço (nenhum carretel com preço, nenhum preço no filamento) segue a mesma regra: preço digitado, depois preço do perfil.
+Abra o orçamento: cada mesa e **Custos › Filamento** dizem com qual filamento ele foi calculado, como "Grilon3 PLA Azul Francia". O orçamento tem a própria cópia, com a marca, o nome da cor e o preço. Ela não muda se depois você alterar ou remover esse filamento nos Ajustes.
 
-Sem carretel escolhido ou vinculado, o preço por kg vem do carretel do filamento usado mais recentemente que não esteja arquivado (preço do carretel dividido pelo peso inicial). Sem carretel, vem do preço do filamento dividido pelo peso dele.
+Para mudá-lo naquele orçamento, use **Editar** em **Custos › Filamento**. Os Ajustes ficam como estão, a não ser que você marque **Salvar na minha lista**. **Usar fatiamento atual** mantém os filamentos escolhidos.
 
-O preço por kg exibido é arredondado. O cálculo do material usa o preço e o peso originais. Um carretel de 2 kg comprado por R$ 16,99 aparece como R$ 8,50/kg e custa R$ 16,99 se você usar tudo.
+A folha do cliente nunca mostra a marca. **Preencher material e cor**, ao lado da folha, escreve o material e o nome da cor, e você pode editar os dois.
 </details>
 
 <details>
@@ -454,7 +450,7 @@ Meça uma impressão com uma tomada inteligente: kWh dividido pelas horas de imp
 <details>
 <summary>O que o aviso de estoque conta?</summary>
 
-A calculadora soma os usos de cada extra pelas unidades vendidas, pelas mesas impressas e pelo pedido. Para um carretel escolhido ou vinculado, só vale o saldo dele. Nos outros casos, a calculadora soma os carretéis ativos do filamento após descontar a demanda já atribuída a carretéis específicos. O orçamento salva a origem do preço, a escolha do carretel e o endereço local do servidor Spoolman para conferir o estoque atual ao reabrir. Esses dados ficam fora dos documentos do cliente. Se o servidor mudar ou o estoque original não puder ser verificado, confira os carretéis. Nada é baixado do estoque automaticamente.
+A calculadora soma os usos de cada extra pelas unidades vendidas, pelas mesas impressas e pelo pedido, e compara com a quantidade que você informou em **Extras e estoque**. Extras sem quantidade não são conferidos, e o filamento não é contado. Nada é baixado do estoque automaticamente.
 </details>
 
 <details>
@@ -466,7 +462,7 @@ O OrcaSlicer não diz qual mesa mudou, então a aba marca o projeto inteiro. Ela
 <details>
 <summary>O plugin já foi testado dentro do OrcaSlicer?</summary>
 
-Ele está publicado no Orca Cloud e roda dentro do OrcaSlicer 2.5 para quem assina. Os testes automáticos rodam fora do OrcaSlicer: a página e o motor de preços contra um host simulado, o host em Python contra um módulo `orca` falso, o Spoolman contra um servidor falso local. Como o host encontra fatiamentos, mesas e os arquivos do Spooler foi conferido no código-fonte do OrcaSlicer 2.5.3 no macOS. Uma execução completa e registrada do roteiro em [docs/live-run.md](docs/live-run.md) (em inglês) ainda falta.
+Ele está publicado no Orca Cloud e roda dentro do OrcaSlicer 2.5 para quem assina. Os testes automáticos rodam fora do OrcaSlicer: a página e o motor de preços contra um host simulado, e o host em Python contra um módulo `orca` falso. Como o host encontra fatiamentos e mesas foi conferido no código-fonte do OrcaSlicer 2.5.3 no macOS. Uma execução completa e registrada do roteiro em [docs/live-run.md](docs/live-run.md) (em inglês) ainda falta.
 
 Limites conhecidos:
 
@@ -480,12 +476,6 @@ Limites conhecidos:
 <summary>Nenhuma mesa aparece. E agora?</summary>
 
 Fatie uma mesa no OrcaSlicer, use **Atualizar** ou importe um `.gcode.3mf` fatiado. No `plugin.log`, procure `G-code read failed` (o arquivo não pôde ser lido), `slice written outside the temp folder this plugin may read` (a página também avisa), `the sliced plate is unknown` ou `slicing job complete with no export stashed`.
-</details>
-
-<details>
-<summary>O que significam os erros do Spoolman?</summary>
-
-"Não foi possível acessar o Spoolman nesse endereço" indica endereço ou rede errados. "O endereço respondeu, mas não é o Spoolman" indica que outro serviço respondeu. "O OrcaSlicer não permitiu o acesso a este endereço. Tente de novo e escolha Sim quando o OrcaSlicer perguntar." indica que você respondeu Não ao pedido do OrcaSlicer (o primeiro acesso a um endereço novo pergunta de novo sozinho, então o pedido aparece sem um segundo clique). "O Spoolman redirecionou para outro endereço" pede que você informe o endereço final. Com o Spoolman fora do ar, o filamento usa o preço dos perfis.
 </details>
 
 <details>
@@ -513,7 +503,7 @@ Português do Brasil, inglês, espanhol, alemão, chinês simplificado, polonês
 | <img src="https://raw.githubusercontent.com/bloodf/kobracontrol/main/assets/orca-cloud/kobracontrol-tile.png" alt="Ícone do Kobra Control" width="40"> | 🟣 [Kobra Control](https://github.com/bloodf/kobracontrol) | Controle a Anycubic Kobra X pelo OrcaSlicer na sua rede. | [Instalar](https://cloud.orcaslicer.com/p/59c786285255) |
 | <img src="https://raw.githubusercontent.com/bloodf/u1control/main/assets/orca-cloud/u1control-tile.png" alt="Ícone do U1 Control" width="40"> | 🔵 [U1 Control](https://github.com/bloodf/u1control) | Controle a Snapmaker U1 pelo OrcaSlicer: cabeças, câmera, arquivos. | [Instalar](https://cloud.orcaslicer.com/p/55b8c347d443) |
 
-Cada plugin funciona sozinho; instalados juntos, compartilham dados onde ajuda.
+Cada plugin funciona sozinho.
 
 ## 🤝 Contribuir
 

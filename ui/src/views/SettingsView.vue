@@ -14,21 +14,20 @@ import GeneralSettings from "../components/settings/GeneralSettings.vue";
 import PricingDefaults from "../components/settings/PricingDefaults.vue";
 import PrinterProfiles from "../components/settings/PrinterProfiles.vue";
 import SheetSettings from "../components/settings/SheetSettings.vue";
-import SpoolmanSettings from "../components/settings/SpoolmanSettings.vue";
 
 const COMPS = {
-  spoolman: SpoolmanSettings, costs: CostDefaults, pricing: PricingDefaults, channels: ChannelEditor,
+  costs: CostDefaults, pricing: PricingDefaults, channels: ChannelEditor,
   printers: PrinterProfiles, sheet: SheetSettings, general: GeneralSettings,
 } as const;
 // each group in the hue of its subject (DESIGN.md, hue by domain)
 const LOOK: Record<SettingsTab, { icon: OuiIconData; tone: OuiTone }> = {
-  spoolman: { icon: I.spoolman, tone: "magenta" }, costs: { icon: I.coins, tone: "orange" }, pricing: { icon: I.tag, tone: "accent" }, channels: { icon: I.store, tone: "teal" },
+  costs: { icon: I.coins, tone: "orange" }, pricing: { icon: I.tag, tone: "accent" }, channels: { icon: I.store, tone: "teal" },
   printers: { icon: I.printer, tone: "cobalt" }, sheet: { icon: I.receipt, tone: "accent" }, general: { icon: I.settings, tone: "neutral" },
 };
-const HELP: Partial<Record<SettingsTab, string>> = { spoolman: "settings.connectionsHelp", costs: "settings.costsHelp", pricing: "settings.costsHelp" };
+const HELP: Partial<Record<SettingsTab, string>> = { costs: "settings.costsHelp", pricing: "settings.costsHelp" };
 const sections = computed(() => SETTINGS_TABS.map((id) => ({ id: `settings-${id}`, label: t(`settings.group.${id}`), icon: LOOK[id].icon })));
 // the two reading columns; the quote sheet has its live sample beside the form, so it takes the full width under them
-const COLUMNS: SettingsTab[][] = [["spoolman", "costs", "pricing"], ["channels", "printers", "general"]];
+const COLUMNS: SettingsTab[][] = [["costs", "pricing"], ["channels", "printers", "general"]];
 
 // A shortcut from elsewhere ("Printer price and lifetime", the currency chip) asked for a group: open its page.
 const settingsRef = ref<{ select: (id: string) => void }>();

@@ -47,7 +47,6 @@ describe("boot", () => {
     expect(S.store.status).toBe("ready");
     expect(S.store.plates).toHaveLength(3);
     expect(S.store.settings.onboarded).toBe(true);
-    expect(S.store.spoolman.state).toBe("ok");
     expect(S.currency.value).toBe("BRL");
     expect(S.selected.value?.ok).toBe(true);
   });
@@ -56,8 +55,8 @@ describe("boot", () => {
     expect([pick("de"), pick("zh-CN"), pick("pl"), pick("ru"), pick("it"), pick("pt-BR"), pick("es"), pick("en")]).toEqual(["EUR", "CNY", "PLN", "RUB", "EUR", "BRL", "USD", "USD"]);
   });
   test("a saved currency is kept whatever the language", async () => {
-    const state = buildScenario("noSpoolman").state;
-    const host = createMockHost("noSpoolman");
+    const state = buildScenario("presetPrices").state;
+    const host = createMockHost("presetPrices");
     const post = host.postMessage.bind(host);
     host.postMessage = (message) => {
       if (typeof message === "object" && message !== null && "cmd" in message && message.cmd === "get_state" && "id" in message) {
@@ -82,20 +81,14 @@ describe("boot", () => {
     expect(S.store.status).toBe("error");
     expect(S.store.error).toBe("timeout");
   });
-  test("firstRun has no settings file: built-ins, not onboarded, currency from Spoolman or locale", async () => {
+  test("firstRun has no settings file: built-ins, not onboarded, currency from the locale", async () => {
     await boot("firstRun");
     expect(S.store.settings.onboarded).toBe(false);
     expect(S.store.settings.channels.map((c) => c.id)).toEqual(["direct"]);
-    expect(S.store.spoolman.state).toBe("unset");
     expect(S.notCounted.value.map((n) => n.kind)).toEqual(["wear"]); // every cost starts from a built-in value, but the wear of a printer nobody listed
     expect(S.store.settings.defaults.energyPerKwh).not.toBeNull();
     expect(S.store.settings.defaults.laborPerHourMinor).not.toBeNull();
     expect(S.store.settings.defaults.targetMarginBp).toBe(5000);
-  });
-  test("offline: Spoolman marked offline with the host code", async () => {
-    await boot("offline");
-    expect(S.store.spoolman.state).toBe("offline");
-    expect(S.store.spoolman.error).toBe("unreachable");
   });
   test("empty: no plates, result is a no_plates problem", async () => {
     await boot("empty");
@@ -137,9 +130,9 @@ describe("recalculation", () => {
     S.patchDraft({ byPlates: true });
     expect(S.quoteInput.value.plates.map((p) => [p.include, p.copies])).toEqual([[true, 2], [false, 1], [true, 1]]);
   });
-  test("changing the Spoolman currency changes digits and money conversion", async () => {
+  test("changing the currency changes the digits of an amount", async () => {
     await boot("ok");
-    S.store.spoolman = { ...S.store.spoolman, data: { ...S.store.spoolman.data, currency: "JPY" } };
+    S.patchSettings({ currency: "JPY" });
     expect(S.digits.value).toBe(0);
   });
   test("save-as-defaults moves overrides into settings", async () => {

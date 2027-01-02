@@ -27,7 +27,7 @@ img { max-width: 100%; }
 .oui-btn.skip-link:focus, .oui-btn.skip-link:focus-visible { top: 8px; }
 .oui-btn.icon-btn { width: var(--oui-control); height: var(--oui-control); padding: 0; flex: none; }
 .oui-btn.icon-btn-sm { width: var(--oui-control-sm); height: var(--oui-control-sm); padding: 0; }
-/* Tall enough for the spool picker whole (search, its own scrolling list, the typed price and its note): at 320 px the note
+/* Tall enough for the filament picker whole (search, its own scrolling list and the button under it): at 320 px the last line
    was cut at the edge, a second scroll area around the list's own. A short window still scrolls it. */
 .opc-pop { min-width: 240px; max-width: min(360px, calc(100vw - 16px)); max-height: min(440px, calc(100vh - 16px), var(--reka-popover-content-available-height, 100vh)); overflow-y: auto; }
 

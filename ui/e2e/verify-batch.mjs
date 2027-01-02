@@ -43,7 +43,7 @@ try {
   const start = events.length;
   // A single 100 g, $20/kg plate, no overhead or discounts, direct sales at 100% markup.
   await call("Page.addScriptToEvaluateOnNewDocument", { source: `${host}
-    window.__opcInstall("noSpoolman");
+    window.__opcInstall("presetPrices");
     const dispatch = window.__orcaDispatch;
     window.__orcaDispatch = msg => {
       if (msg.data?.host) {

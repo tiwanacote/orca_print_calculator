@@ -1,7 +1,7 @@
 // Shared setup for the costs and header tests: seed the real store from the dev fixtures, mount one component.
 import { h, nextTick, type App } from "vue";
 import { createOrcaApp as createApp } from "../src/orcaUi";
-import { HOST, plates, settings, spoolman } from "../src/mock/fixtures";
+import { HOST, plates, settings } from "../src/mock/fixtures";
 import { newDraft } from "../src/state/defaults";
 import { store } from "../src/state/store";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
@@ -19,7 +19,6 @@ export function seed(opts: { lang?: "en" | "pt-BR"; settings?: Partial<Settings>
   store.settings = settings({ language: opts.lang ?? "en", ...opts.settings });
   store.plates = plates();
   store.draft = newDraft(store.settings);
-  store.spoolman = { state: "ok", data: spoolman(), error: null };
 }
 
 export function mount(Comp: unknown, props: Record<string, unknown> = {}): HTMLElement {

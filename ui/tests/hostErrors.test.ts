@@ -9,7 +9,6 @@ import FilamentChip from "../src/components/plates/FilamentChip.vue";
 import MaterialRow from "../src/components/plates/MaterialRow.vue";
 import { chipLabel, presetName } from "../src/components/plates/slots";
 import { errorText } from "../src/components/plates/importFlow";
-import { spoolmanErrorMessage } from "../src/components/settings/spoolmanError";
 import { setLocale, t, LOCALES } from "../src/i18n";
 import { exportQuote } from "../src/quoteFlow";
 import { saveQuote } from "../src/state/quotes";
@@ -35,20 +34,6 @@ const calls = () => vi.mocked(call);
 
 beforeEach(() => { setLocale("en"); clearToasts(); calls().mockReset(); });
 afterEach(() => { document.body.innerHTML = ""; });
-
-describe("B. Spoolman codes", () => {
-  for (const lang of LOCALES) {
-    test(`${lang}: redirected and too_large have their own sentence`, () => {
-      setLocale(lang);
-      for (const c of ["redirected", "too_large"]) {
-        const text = spoolmanErrorMessage(c);
-        expect(text, c).not.toBe(t("spoolman.error.unknown", { detail: c }));
-        expect(text, c).not.toMatch(/^Spoolman failed|^Falha|^Spoolman falló|^Spoolman-Fehler|^Spoolman 出错/);
-      }
-      if (lang === "en") expect(spoolmanErrorMessage("redirected")).toMatch(/redirected.*address/i);
-    });
-  }
-});
 
 describe("B. Host codes a user can act on", () => {
   test("import: too_large (slice data) names the cause, not the generic unreadable text", () => {
@@ -148,12 +133,6 @@ describe("T5.3 LOW: copy fits the action", () => {
     for (const lang of LOCALES) {
       setLocale(lang);
       for (const code of ["denied", "timeout"]) expect(failText("x", code), `${lang} ${code}`).not.toBe("x");
-    }
-  });
-  test("non-Spoolman codes never show raw in a Spoolman message", () => {
-    for (const c of ["host_error", "no_host", "unknown_command", "bad_args", "timeout"]) {
-      const text = spoolmanErrorMessage(c);
-      expect(text, c).not.toContain(c);
     }
   });
   test("import timeout has its own sentence", () => {

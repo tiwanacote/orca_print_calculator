@@ -10,10 +10,8 @@ vi.mock("../src/bridge", async (orig) => ({
 }));
 import MachineSection from "../src/components/costs/MachineSection.vue";
 import SalesSection from "../src/components/costs/SalesSection.vue";
-import { useSpoolmanUrl } from "../src/components/settings/useSpoolmanUrl";
 import { t } from "../src/i18n";
 import { closeQuote, openQuote, useCurrentSettings } from "../src/state/quotes";
-import { serverOf } from "../src/state/server";
 import * as S from "../src/state/store";
 import { savedQuotes } from "../src/mock/fixtures";
 import { field, mount, openAll, seed, unmount } from "./costsHarness";
@@ -22,32 +20,6 @@ import { en, load } from "./priceKit";
 const flush = async () => { for (let i = 0; i < 5; i++) { await nextTick(); await Promise.resolve(); } };
 beforeEach(() => { en(); calls.length = 0; reply = () => ({}); });
 afterEach(() => { unmount(); closeQuote(); });
-
-describe("one Spoolman server, however its address is written", () => {
-  test("the /api/v1 the host strips is the same server", () => {
-    expect(serverOf("http://spoolman.example:7912/api/v1")).toBe(serverOf("http://spoolman.example:7912"));
-    expect(serverOf("http://spoolman.example:7912/API/V1/")).toBe(serverOf("http://spoolman.example:7912/"));
-  });
-  test("dropping /api/v1 from the address keeps the spool picks", () => {
-    load("ok");
-    S.store.settings = { ...S.store.settings, spoolman: { ...S.store.settings.spoolman, url: "http://spoolman.example:7912/api/v1" }, slotSpools: { "MyPrinter#1": { filamentId: 3 } } };
-    useSpoolmanUrl().use("http://spoolman.example:7912");
-    expect(Object.keys(S.store.settings.slotSpools)).toEqual(["MyPrinter#1"]);
-  });
-});
-
-test("a save that merges in another window's new Spoolman address reads that server now", async () => {
-  load("ok");
-  S.store.settings = { ...S.store.settings, spoolman: { ...S.store.settings.spoolman, url: "http://a.example:7912", refreshS: 0 } };
-  reply = (cmd, args) => (cmd === "save_settings"
-    ? { settings: { ...(args.settings as object), spoolman: { ...S.store.settings.spoolman, url: "http://b.example:7912" } } }
-    : { currency: "EUR", filaments: [], spools: [] });
-  await S.flushSettings(true);
-  await flush();
-  expect(S.store.settings.spoolman.url).toBe("http://b.example:7912");
-  expect(calls.filter((c) => c.cmd === "spoolman_fetch").map((c) => c.args.url)).toEqual(["http://b.example:7912"]);
-  expect(S.store.spoolman.data.currency).toBe("EUR");
-});
 
 describe("an open quote in another currency than today's", () => {
   const openForeign = () => { load("ok"); S.store.quotes = savedQuotes(); openQuote(S.store.quotes[0]!.id); };

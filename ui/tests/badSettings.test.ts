@@ -4,7 +4,7 @@ import { h, nextTick, type App } from "vue";
 import { createOrcaApp as createApp } from "../src/orcaUi";
 import PricePanel from "../src/components/price/PricePanel.vue";
 import { setLocale } from "../src/i18n";
-import { HOST, plates, settings as fxSettings, spoolman as fxSpoolman } from "../src/mock/fixtures";
+import { HOST, plates, settings as fxSettings } from "../src/mock/fixtures";
 import { defaultDefaults } from "../src/state/defaults";
 import * as S from "../src/state/store";
 import { clearToasts } from "@orca-plugins/ui-foundation/src/components/toast";
@@ -22,7 +22,7 @@ function boot(settings: unknown): () => void {
     postMessage: (m) => {
       const x = m as { type: string; id: number; cmd: string };
       if (x.type !== "cmd") return;
-      const data = x.cmd === "get_state" ? { host: HOST, plates: plates(), settings, quotes: [], spooler: null } : x.cmd === "spoolman_fetch" ? fxSpoolman() : {};
+      const data = x.cmd === "get_state" ? { host: HOST, plates: plates(), settings, quotes: [] } : {};
       setTimeout(() => (window as unknown as { __orcaDispatch: (m: unknown) => void }).__orcaDispatch({ type: "res", id: x.id, ok: true, data }), 5);
     },
   };

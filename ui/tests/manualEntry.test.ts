@@ -116,7 +116,7 @@ describe("with sliced plates", () => {
 
 describe("saved quotes", () => {
   test("save, reopen, edit, save again and remove: the entry and its price survive the round trip", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.plates = [];
     putManual(store, entry(), null, "BRL");
     const first = await saveQuote();
@@ -215,7 +215,7 @@ describe("what an unpriced entry asks for", () => {
   test("the flag names the slot without an empty preset, and the gap list points at Edit, not at slicing", async () => {
     const { buildFlags } = await import("../src/components/price/flagList");
     const GapList = (await import("../src/components/quotes/GapList.vue")).default;
-    load("noSpoolman");
+    load("presetPrices");
     store.plates = [];
     putManual(store, entry({ priceMinor: null }), null, "BRL");
     const flags = buildFlags(derived.value, { m: String, p: String } as never, {});

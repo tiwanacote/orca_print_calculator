@@ -29,11 +29,6 @@
      "reset": [],
      "restored": [],
      "settings": null,
-     "spooler": null,
-     "spoolerLooked": [
-      "/orca-data/spooler"
-     ],
-     "spoolerState": "absent",
      "unloaded": [],
      "unreadable": []
     },

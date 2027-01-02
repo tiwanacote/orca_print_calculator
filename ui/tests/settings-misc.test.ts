@@ -14,7 +14,7 @@ import { store } from "../src/state/store";
 import { byText, flush, installHost, lastToast, mountComponent, resetStore, type, unmountComponent } from "./settings-helpers";
 import { choose } from "./pv";
 
-beforeEach(() => { resetStore(); settingsTab.value = "spoolman"; });
+beforeEach(() => { resetStore(); settingsTab.value = "costs"; });
 afterEach(() => { unmountComponent(); vi.useRealTimers(); });
 
 describe("printer profiles", () => {
@@ -242,8 +242,8 @@ describe("auto-save", () => {
     expect(root.querySelector(".status[role=status]")?.textContent).toContain("Saved");
     expect(byText(root, "button", "Save")).toBeUndefined();
     // the tabs select the groups; nothing leaves the page
-    expect([...root.querySelectorAll<HTMLElement>("[role=tab]")].map((a) => a.dataset.section)).toEqual(["spoolman", "costs", "pricing", "channels", "printers", "sheet", "general"].map((id) => `settings-${id}`));
-    expect(root.querySelectorAll(".grp")).toHaveLength(7); // every group is there, one shown at a time
+    expect([...root.querySelectorAll<HTMLElement>("[role=tab]")].map((a) => a.dataset.section)).toEqual(["costs", "pricing", "channels", "printers", "sheet", "general"].map((id) => `settings-${id}`));
+    expect(root.querySelectorAll(".grp")).toHaveLength(6); // every group is there, one shown at a time
     expect(root.querySelectorAll("[data-stub]")).toHaveLength(0);
   });
 });
@@ -252,7 +252,7 @@ describe("anchors", () => {
   test("every settings anchor selects its group and the group keeps the settings-<id> id", async () => {
     installHost();
     const root = mountComponent(SettingsView);
-    for (const id of ["spoolman", "costs", "pricing", "channels", "printers", "sheet", "general"]) {
+    for (const id of ["costs", "pricing", "channels", "printers", "sheet", "general"]) {
       openSettingsTab(`settings-${id}`);
       await nextTick();
       expect(settingsTab.value, id).toBe(id);
@@ -261,14 +261,14 @@ describe("anchors", () => {
     // Language and About became General: the links made for them still land
     for (const old of ["language", "about"]) { openSettingsTab("settings-costs"); openSettingsTab(`settings-${old}`); expect(settingsTab.value, old).toBe("general"); }
     openSettingsTab("settings-extras"); // moved to its own top-level tab: leaves Settings where it was
-    openSettingsTab("settings-requirements"); // folded into Connections: no page of its own
+    openSettingsTab("settings-spoolman"); // gone with Spoolman
     expect(settingsTab.value).toBe("general");
   });
 });
 
 describe("first-run checklist", () => {
   test("steps complete as values are entered; Done sets onboarded", async () => {
-    const calls = installHost({ spoolman_fetch: () => ({ currency: "BRL", filaments: [], spools: [] }) });
+    installHost();
     const root = mountComponent(FirstRunChecklist);
     const done = () => [...root.querySelectorAll(".fr-mark")].map((e) => e.classList.contains("on"));
     expect(done()).toEqual([false, false, false]);
@@ -283,7 +283,6 @@ describe("first-run checklist", () => {
     expect(store.settings.onboarded).toBe(false);
     byText(root, "button", t("setup.done"))!.click();
     expect(store.settings.onboarded).toBe(true);
-    expect(calls.filter((c) => c.cmd === "spoolman_fetch")).toHaveLength(0);
   });
 });
 
@@ -298,7 +297,7 @@ describe("language and about", () => {
     expect(root.textContent).toContain("Moeda");
   });
 
-  test("currency: typed code validated; Spoolman currency is read-only", async () => {
+  test("currency: the typed code is validated", async () => {
     installHost();
     const root = mountComponent(LanguageCurrency);
     const input = root.querySelector<HTMLInputElement>("input")!;
@@ -306,14 +305,10 @@ describe("language and about", () => {
     expect(root.textContent).toContain("Use a 3-letter currency code");
     type(input, "brl"); await flush();
     expect(store.settings.currency).toBe("BRL");
-    store.spoolman = { ...store.spoolman, data: { ...store.spoolman.data, currency: "EUR" } };
-    await flush();
-    expect(root.querySelector("input")).toBeNull();
-    expect(root.textContent).toContain("EUR from Spoolman");
   });
 
   test("reset all needs two clicks, then offers undo", async () => {
-    installHost({ spoolman_fetch: () => ({ currency: null, filaments: [], spools: [] }) });
+    installHost();
     store.settings = { ...store.settings, sheet: { ...store.settings.sheet, shopName: "Mine" } };
     const root = mountComponent(AboutSettings);
     const btn = () => root.querySelector<HTMLElement>("button.oui-btn-danger")!;
@@ -327,7 +322,7 @@ describe("language and about", () => {
   });
 
   test("reset keeps the quote counter: a deleted quote's number is never given out again (CALC-015)", async () => {
-    installHost({ spoolman_fetch: () => ({ currency: null, filaments: [], spools: [] }) });
+    installHost();
     store.settings = { ...store.settings, sheet: { ...store.settings.sheet, nextNo: 6 } };
     store.quotes = []; // quotes 1 to 5 were saved, then deleted
     const root = mountComponent(AboutSettings);
@@ -338,7 +333,7 @@ describe("language and about", () => {
   });
 
   test("the armed reset is announced in a status line, not by the button's own label (CALC-021)", async () => {
-    installHost({ spoolman_fetch: () => ({ currency: null, filaments: [], spools: [] }) });
+    installHost();
     const root = mountComponent(AboutSettings);
     const status = () => root.querySelector<HTMLElement>("[data-reset-status]");
     expect(status()?.textContent?.trim() ?? "").toBe("");

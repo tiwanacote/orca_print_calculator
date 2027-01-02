@@ -52,7 +52,7 @@ describe("F06: demand", () => {
 
 describe("F06: ExtrasEditor warning", () => {
   const setup = (rows: QuoteExtra[], stock: number | null, over: Partial<ReturnType<typeof item>> = {}) => {
-    load("noSpoolman");
+    load("presetPrices");
     store.settings = { ...store.settings, extrasCatalog: [{ ...item("c1", "Magnet", stock), ...over }] };
     patchDraft({ extras: rows, quantity: 1 });
   };

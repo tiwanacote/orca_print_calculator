@@ -1,4 +1,4 @@
-// "Pick spool" from a price flag: ask the plate card to open its material rows and that row to open its picker.
+// "Choose a filament" from a price flag or Costs › Filament: ask the plate card to open its material rows and that row to open its picker.
 import { reactive } from "vue";
 
 export const pickRequest = reactive({ plate: -1, slot: -1, seq: 0 });

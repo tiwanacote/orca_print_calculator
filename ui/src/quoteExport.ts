@@ -1,5 +1,5 @@
 // Customer quote sheet (docs/ux.md §9). SheetModel is an explicit whitelist of display strings: nothing from the
-// internal breakdown (costs, fees, margin, grams, channel, spools) can reach the sheet because it is never copied in.
+// internal breakdown (costs, fees, margin, grams, channel, filament brands) can reach the sheet because it is never copied in.
 // Every field is already formatted text; the Vue sheet and the HTML export both render this same object.
 import { count, date, money, percent, quoteNo, quoteTitle } from "./format";
 import { currentLocale, intlLocale, t } from "./i18n";

@@ -5,8 +5,7 @@ UI specification. Brand rules: `brand/BRAND.md`.
 Engine API consumed (read the files, not restated): `ui/src/engine/quote.ts` (`computeQuote`, `QuoteInput`,
 `QuoteOk`, `PlateRow`, `QuoteLine`, `BatchRow`, `ProblemCode`), `quotePricing.ts` (`ChannelOk`, `ChannelQuote`,
 `ChannelProblem`, `PrettyMode`, `DiscountTier`, `prettyUp`), `channels.ts` (`ChannelDef`, `TierDef`,
-`validateChannelDef`, `validateChannelList`, `toChannelInput`, `newCustomChannel`, `MAX_TIERS`; presets not used), `match.ts`
-(`matchSlot`, `pricePerKg`, `MatchSource`, `SlotOverride`), `money.ts` (`currencyDigits`, `parseMoney`,
+`validateChannelDef`, `validateChannelList`, `toChannelInput`, `newCustomChannel`, `MAX_TIERS`; presets not used), `money.ts` (`currencyDigits`, `parseMoney`,
 `parseScaled`, `formatMoney`, `kwhE4`, `separators`), `printerMatch.ts` (`resolveWatts`, `matchPrinter`),
 `costs.ts` (`feeFor`, `deadZones`, `LineId`).
 
@@ -32,14 +31,14 @@ zero typing once defaults are set. Every layout decision below is judged against
 1. **The price is the only loud thing.** One amber number per screen (`--opc-price`): the suggested price of
    the selected channel. Every other figure is `--opc-fg` or `--opc-muted`. → Decision: channel comparison
    prices, plate costs, quote totals in lists and tile values are never amber.
-2. **Never a silent zero.** A missing input (no filament price, energy price not set, Spoolman offline) is
+2. **Never a silent zero.** A missing input (no filament price, energy price not set) is
    counted as 0 *and named* next to the price. → Decision: the price panel has a "not counted" flag list; the
    hero label changes to "Suggested price (incomplete)"; customer export is replaced by a reason text.
 3. **Defaults carry the work; overrides are visible.** Everything except plates, quantity and per-quote extras
    comes from Settings. A value changed in the calculator is a per-quote override, marked with a dot and a reset
    button. → Decision: sections start collapsed and show their cost in the header, so nothing needs opening to
    trust the price.
-4. **Say where each number came from.** Filament chips carry the match source ("Spooler", "#12", "Preset
+4. **Say where each number came from.** Filament chips name the filament chosen, or what prices the slot ("General cost", "Preset
    price"); the printer chip says "estimated" until the user calibrates watts. → Decision: source badges are
    always rendered for filament; never hidden behind hover.
 5. **Native beside Spooler.** Host font, host colours, 13px base, 4px control radius, segmented top tabs like
@@ -59,7 +58,7 @@ Three views, switched by a segmented tab control in the header (same pattern as 
 |---|---|---|
 | Calculator (default) | Price the open project; save, print, CSV | header tab; "Open" on a quote; after first run |
 | Quotes | Saved quotes: search, reopen, duplicate, print, CSV, delete | header tab; toast "View quotes" after save |
-| Settings | Tabbed: Spoolman, Costs, Pricing, Sales channels, Printers, Quote sheet, Language and currency, About (the extras catalog lives in the "Extras and stock" view) | header tab; links "Edit in settings" from sections and chips (scrolls to the anchor `#settings-<section>`) |
+| Settings | Tabbed: Costs, Pricing, Sales channels, Printers, Quote sheet, Language and currency, About (the extras catalog lives in the "Extras and stock" view) | header tab; links "Edit in settings" from sections and chips (scrolls to the anchor `#settings-<section>`) |
 
 The quote sheet preview is a sub-state of Calculator (`state.preview = true`), not a fourth tab: it replaces the
 calculator body with the sheet and a toolbar (Back, Itemized/Summary, Print or save PDF, Save HTML).
@@ -68,30 +67,29 @@ calculator body with the sheet and a toolbar (Back, Itemized/Summary, Print or s
 
 | Data | Store | Written by | When |
 |---|---|---|---|
-| Settings (defaults, channels, printers, overrides, catalog, sheet, language, currency, Spoolman URL, UI open sections, onboarded) | `settings.json` via `save_settings` | store action `patchSettings` | debounced 600 ms after the last valid change |
+| Settings (defaults, channels, printers, filaments and their picks, catalog, sheet, language, currency, UI open sections, onboarded) | `settings.json` via `save_settings` | store action `patchSettings` | debounced 600 ms after the last valid change |
 | Saved quotes (frozen `QuoteInput` + display metadata) | `quotes.json` via `save_quotes` | store actions `saveQuote`, `deleteQuote`, `duplicateQuote` | immediately on the action |
 | Working quote (draft) | memory only | calculator controls | lost on tab reload; reset on `ProjectOpened` / `NewProject` (ponytail: add persistence if users report lost drafts) |
 | Plates | host memory, pushed with `plates` event | host | each slice / invalidation |
-| Spoolman data (filaments, spools, currency) | memory | `spoolman_fetch` | on load, on URL change, on Refresh, on Retry |
 
 **Scope of each input** (the full field table is in §7.6):
 
-- **Global default** (Settings): energy price, failure rate, maintenance per hour,
+- **Global default** (Settings): general filament cost per kg, energy price, failure rate, maintenance per hour,
   fixed cost per print hour, labor rate, labor minutes per run, setup minutes, markup, pretty rounding,
   minimum order, default channel, compared channels, default discount tiers, default shipping, quote validity.
 - **Per printer of the workshop** (`settings.printers[id]`): name, OrcaSlicer model, average
   watts, printer price, lifetime hours. Edited in Settings › Printers, from the printer chip and in the Machine section; always
   saved to the printer (never a per-quote override), because the printer is the same printer on every quote. Which printer a
   plate uses is §5.1.
-- **Per printer preset and slot** (`settings.slotSpools["{printer preset}#{n}"]`): the Spoolman spool loaded in
-  that slot. Saved globally: the spool stays in the slot from quote to quote.
-- **Per filament preset** (`settings.slotOverrides[preset]`, `settings.manualPrices[preset]`): spool pick from
-  older versions, or typed price per kg. Saved globally because a preset is the same material on every quote.
-- **Without a preset name**, a manual price or spool choice belongs to one slot on the current plate. Replacing
-  the plate clears the choice. A blank settings key cannot supply a price. The host keeps the sliced preset's
-  price and notes, and only fills missing fields from a matching preset. For a slice without a config, it
-  checks that the preset snapshot taken at slice start is unchanged.
-- **Per quote only**: plate include, products and loose parts with their quantities, selected channel, extras rows, discount
+- **The shop's filaments** (`settings.filaments`): material, brand, color name, color and price per kg (empty = the general cost).
+  Edited in Settings › Costs; the same window opens from a plate and from Costs › Filament.
+- **Per filament preset and color** (`settings.filamentPicks["{preset}|{color}"]`): the filament chosen. It goes on every plate that
+  loads the same and is remembered for the next slice. `settings.manualPrices[preset]` is a price typed before the list existed: it
+  holds until a filament is chosen for that preset.
+- **Without a preset name**, a choice belongs to one slot on the current plate. Replacing the plate clears it. The host keeps the
+  sliced preset's price, and only fills missing fields from a matching preset. For a slice without a config, it checks that the
+  preset snapshot taken at slice start is unchanged.
+- **Per quote only**: filaments edited in the quote (`Draft.filaments`, `Draft.filamentPicks`), plate include, products and loose parts with their quantities, selected channel, extras rows, discount
   tiers (seeded from defaults), shipping amount and mode (seeded from defaults), title, customer, note, and any
   override of a global default.
 
@@ -110,6 +108,7 @@ open one to audit the price:
 
 | Section | Header summary (collapsed) | Auto-expands when |
 |---|---|---|
+| Filament | `{n} filaments` | invalid field |
 | Machine and energy | `Energy {e} · Machine {d+m}` per piece | a field in it is invalid; energy price not set **and** first run was skipped |
 | Labor | `{minutes} min · {labor}` | invalid field |
 | Extras and accessories | `{n} items · {total}` or `None` | invalid field. When empty the body is only the `+ Extra` button (optional field rule) |
@@ -125,8 +124,8 @@ Trigger: `settings.onboarded !== true` (no `settings.json`, or new install).
 
 1. Calculator opens normally (never a modal, never a wizard screen). Above the plate list a **Setup checklist**
    (`FirstRunChecklist`) renders as one bordered surface with three rows:
-   1. **Filament prices** — if `spooler.url` is present: text "Spooler uses Spoolman at {url}." + button
-      "Use this Spoolman". Else: URL field + "Connect" button. Secondary text button "Skip, use preset prices".
+   1. **Filament cost** — one MoneyField, the general cost per kg, with helper "What you usually pay for a kg. Later you can
+      add each filament with its own price, in Settings › Costs."
    2. **Energy price** — one MoneyField "Price per kWh" with helper "From your electricity bill." Saves to
       defaults on valid input.
    3. **Your time** — MoneyField "Labor rate per hour" and the Markup field (initially 100%).
@@ -135,9 +134,7 @@ Trigger: `settings.onboarded !== true` (no `settings.json`, or new install).
    grant was shown once in OrcaSlicer's enable prompt). It is shown only in the checklist and in Settings › About.
    Footer: "Done" primary button (always enabled; incomplete rows stay listed in the price panel as "not
    counted"). Done sets `onboarded = true`.
-2. Currency before Spoolman connects: `settings.currency ?? (navigator.language starts with "pt" ? "BRL" : "USD")`.
-   The header currency chip shows it with source "Set in settings"; once Spoolman responds, Spoolman's currency
-   wins and the chip source reads "From Spoolman".
+2. Currency: `settings.currency`, else a guess from the language (`pt` → BRL). The header currency chip opens Settings to change it.
 3. Language: an explicit saved choice wins. In `auto`, use the optional `host.appLanguage` from `orca.host.app_language()`; when unavailable, use `navigator.language`. Values starting with `pt` (including `pt_BR` and `pt-BR`) select `pt-BR`; other values select `en`. Host language affects display, not currency selection.
 4. Sales: settings hold one channel, "Direct", with zero fees. The **Sales fee** section starts open on first run
    (Fee %, Fixed fee per piece, Tax %) so the user sets what their platform or payment provider keeps. No channel
@@ -230,8 +227,8 @@ whose primitives are built on Reka UI 2.12.0 and Tailwind CSS 4.3.5, with tailwi
   15 px large, 20 px view title; hero price 48 px (22 px in the price bar); 4 px spacing step; 4 px controls, 6 px panels,
   8 px dialogs.
 - **Controls are the foundation's primitives**: Button (primary / secondary / text / icon), InputText, Textarea, Checkbox, RadioButton,
-  Select, ColorPicker (+ hex field), Dialog (help guide), Popover (printer power, Spoolman offline, spool picker), Menu (+ Extra
-  catalog, quote row actions), Listbox (spool picker), ProgressBar (import), IconField, InputGroup. Shared components give the header
+  Select, ColorPicker (+ hex field), Dialog (help guide), Popover (printer power, filament picker), Menu (+ Extra
+  catalog, quote row actions), Listbox (filament picker), ProgressBar (import), IconField, InputGroup. Shared components give the header
   and its tabs (`OuiAppBar`), Settings pages (`OuiSettingsPages`), notices (`OuiBanner`), toasts (`OuiToastHost`), panels, hints and
   empty states. Wrappers exist only where behaviour is shared: `NumberField` (the engine's locale-aware parse/reject rules, over
   InputText + InputGroup), `Stepper`, `Segmented` (radio group with arrow keys; SelectButton has no radio semantics), `Section`
@@ -429,7 +426,7 @@ the button carries the label). "dot(x,y)" = `<circle cx cy r="1" fill="currentCo
 | `search` | `circle(11,11,6.25)` + `M20 20l-4.5-4.5` |
 | `bolt` (energy, Machine header) | `M13 3.75L5.75 13.5H12l-1 6.75 7.25-9.75H12Z` |
 
-No other icons. The spool glyph is deliberately absent (Spooler's tab mark); Spoolman status is a dot + text.
+No other icons.
 
 ---
 
@@ -459,8 +456,7 @@ The UI renders an unknown value as "—" with sr text `a11y.unknown`, never as `
 cost or layer count; costs come only from the engine.
 
 ```ts
-type SpoolerInfo = { url: string | null; presetToFilament: Record<string, number> } | null;
-type HostState = { host: HostInfo; plates: HostPlate[]; settings: Settings | null; quotes: SavedQuote[] | null; spooler: SpoolerInfo };
+type HostState = { host: HostInfo; plates: HostPlate[]; settings: Settings | null; quotes: SavedQuote[] | null };
 ```
 
 Settings and quotes (opaque JSON to Python; the schema lives here once):
@@ -472,7 +468,9 @@ type PrinterProfile = { watts: number | null; acquisitionMinor: number | null; l
   name?: string; model?: string;                              // absent name and model = the key, as before the workshop's list
   hotWatts?: number | null; coldBedBp?: number | null };      // power with materials like ABS (none = `watts`), and how much a cold bed lowers either one
 type CatalogExtra = { key: string; label: string; unitMinor: number; qtyE3: number; per: "piece" | "plate" | "order" };
+type Filament = { key: string; material: string; brand: string; name: string; color: string | null; minor: number | null };  // minor: a kg of it; null = the general cost
 type Defaults = {
+  filamentPerKgMinor: number | null; // the general cost of a kg; null = not set
   energyPerKwh: string | null;      // canonical "0.95" (dot decimal, major units); null = not set
   failureBp: number;
   maintenancePerHourMinor: number; fixedPerPrintHourMinor: number;
@@ -484,22 +482,23 @@ type Defaults = {
 };
 type Settings = {
   version: 1; onboarded: boolean; language: Lang; currency: string | null; defaultsCurrency: string | null;
-  spoolman: { url: string }; defaults: Defaults;
+  defaults: Defaults;
   channels: ChannelDef[]; comparedChannelIds: string[]; defaultChannelId: string;
   printers: Record<string, PrinterProfile>;                 // key = id: the printer_model of older profiles, or a generated one
-  slotOverrides: Record<string, SlotOverride>;              // key = filament preset name
-  manualPrices: Record<string, number>;                     // key = preset; minor units per kg
+  filaments: Filament[];                                    // the shop's list
+  filamentPicks: Record<string, string>;                    // "{preset}|{color}" -> Filament.key
+  manualPrices: Record<string, number>;                     // key = preset; minor units per kg; typed before the list existed
   extrasCatalog: CatalogExtra[];
   sheet: { shopName: string; footer: string; validityDays: number; nextNo: number };
   ui: { open: Record<string, boolean>; sheetMode: "itemized" | "summary"; wholeAmounts?: boolean };   // wholeAmounts: "Hide decimals"
 };
 type PlateSnapshot = {
   index: number; name: string | null; seconds: number; secondsKnown?: boolean;
-  consumption?: "known" | "zero" | "missing"; server?: string;
+  consumption?: "known" | "zero" | "missing"; server?: string;  // server: only in quotes priced by Spoolman
   slots: (QuoteSlot & {
-    color: string | null; material?: string | null; source: MatchSource | "manual";
-    filamentId?: number | null; spoolId?: number | null; spoolPinned?: boolean;
-    priceSource?: "spool" | "filament" | "preset" | "manual" | null;
+    color: string | null; material?: string | null; source: "list" | "general" | "manual" | "preset" | "none";
+    filament?: Filament;                                     // the one chosen, as it was: what to buy again for the same order
+    priceSource?: "list" | "general" | "manual" | "preset" | null;
     gramsKnown?: boolean; priceKnown?: boolean;
   })[];
   parts?: { key: string; name: string; pieces: number; volume: number }[];
@@ -522,13 +521,14 @@ type Draft = {
   out?: string[];                                            // keys of the parts taken out of the quote
   byPlates?: boolean; quantity: number; unitsPerSet: number; // only a quote saved before products: one quantity, runs of its plates
   plates: Record<number, { include: boolean; copies: number; pieces?: number; printer?: { id: string; slice: string } }>; // copies: only with byPlates; printer: picked on the card, for that slice
+  filaments?: Record<string, Filament>; filamentPicks?: Record<string, string>; // edited or chosen for this quote only; "" = the general cost
   overrides: Partial<Record<OverridableKey, unknown>>;       // keys of Defaults the user changed for this quote
   extras: QuoteExtra[]; discountTiers: DiscountTier[];
   frozenPlates: PlateSnapshot[] | null;                      // set when a saved quote is open
 };
 ```
 
-Initial `Defaults` (built-in, used until the user edits): `energyPerKwh null, failureBp 500, maintenancePerHourMinor 0,
+Initial `Defaults` (built-in, used until the user edits): `filamentPerKgMinor null, energyPerKwh null, failureBp 500, maintenancePerHourMinor 0,
 fixedPerPrintHourMinor 0, laborPerHourMinor null, laborMinutes 10, setupMinutes 0, targetMarginBp 3000, pretty
 (engine default, §12.13), minOrderMinor 0, dailyProfitMinor 0, workday {700, 1300} (7 h and 13 h), shipping {none, 0}, discountTiers [], tax {name "", bp 0, included false, shipping true}`. Initial sheet: `shopName "", footer "",
 validityDays 15, nextNo 1`. Initial channels: one channel `{id: "direct", name: t("channel.directName"), taxBp 0,
@@ -537,11 +537,14 @@ surchargeMinor 0, tiers [{0,0,0,0}], currency null, note "", sourceUrl "", asOf 
 engine's default mode (§7.6).
 
 `derive.ts` (T4.2) exposes, as Vue `computed`s: `currency`, `digits`, `locale` (`"en-US"` for en, `"pt-BR"`),
-`slotMatches` (per plate/slot: `matchSlot` result, then `manualPrices[preset]` applied when the price did not come
-from Spoolman, i.e. source `none`, `preset`, or a Spoolman match whose filament and spools have no price → source `"manual"`), `quoteInput: QuoteInput`, `result: QuoteResult`, `selected: ChannelQuote | null`,
-`notCounted: NotCounted[]` (see §6.12), `fieldErrors: Record<path, ProblemCode>`. Slot key rule:
-`sm:<filamentId>:<spoolId|0>` for inventory prices, `manual:<preset>` for a named manual price,
-`local:<plate>:<row>` for an anonymous manual price, `preset:<preset>@<price>` for preset prices and
+`slotMatches` (per plate/slot: `priceSlot`, below), `quoteInput: QuoteInput`, `result: QuoteResult`, `selected: ChannelQuote | null`,
+`notCounted: NotCounted[]` (see §6.12), `fieldErrors: Record<path, ProblemCode>`.
+
+**What prices a slot** (`state/filaments.ts`), first that exists: the own price of the filament chosen; a price typed for the preset
+(only with no filament chosen); the general cost; the `filament_cost` of the OrcaSlicer preset; none. OrcaSlicer reports the preset
+and the color, never the spool, so a filament is never guessed: it is chosen once. The engine needs one price per key, so the key
+carries it: `fil:<filament>@<price>`, `manual:<preset>` for a named manual price,
+`local:<plate>:<row>` for an anonymous manual price, `general:<preset>@<price>`, `preset:<preset>@<price>` for preset prices and
 `none:<preset>` for a missing price. Consumption is in milligrams. A missing split or a materially inconsistent
 reported total leaves the plate incomplete. Orca rounds the total and each positive slot independently to 0.01 g.
 Allow 0.005 g per positive slot plus 0.005 g for the total, with 10⁻⁹ g for floating-point noise.
@@ -550,9 +553,9 @@ An explicit zero and an unreported weight are different states.
 `pricePerKgMinor` is rounded half-up for display. When that integer would lose precision, `QuoteSlot.rate`
 stores the reduced ratio of currency minor units to milligrams. Material and failure costs use that ratio through
 the final rounding of each line. Old slots without a rate use their saved integer price per kg.
-An inventory match stores the normalized server base with the plate and the reel, pin and price source with the
-slot. Stock checks use only that reel for a pin, even if its price came from the filament. Without a reliable
-inventory match, the UI reports stock as unverified and keeps the saved price. These details stay local.
+A saved slot keeps a copy of its filament, so later changes to the list never reach the quote. On an open quote, an edit changes
+`frozenPlates`: every slot with that filament, or, for the general cost, the slots it prices. Quotes saved while Spoolman gave the
+prices keep their own slot keys, prices and total, and say "Saved price" (`derive.ts`); their Spoolman fields are read, never written.
 
 Energy uses `kwhE4(energyPerKwh, digits) ?? 0`, in units of 10^−(currencyDigits + 2) per kWh.
 Watts: the printer's own, else `resolveWatts(model, vendor)` → `wattsW10 = round(watts × 10)`. Setup uses the
@@ -601,10 +604,10 @@ worked out per plate; maintenance, fixed cost and failure rate stay one value fo
 
 ### 5.3 Feature components
 
-#### AppHeader (T4.4) — `AppHeader.vue`, `PrinterChip.vue`, `SpoolmanStatus.vue`
+#### AppHeader (T4.4) — `AppHeader.vue`, `PrinterChip.vue`
 
 Layout, 44px, flex, gap 12, padding 0 12 (16 at W/X): `[mark 20px] [Segmented tabs: Calculator | Quotes |
-Settings] [project name, flex 1, truncate, muted; hidden at M and N] [PrinterChip] [SpoolmanStatus] [Currency
+Settings] [project name, flex 1, truncate, muted; hidden at M and N] [PrinterChip] [Currency
 chip] [Help]`. (UX fixes: the language select left the header; it is only in Settings > Language and currency, which the currency chip opens.)
 
 - **Tabs**: `Segmented` with icons `calc`, `list`, `box`, `sliders`; the group never shrinks (`min-width: max-content`), so the chips truncate instead of clipping "Settings". Below 1000 px (or Orca zoom 200%) only the current tab keeps its label; the others are icon only with `aria-label` and `title`. Below 600 px the logo mark and project name give their room to the Help button.
@@ -616,16 +619,10 @@ chip] [Help]`. (UX fixes: the language select left the header; it is only in Set
   "Smart-plug kWh ÷ print hours × 1000", line "Suggested: {w} W ({how})" where how ∈ exact / alias / tokens /
   default → i18n `printer.how.*`, Button "Use suggested"; then NumberField "Power with ABS and similar" (empty = the same power). They save to
   `settings.printers[id].watts` and `.hotWatts` immediately (debounced persist). Link "Printer price and lifetime" → Settings#settings-printers.
-- **SpoolmanStatus** props: `state: "unset" | "connecting" | "prompt" | "ok" | "offline"; spools?: number;
-  error?: SpoolmanError`. 8px dot + text. unset: hollow dot muted, "Spoolman not set". connecting: muted dot,
-  "Connecting…". prompt: muted dot, "Allow access in OrcaSlicer". ok: dot `--opc-ok`, "Spoolman · {n} spools".
-  offline: dot `--opc-bad`, "Spoolman offline". Click: unset → Settings#settings-spoolman; offline → Popover
-  with error text + "Retry" + "Settings"; ok → triggers Refresh (re-fetch) with toast "Spoolman refreshed".
-  At M/N the text collapses to the dot plus `aria-label`.
 - **Currency chip**: `.btn` showing ISO code ("BRL"); `title` = source; click → Settings#settings-language.
 - **Language**: no longer in the header (UX review C01); native select in Settings, switches without reload (i18n reactive).
 
-#### PlateList + PlateCard + FilamentChip + MaterialRow + SpoolPicker + ImportButton (T4.3)
+#### PlateList + PlateCard + FilamentChip + MaterialRow + FilamentPicker + ImportButton (T4.3)
 
 **PlateList** props: none (reads store). Structure:
 
@@ -691,7 +688,7 @@ stepper per part ("how many one product takes"), **Use the whole plate** on each
 A part another product keeps says so. The same part can be in a product and be sold loose.
 
 Title row: project name `--opc-fs-xl` 600 (falls back to "Untitled project"), meta `.num .muted` sums of
-included plates (time = Σ seconds × copies, grams = Σ × copies). Refresh = `get_state` + `spoolman_fetch`.
+included plates (time = Σ seconds × copies, grams = Σ × copies). Refresh = `get_state`.
 
 **PlateCard** props: `plate: HostPlate | PlateSnapshot; row: PlateRow | null; matches: SlotMatchView[];
 include: boolean; copies: number; stale: boolean; frozen: boolean`. Emits `update:include`.
@@ -700,7 +697,7 @@ include: boolean; copies: number; stale: boolean; frozen: boolean`. Emits `updat
 ┌──────────────────────────────────────────────────────────────┐
 │ [☑] [▱]  Plate 1 — Bracket  [May be out of date]  $2.90 ┌─────┐│
 │          2h 14m · 129 g · sliced 14:32                  │ 104 ││
-│          (●PLA Basic 88 g Spooler) (●PETG 41 g #12)     │×104 ││
+│          (●Grilon3 Azul Francia 88 g) (●PETG 41 g ···)  │×104 ││
 │          Bracket  2 pieces                              └─────┘│
 │ ─────────────────── (expanded material rows) ──────────────── │
 └──────────────────────────────────────────────────────────────┘
@@ -731,30 +728,27 @@ include: boolean; copies: number; stale: boolean; frozen: boolean`. Emits `updat
   {date}" replaces stale.
 
 **FilamentChip** props: `slot: HostSlot; match: SlotMatchView`. A `<button>` pill 24px: color dot 10px
-(`slot.color`, 1px `--opc-border` ring; null → hatched track), short label (preset name minus vendor prefix and
+(the chosen filament's color, else `slot.color`, 1px `--opc-border` ring; null → hatched track), short label (preset name minus vendor prefix and
 `@printer` suffix, 20ch truncate), grams `.num`, source Badge (§8 `match.source.*`; tone neutral except
 `preset` warn and `none` bad). `aria-expanded` toggles the MaterialRow list for this card (one list per card,
 showing all slots, chip focus maps to its row).
 
 **MaterialRow** (one per slot, inside the card under a hairline, no box): grid `20px minmax(0,1fr) auto auto
-auto`: slot number `.muted`, preset full name + Spoolman filament name (`vendor name`, muted) on two lines,
-grams, price per kg (`{money}/kg` + small source text "spool #14" / "filament" / "Orca preset" / "typed"),
-actions: SpoolPicker button "Change" and ResetButton "Use automatic match" (only when override or manual exists).
+auto`: slot number `.muted`, the filament chosen (brand and color name) over the preset's full name (muted), or the preset name alone,
+grams, price per kg (`{money}/kg` + small source text "own price" / "general cost" / "Orca preset" / "typed"),
+actions: "Change" (the picker), edit (the window, for this quote; only with a filament chosen) and ResetButton "Use the general cost" (only when something was chosen or typed).
 
-**SpoolPicker**: Popover anchored to "Change". Content: search input (filters by name, vendor, material, spool id),
-then a listbox (`role="listbox"`, arrow keys, Enter picks the first): **Auto** first (hidden while searching), then
-every non-archived spool, best fit first (`fitScore`: the slot's material, then the nearest colour). Each option
-shows the filament colour, `{vendor} {name}` and `{material} · spool #{id} · {remaining} left · {price}/kg`. Picking
-a spool stores `{filamentId, spoolId}` in `slotSpools["{printer preset}#{slot n}"]` (issue #18: one printer, four
-slots, often one shared filament preset); Auto removes that key. Older `slotOverrides[preset]` picks still apply
-under Auto. Auto order: slot pick, preset pick, Spooler links (`profiles.json` `spools`, then `filaments`),
-`(#id)` in the name, notes, Spoolman `extra.orca_filament_preset`, a unique material + colour match, then the
-Orca preset price. A picked or linked spool is priced by itself (spool price, else filament price) and its own
-remaining weight drives the stock note. The material row says what priced the slot ("Spoolman spool #14",
-"filament #3", "Orca preset") and, on the preset fallback, a one-line hint to pick a spool.
-Below a hairline: MoneyField "Or type a price per kg" → `manualPrices[preset]` (used only when Spoolman gives no price for the slot).
-Spoolman unset/offline: the listbox is replaced by a one-line note "Connect Spoolman to pick a spool." and only
-the typed price remains. Max height 320, scrolls inside.
+**FilamentPicker**: Popover anchored to "Change". Content: search input (material, brand, color name), then a listbox
+(`role="listbox"`, arrow keys, Enter picks the first): **General cost** first (hidden while searching), then the quote's and the
+shop's filaments, best fit first (`fitScore`: the slot's material, then the nearest color). Each option shows the color, brand and
+color name, and `{material} · {price}/kg`, or "general cost" when it has no price. Under the list, **Add a filament** opens the
+window with the slot's material and color filled in. Picking stores `filamentPicks["{preset}|{color}"]`; General cost removes it.
+
+**FilamentDialog** (`settings/FilamentDialog.vue`, opened through `filamentOps.ts`): Material, Brand and Color name (each a list that
+also takes typing: the shop's own first, then the common ones of `filamentLists.ts`; the names are those of that brand and material,
+and choosing one fills in its color and price), Color and Price per kg (optional). At least a material, a brand or a name; the same
+material, brand and name twice is refused. Opened from a plate or from Costs › Filament it has **Save in my list**: ticked for a new
+filament, not ticked for one already in the list, so an edit there is for that quote only.
 
 **ImportButton**: `.btn` `[upload] Import sliced file`, hidden `<input type="file" accept=".3mf">` (macOS ignores
 accept, so any file can arrive). The webview hands over name, size and bytes, never a path. Flow:
@@ -776,13 +770,16 @@ The input is reset after each attempt so the same file can be picked again. On s
 OrcaSlicer to replace them." Next live `plates` event while showing imported plates: InlineAlert info "New slice
 from OrcaSlicer." + action "Use it".
 
-#### Cost sections (T4.4) — `MachineSection.vue`, `LaborSection.vue`, `ExtrasSection.vue`, `ExtrasEditor.vue`, `ShippingSection.vue`, `SalesSection.vue`
+#### Cost sections (T4.4) — `FilamentSection.vue`, `MachineSection.vue`, `LaborSection.vue`, `ExtrasSection.vue`, `ExtrasEditor.vue`, `ShippingSection.vue`, `SalesSection.vue`
 
 All use `Section variant="box"`, stacked with gap 8 under the plate list. Summaries come from `QuoteOk.lines`
 (per piece at the current quantity). Fields are the `NumberField` family with `defaultValue` bound so overrides
 show; a footer text button "Save as defaults" appears only when the section has overrides (writes them to
 `settings.defaults`, clears the overrides, toast "Saved as defaults · Undo").
 
+- **Filament**: General cost per kg (money/kg), then the filaments the included plates print with, each once: color, name, badge "Only in this
+  quote" when it was edited here, price per kg with what it is, and **Edit** (FilamentDialog) or, with none chosen, **Choose a filament**
+  (opens that slot's FilamentPicker). The header shows its cost and how many filaments there are.
 - **Machine and energy**: Power with PLA and similar and Power with ABS and similar (W, printer-scoped), A cold bed lowers the figures entered by x % (printer-scoped), Printer price (money, printer-scoped), Lifetime
   (h, printer-scoped), Price per kWh (money/kWh), Maintenance (money/h), Fixed cost per print hour (money/h),
   Failure rate (%), added to filament, energy, printer wear, maintenance and fixed cost; there is nothing else to choose. Printer wear is always
@@ -965,19 +962,14 @@ hidden; content full width. Each group: title lg 500 + optional helper sm muted 
 
 Groups (anchor ids `settings-<id>`):
 
-1. **spoolman** — URL field (text, `placeholder="http://192.168.1.10:7912"`), "Test connection" `.btn`, result
-   line (ok: "Connected. {spools} spools, {filaments} filaments, currency {cur}." / error per §8). Spooler hint
-   when `spooler.url` and URL differs: InlineAlert info "Spooler uses {url}." + action "Use it". URL validation:
-   must start with `http://` or `https://`; else inline error `spoolman.error.scheme`. Saving the URL triggers a
-   fetch (host shows a one-time permission prompt; status "prompt").
-2. **costs** — same fields as Machine (non-printer), Labor sections; they write `defaults`. One group under the other (`SettingGroup`: icon tile,
-   heading, a sentence or two on what the cost is and how to work it out, then its fields): Electricity (`zap`, orange), Maintenance (`wrench`, cobalt), Overhead (`home`, lime), Labor (`hand`, sky), Failures (`refresh`, magenta),
+1. **costs** — same fields as Machine (non-printer), Labor sections; they write `defaults`. One group under the other (`SettingGroup`: icon tile,
+   heading, a sentence or two on what the cost is and how to work it out, then its fields): Filament (`spool`, magenta: the general cost per kg, then `FilamentList.vue`, the shop's filaments with edit, remove with Undo, and Add a filament), Electricity (`zap`, orange), Maintenance (`wrench`, cobalt), Overhead (`home`, lime), Labor (`hand`, sky), Failures (`refresh`, magenta),
    Shipping (`truck`, cobalt: what each option does, one line each, then Segmented + amount, hidden for Not included).
-3. **pricing** — the same groups as Costs (`SettingGroup`), each with a sentence or two on what it does: After slicing (`plate`, cobalt: `quoteStart`, and what each choice does),
+2. **pricing** — the same groups as Costs (`SettingGroup`), each with a sentence or two on what it does: After slicing (`plate`, cobalt: `quoteStart`, and what each choice does),
    Profit (`wallet`, lime: markup with its slider), Profit per day (`calendar`, teal: `DayFields.vue`, the amount and the two hours), Price rounding (`ruler`, sky; each choice with an example worked out by the engine, in the user's currency), Minimum order (`target`, orange), Customer tax (`percent`, neutral), Discount
    tiers (`chart`, violet; DiscountTierEditor reused from T4.5 — import it, do not copy). What the group explains has no (i) on its field.
-4. **channels** — `ChannelEditor` (below).
-5. **printers** — the workshop's printers: a list sorted by name, each with its model, watts (both powers when it has them), price and lifetime, Badge "Current" on
+3. **channels** — `ChannelEditor` (below).
+4. **printers** — the workshop's printers: a list sorted by name, each with its model, watts (both powers when it has them), price and lifetime, Badge "Current" on
    the one selected in OrcaSlicer, "Wear not counted" when its price or lifetime is missing, edit (`edit`) and remove (`trash`, undo).
    Under them, each printer that OrcaSlicer reports or a plate was sliced for and the list lacks, with "Add to my printers".
    `+ Printer` and edit open `PrinterDialog.vue`: Name; under "Average power" and a line that says how the plugin picks, Power with PLA and similar (with the suggestion),
@@ -987,15 +979,15 @@ Groups (anchor ids `settings-<id>`):
    Badge "Current", and those the plates were sliced for, without the ones another printer of the list has. Nothing to offer: a text field.
    A new printer nobody named goes by its model. Changes save on their own; Done closes it.
    Profiles from before the list appear in it by themselves, with their model as the name.
-6. **extras** — catalog table: Name, Unit cost, Quantity, Applies to, remove; `+ Catalog item`.
-7. **sheet** — Design (TemplateGallery: a radio card per design with a small live sheet; Upload HTML, Download HTML; for the shop's own
+5. **extras** — catalog table: Name, Unit cost, Quantity, Applies to, remove; `+ Catalog item`.
+6. **sheet** — Design (TemplateGallery: a radio card per design with a small live sheet; Upload HTML, Download HTML; for the shop's own
    ones also a name and Delete with Undo; then the texts the design in use asks for), Shop name (text, max 60), Footer note (textarea 3 rows, max 280), Validity (days, 0 = no date),
    Next quote number (integer ≥ 1).
-8. **language** — Language select; Currency (only editable when Spoolman is not connected: text input ISO code,
-   3 letters, validated with `Intl.NumberFormat`; when connected: read-only "{cur} from Spoolman"). If
+7. **language** — Language select; Currency (text input ISO code,
+   3 letters, validated with `Intl.NumberFormat`). If
    `defaultsCurrency` ≠ current currency: InlineAlert warn "Defaults were entered in {old}. Check money values." +
    action "They're fine" (sets `defaultsCurrency = currency`).
-9. **about** — plugin version, the `setup.permission` line, README address as selectable text with a Copy
+8. **about** — plugin version, the `setup.permission` line, README address as selectable text with a Copy
    button (no link, §7.10), "Reset all settings" (`.btn
    danger`, confirm inline: button turns into "Click again to reset" for 4 s; then toast with Undo 8 s).
 
@@ -1031,13 +1023,13 @@ shows `0`, `NaN`, an empty string or a placeholder price. The dev harness must r
 ### 6.1 All good — wide (W, 1280px) [`ok`]
 
 ```
-┌ [⌂] [Calculator|Quotes|Settings]  Desk organizer        [▣ Snapmaker U1 · 120 W] (●Spoolman · 14 spools) BRL [Auto▾] ┐
+┌ [⌂] [Calculator|Quotes|Settings]  Desk organizer        [▣ Snapmaker U1 · 120 W] BRL [Auto▾]                        ┐
 ├────────────────────────────────────────────────────────────────┬──────────────────────────────────────┤
 │ Desk organizer   3 plates · 7h 14m · 401 g    [↻] [⇪ Import]  │ [Direct                          ▾] │
 │ ┌──────────────────────────────────────────────────────────┐  │ Quantity [− 1 +]  Target margin 30 % │
 │ │☑ [img] Plate 1 — Tray                         R$ 12,40   │  │ Suggested price · per piece          │
 │ │        2h 14m · 129 g                          cost      │  │ R$ 48,90            ← amber, 40px     │
-│ │        (●PLA 88 g Spooler) (●PETG 41 g #12)     [− 1 +]  │  │ Rounded up to a whole amount         │
+│ │        (●Grilon3 Azul 88 g) (●PETG 41 g)        [− 1 +]  │  │ Rounded up to a whole amount         │
 │ └──────────────────────────────────────────────────────────┘  │ Profit per piece │ Margin             │
 │ ┌ Plate 2 … ┐  ┌ Plate 3 … ┐                                   │ R$ 14,52         │ 29,7 %             │
 │ One run of these plates makes [− 1 +] piece                    │ R$ 3,10/print h  │ Break-even R$ 33,4 │
@@ -1098,35 +1090,18 @@ never trigger staleness, so the UI must not imply that a missing badge means fre
 adds info flag "Based on plates that may be out of date." Each plate clears its badge when its new slice arrives.
 Quote preview shows the same warning above the sheet. Export allowed.
 
-### 6.6 Spoolman not set [`noSpoolman`]
+### 6.6 No general cost [`presetPrices`]
 
-Header status "Spoolman not set". Chips use preset prices: Badge warn "Preset price" or bad "No price".
-If every slot has a preset cost: no flag beyond an info flag "Filament prices come from Orca presets." (once, not
-per slot). First run shows checklist row 1 instead.
-
-### 6.7 Spoolman offline [`offline`]
-
-Header status bad "Spoolman offline". InlineAlert warn above plates: "Spoolman isn't responding. Filament
-uses Orca preset prices until it's back." + actions "Retry", "Settings". Chips switch to preset/none sources.
-Saved overrides are kept, not cleared. Price flag info "Filament prices come from Orca presets." Retries run
-silently while the tab is visible, 30 s after the failure, then 60, 120 s and so on up to 5 minutes; status
-"Connecting…" during retries.
-
-### 6.7a Timed refresh
-
-While the page is visible, Spoolman is re-read every `settings.spoolman.refreshS` seconds (Settings › Spoolman ›
-"Refresh Spoolman every": Off, 10–300 s, 30 by default), so the stock and the spool picker follow a spool changed in
-Spooler, U1 Control, Kobra Control or Spoolman. Hidden, it pauses; shown again, it reads at once. One read at a time.
-It never runs while a dialog, popover or picker is open or a form field has focus: it waits until that closes. A
-quiet re-read of the address already shown keeps the data on screen until the answer (no "Connecting…" flash).
-Code: `src/autorefresh.ts` (the same file as in Spooler, U1 Control and Kobra Control).
+Slots with no filament chosen use preset prices: Badge warn "Preset price" or bad "No price". If every slot has a preset cost: one
+info flag "Filament prices come from Orca presets." (once, not per slot), and the material row hints to set a general cost or choose
+a filament. First run shows checklist row 1 instead.
 
 ### 6.8 Unmatched filament slot [`unmatched`]
 
 A slot with `pricePerKg === null` (source `none`). Chip Badge bad "No price"; plate cost renders followed by a bad
 `alert-circle` with sr text "missing filament price". Hero label → "Suggested price (incomplete) · per piece";
-PriceFlags bad: "Slot {n} ({preset}) has no price, counted as 0." + action "Pick spool" (opens that slot's
-SpoolPicker). QuoteActions shows the blocked reason line instead of Print/CSV.
+PriceFlags bad: "Slot {n} ({preset}) has no price, counted as 0." + action "Choose a filament" (opens that slot's
+FilamentPicker). QuoteActions shows the blocked reason line instead of Print/CSV.
 
 ### 6.9 Impossible margin [`impossible`]
 
@@ -1141,7 +1116,7 @@ fees are invalid. Fix them in Settings."
 Quote-level failure (`result.ok === false`): `no_plates` → hero sentence "Include at least one plate." Every other
 code maps to its field (`path` → field id; inline error, section forced open) and the hero sentence "Fix the
 highlighted field to see a price." `engine_range` → "A number is too large to calculate. Check quantities and
-prices." `material_price_conflict` → hero sentence + chip error "Same filament with two prices. Pick one spool."
+prices." `material_price_conflict` → hero sentence + chip error "Same filament with two prices. Choose it again under Plates."
 
 ### 6.10 Saved quote open [`savedQuote`]
 
@@ -1156,7 +1131,7 @@ events cannot change its number or totals, including while the print request is 
 
 ```
 │ Set up once                                                                   [Done]│
-│ 1 Filament prices   Spooler uses Spoolman at http://10.0.0.5:7912  [Use this Spoolman]  Skip │
+│ 1 Filament cost     [ R$    120,00 ]/kg   What you usually pay for a kg.              │
 │ 2 Energy price      [ R$      0,95 ]/kWh   From your electricity bill.                │
 │ 3 Your time         Labor rate [ R$ 30,00 ]/h   Target margin [ 30 ]%                 │
 ```
@@ -1168,7 +1143,7 @@ with not-counted flags for what's missing.
 
 | Condition | Flag text key | Action |
 |---|---|---|
-| slot without price | `flag.slotNoPrice` (bad) | Pick spool |
+| slot without price | `flag.slotNoPrice` (bad) | Choose a filament |
 | `energyPerKwh === null` | `flag.notCounted` with item `notCounted.energy` | Set (focus field) |
 | `laborPerHourMinor === null` | `flag.notCounted` with `notCounted.labor` | Set |
 | depreciation on, printer price or lifetime empty | `flag.notCounted` with `notCounted.wear` | Set |
@@ -1182,16 +1157,12 @@ with not-counted flags for what's missing.
 When something is not counted (`missingCount` = not-counted items + unpriced slots) the number is marked **where it is**: the hero
 price is neutral with a dashed underline instead of the one amber (also on the narrow price bar, with "incomplete"); the line under
 it says "Incomplete: N items missing" with **See what's missing**, which moves focus to the gap list (it names unknown time/weight/
-usage and unpriced filament, with "Choose spool" for the latter), else to the not-counted note; Profit and Margin say "· partial".
+usage and unpriced filament, with "Choose a filament" for the latter), else to the not-counted note; Profit and Margin say "· partial".
 Unknown time/weight/usage is listed once, in the gap list, not again in the flags. The numbers themselves never change.
 
 "Where the price goes" never drops a line because its data is unknown: energy, printer wear, maintenance and fixed costs show a dash
 with the reason ("time unknown", "not set"), filament with unknown weights says "partial", and the cost total says "partial". The
 Machine and energy summary shows "Energy —" / "Machine —" the same way.
-
-With a configured Spoolman that is offline and profile or manual prices in use, a line under the price says so
-("Spoolman is offline: filament priced from Orca profiles or manual prices"); the narrow bar says "profile prices". Extras and stock
-says the same state with Retry and Settings instead of the first-time "Set up Spoolman".
 
 Quantities, on a quote saved before products: the order controls say **Pieces ordered**; under the quantity, when
 it is more than one piece, more than one piece per run, or a plate has extra copies, a line gives the engine's own composition:
@@ -1206,7 +1177,7 @@ Quotes saved before the completeness flags are read from their own provenance (`
 
 | Saved value | Read as | Why |
 |---|---|---|
-| filament price 0 | unknown | no source (spool, filament, preset, manual) ever produced 0, only "no price" |
+| filament price 0 | unknown | no source ever produced 0, only "no price" |
 | slot weight 0 (with or without a positive sibling slot) | gap, may be confirmed one slot at a time | the host never proved that a sibling's weight means this slot's 0 was reported (`core._slots` drops all-zero slots; a missing `used_g` reads as null), so nothing in the record says whether 0 was reported |
 | plate with no slots | gap (`gap.consumptionLegacy`), may be confirmed | cannot be told from a file that reports no use |
 | plate time 0 | gap, never confirmable | a sliced plate takes time; fix by using the current slice |
@@ -1225,12 +1196,6 @@ Several not-counted items join into one flag: "Not counted yet: energy, labor." 
 | `minimumApplied` (per-piece price raised to `ceil(minOrder ÷ q)`) | info | `flag.minimum` | `amount` = minOrder |
 | `deadZoneJumped` | info | `flag.deadZone` | `price`, `from`/`until` = zone that contained the raw price (first zone with `untilCents < price`), `channel` |
 | `discounted` | info | `flag.discount` | `pct` = **`effectiveDiscountBp`** (what the customer actually gets), `q` = tier minQty |
-
-Filament stock (not an engine flag; `state/extrasDemand.ts` `filamentShortages`, only while Spoolman state is `ok`): for each
-Spoolman filament matched by a slot of an included plate, grams × the prints of the plate the order pays for (a share for the last one), summed, against the summed
-`remainingWeight` of its spools that are not archived. A filament with no spool reporting a remaining weight is not judged.
-Each shortage is one info flag `filamentShort-<filamentId>`, key `flag.filamentShort` (`filament` = Spoolman name, `have`,
-`need` formatted with `grams`), placed after the engine flags. Read-only; nothing is deducted.
 
 Then UI flags: stale `flag.stale`; preset prices `flag.presetPrices`.
 
@@ -1256,10 +1221,7 @@ sideways (`scrollWidth − innerWidth = 0` at 760 and 900).
 
 ### 6.14 Quotes and Settings empty/edge states
 
-Quotes empty: §5.3. Settings with Spoolman test running: button `aria-busy`, label "Testing…". Spoolman prompt
-pending: status line "OrcaSlicer is asking for permission to reach {host}. Allow it in the dialog." Prompt
-denied: error `spoolman.error.denied`.
-
+Quotes empty: §5.3.
 ---
 
 ## 7. Interaction rules
@@ -1381,12 +1343,12 @@ No global single-key or Cmd/Ctrl shortcuts: OrcaSlicer owns them and the webview
 | Tab / Shift+Tab | everywhere | DOM order (below) |
 | Enter / Space | buttons, section headers, chips, rows | activate |
 | ArrowLeft / ArrowRight | Segmented (tabs, shipping, sheet mode) | move selection (roving tabindex) |
-| ArrowUp / ArrowDown | number fields, steppers; SpoolPicker listbox; extras menu | step / move option |
+| ArrowUp / ArrowDown | number fields, steppers; FilamentPicker listbox; extras menu | step / move option |
 | Home / End | listbox, Segmented | first / last |
-| Escape | Popover, SpoolPicker, menus, number field | close and return focus to the trigger / restore value |
+| Escape | Popover, FilamentPicker, menus, number field | close and return focus to the trigger / restore value |
 
 Focus order (Calculator, W): skip link "Skip to price" (first focusable, visible on focus) → header tabs →
-printer chip → Spoolman status → currency → language → checklist (first run) → plate list title row actions →
+printer chip → currency → language → checklist (first run) → plate list title row actions →
 plate cards in order (checkbox → chips → copies) → pieces per set → sections → price panel (channel → quantity →
 margin → flags actions → title/customer → Save → Print → CSV) → details. At N the same DOM order holds; the price
 panel follows the plates (the skip link targets `#price`). View switch moves focus to the view title (`tabindex
@@ -1421,7 +1383,7 @@ refines within these limits.
 
 **No navigation out of the page.** Clicking a link or calling `window.open` loads the URL into the plugin tab
 and replaces the UI (spike §8). So: no `<a href>` to external or file URLs, no `target="_blank"`, no
-`window.open`, no `location` changes. URLs (Spoolman address, channel source URLs, README) render as selectable
+`window.open`, no `location` changes. URLs (channel source URLs, README) render as selectable
 text with a "Copy" icon button. In-page anchors (`#settings-…`) are buttons that call `scrollIntoView`, not links.
 Opening a file or browser from Python needs a `process` grant; V1 does not ask for it.
 
@@ -1445,7 +1407,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 
 | What | en (`en-US`) | pt-BR (`pt-BR`) | Rule |
 |---|---|---|---|
-| Money | `$1,234.50`, `R$1,234.50` | `R$ 1.234,50`, `US$ 1.234,50` | `formatMoney(minor, currency, locale)`; currency from Spoolman/settings, locale from UI language |
+| Money | `$1,234.50`, `R$1,234.50` | `R$ 1.234,50`, `US$ 1.234,50` | `formatMoney(minor, currency, locale)`; currency from settings, locale from UI language |
 | Money in fields | `1,234.50` + prefix symbol | `1.234,50` + prefix | `numberFormat(locale, {minimumFractionDigits: digits, maximumFractionDigits: digits})` |
 | Thousands | from four digits | from four digits | `numberFormat` (`engine/money.ts`): Spanish too (`1.510,00`), where Intl starts at five; Polish and Italian keep the rule of Intl |
 | Price per kWh | 2 extra fraction digits allowed: `$0.1450/kWh` | `R$ 0,9512/kWh` | trailing zeros trimmed down to `digits` |
@@ -1469,7 +1431,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | nav.skipToPrice | Skip to price | Pular para o preço |
 | header.untitled | Untitled project | Projeto sem nome |
 | header.noPrinter | No printer | Sem impressora |
-| header.currencyFromSpoolman | From Spoolman | Do Spoolman |
 | header.currencyFromSettings | Set in settings | Definida nos ajustes |
 | header.language | Language | Idioma |
 | language.failed | Couldn't load the texts of that language. | Não foi possível carregar os textos desse idioma. |
@@ -1486,14 +1447,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | printer.how.default | unknown model, generic value | modelo desconhecido, valor genérico |
 | printer.useSuggested | Use suggested | Usar sugerido |
 | printer.moreSettings | Printer price and lifetime | Preço e vida útil da impressora |
-| spoolman.unset | Spoolman not set | Spoolman não configurado |
-| spoolman.connecting | Connecting… | Conectando… |
-| spoolman.prompt | Allow access in OrcaSlicer | Permita o acesso no OrcaSlicer |
-| spoolman.ok_one | Spoolman · {n} spool | Spoolman · {n} carretel |
-| spoolman.ok_other | Spoolman · {n} spools | Spoolman · {n} carretéis |
-| spoolman.offline | Spoolman offline | Spoolman fora do ar |
-| spoolman.refreshed | Spoolman refreshed | Spoolman atualizado |
-| spoolman.retry | Retry | Tentar de novo |
 
 ### 8.3 Keys — plates and materials
 
@@ -1524,25 +1477,38 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | plate.fromFile | from {file} | de {file} |
 | plate.saved | Saved {date} | Salva em {date} |
 | plate.missingPrice | missing filament price | falta o preço do filamento |
-| match.source.override | Picked | Escolhido |
-| match.source.spooler | Spooler | Spooler |
-| match.source.name | #{id} | #{id} |
-| match.source.notes | Notes | Notas |
 | match.source.preset | Preset price | Preço do perfil |
 | match.source.manual | Typed | Digitado |
 | match.source.none | No price | Sem preço |
-| match.price.spool | spool #{id} | carretel #{id} |
-| match.price.filament | filament | filamento |
+| match.source.list | Chosen from your list | Escolhido da sua lista |
+| match.source.general | General cost | Custo geral |
 | match.price.preset | Orca preset | perfil do Orca |
+| match.price.list | own price | preço próprio |
+| match.price.general | general cost | custo geral |
 | match.price.manual | typed | digitado |
 | match.change | Change | Trocar |
-| match.useAuto | Use automatic match | Usar vínculo automático |
-| picker.search | Search spools | Buscar carretéis |
-| picker.spoolLine | spool #{id} · {left} left · {price}/kg | carretel #{id} · restam {left} · {price}/kg |
-| picker.typePrice | Or type a price per kg | Ou digite o preço por kg |
-| picker.connect | Connect Spoolman to pick a spool. | Conecte o Spoolman para escolher um carretel. |
-| picker.empty | No spool matches “{q}”. | Nenhum carretel encontrado para “{q}”. |
-| picker.noPresetCost | Set a filament cost in the Orca preset, or type a price here. | Defina o custo no perfil de filamento do Orca ou digite um preço aqui. |
+| match.useGeneral | Use the general cost | Usar o custo geral |
+| match.fallbackHint | Orca preset price. Set a general cost or choose a filament. | Preço do perfil do Orca. Defina um custo geral ou escolha um filamento. |
+| picker.search | Search your filaments | Buscar nos seus filamentos |
+| picker.empty | No filament matches “{q}”. | Nenhum filamento encontrado para “{q}”. |
+| filament.general | General cost per kg | Custo geral por kg |
+| filament.generalHelp | For every filament you don't choose from your list, and for the ones there with no price of their own. Empty: the cost in each Orca preset is used. | Para todo filamento que você não escolher da sua lista, e para os de lá sem preço próprio. Vazio: usa-se o custo de cada perfil do Orca. |
+| filament.generalUnset | Not set: Orca preset cost | Não definido: custo do perfil do Orca |
+| filament.list | Your filaments | Seus filamentos |
+| filament.empty | No filaments yet. Add the ones you buy, with their brand and color name, to choose them in each quote. | Nenhum filamento ainda. Adicione os que você compra, com a marca e o nome da cor, para escolhê-los em cada orçamento. |
+| filament.add | Add a filament | Adicionar um filamento |
+| filament.brand | Brand | Marca |
+| filament.name | Color name | Nome da cor |
+| filament.nameHelp | The name the brand sells it under. The ones you added for this brand and material are in the list. | O nome com que a marca o vende. Os que você adicionou para esta marca e material estão na lista. |
+| filament.priceHelpAmount | Optional. Empty uses the general cost, {amount}. | Opcional. Vazio usa o custo geral, {amount}. |
+| filament.needSome | Enter at least a material, a brand or a color name. | Informe pelo menos um material, uma marca ou um nome de cor. |
+| filament.duplicate | This filament is already in your list. | Este filamento já está na sua lista. |
+| filament.toList | Save in my list | Salvar na minha lista |
+| filament.toListHelp | New quotes will use it as it is here. Saved quotes don't change. | Os novos orçamentos vão usá-lo como está aqui. Os salvos não mudam. |
+| filament.quoteOnlyHelp | Only this quote changes. | Só este orçamento muda. |
+| filament.quoteOnly | Only in this quote | Só neste orçamento |
+| filament.choose | Choose a filament | Escolher um filamento |
+| filament.used | Filaments in this quote | Filamentos deste orçamento |
 | import.error.tooBig | That file is {size}, over the 100 MB limit. | O arquivo tem {size} e passa do limite de 100 MB. |
 | import.error.notThreeMf | Pick a sliced .gcode.3mf file. | Escolha um arquivo fatiado .gcode.3mf. |
 | import.error.notSliced | This file has no slice data. In OrcaSlicer use File › Export › Export all sliced file. | Este arquivo não tem dados de fatiamento. No OrcaSlicer use Arquivo › Exportar › Exportar todos os arquivos fatiados. |
@@ -1662,7 +1628,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | price.includeOne | Include at least one plate. | Inclua pelo menos uma placa. |
 | price.fixField | Fix the highlighted field to see a price. | Corrija o campo destacado para ver o preço. |
 | price.engineRange | A number is too large to calculate. Check quantities and prices. | Um número é grande demais para o cálculo. Confira quantidades e preços. |
-| price.materialConflict | Same filament with two prices. Pick one spool. | O mesmo filamento com dois preços. Escolha um carretel. |
+| price.materialConflict | Same filament with two prices. Choose it again under Plates. | O mesmo filamento com dois preços. Escolha-o de novo em Placas. |
 | price.impossibleTitle | No price works on {channel} | Nenhum preço funciona em {channel} |
 | price.impossibleBody | Fees, tax and your target margin add up to 100% or more. Lower the target margin or the channel fees. | Taxas, imposto e margem desejada somam 100% ou mais. Reduza a margem ou as taxas do canal. |
 | price.lowerMargin | Lower target margin | Reduzir a margem |
@@ -1677,7 +1643,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | flag.belowBreakEven | Below break-even on {channel}: each piece loses {amount}. | Abaixo do empate em {channel}: cada peça perde {amount}. |
 | flag.deadZone | Raised to {price}: between {from} and {until} {channel}'s next fee step leaves you less. | Subiu para {price}: entre {from} e {until} a próxima faixa de taxa de {channel} rende menos. |
 | flag.orderBelowBreakEven | The order loses {amount} once setup and order costs are counted. | O pedido perde {amount} quando entram a preparação e os custos do pedido. |
-| flag.filamentShort | Spoolman shows {have} of {filament} left; this quote prints {need}. | O Spoolman mostra {have} de {filament}; este orçamento imprime {need}. |
 | flag.belowMarkup | Markup {markup} is under the {target} you set, after discount or minimum. | O markup de {markup} fica abaixo dos {target} definidos, depois do desconto ou do mínimo. |
 | flag.belowDaily | {name} earns {amount} a day, under the {goal} you expect, after discount or minimum. | {name} rende {amount} por dia, abaixo dos {goal} que você espera, depois do desconto ou do mínimo. |
 | flag.belowTarget | Margin {margin} is under the {target} your markup aims for, after discount or minimum. | A margem de {margin} fica abaixo dos {target} que o seu markup busca, depois do desconto ou do mínimo. |
@@ -1687,7 +1652,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | flag.stale | Based on plates that may be out of date. | Baseado em placas que podem estar desatualizadas. |
 | flag.presetPrices | Filament prices come from Orca presets. | Os preços de filamento vêm dos perfis do Orca. |
 | flag.slotNoPrice | Slot {n} ({preset}) has no price, counted as 0. | O slot {n} ({preset}) está sem preço e conta como 0. |
-| flag.pickSpool | Pick spool | Escolher carretel |
 | flag.notCounted | Not counted yet: {items}. | Ainda não contabilizado: {items}. |
 | flag.set | Set | Definir |
 | flag.channelSkipped | {channel} was skipped: its fees are invalid. | {channel} ficou de fora: as taxas estão inválidas. |
@@ -1816,8 +1780,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | empty.quote.title | No saved quotes | Nenhum orçamento salvo |
 | empty.quote.body | Save a quote from the calculator to send it or reopen it later. | Salve um orçamento na calculadora para enviar ou reabrir depois. |
 | empty.quote.action | Go to calculator | Ir para a calculadora |
-| empty.spool.title | Spoolman not connected | Spoolman não conectado |
-| empty.spool.body | Connect Spoolman to price filament from your real spools. | Conecte o Spoolman para usar o preço dos seus carretéis. |
 
 ### 8.7 Keys — settings, first run, errors, a11y
 
@@ -1827,7 +1789,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | settings.saved | Saved | Salvo |
 | settings.saveFailed | Couldn't save. | Não foi possível salvar. |
 | settings.retry | Retry | Tentar de novo |
-| settings.group.spoolman | Spoolman | Spoolman |
 | settings.group.costs | Costs | Custos |
 | settings.group.pricing | Pricing | Preço |
 | settings.group.channels | Sales channels | Canais de venda |
@@ -1836,6 +1797,7 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | settings.group.language | Language and currency | Idioma e moeda |
 | settings.group.about | About | Sobre |
 | settings.costsHelp | Every new quote starts from these values. | Todo orçamento novo começa com estes valores. |
+| settings.costs.filamentHelp | What a kg of filament costs you. Set one general cost, and add the filaments you buy to choose them in each quote. The quote keeps the one you used, so you can buy the same for the next order. | Quanto custa para você um kg de filamento. Defina um custo geral e adicione os filamentos que você compra para escolhê-los em cada orçamento. O orçamento guarda o que você usou, para comprar o mesmo no próximo pedido. |
 | settings.costs.power | Electricity | Eletricidade |
 | settings.costs.powerHelp | What the printer uses while it prints: its average power × print time × the price per kWh on your bill. Set the power of each printer on the {page} page. | O que a impressora consome enquanto imprime: potência média × tempo de impressão × o preço do kWh da sua conta de luz. A potência de cada impressora fica na página {page}. |
 | settings.costs.perHour | Cost per print hour | Custo por hora de impressão |
@@ -1845,22 +1807,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | settings.costs.laborHelp | Your own time, not the printer's: removing, cleaning and packing each plate, and preparing the order. It is charged at your hourly rate. | O seu tempo, não o da impressora: retirar, limpar e embalar cada placa, e preparar o pedido. É cobrado pelo valor da sua hora. |
 | settings.costs.failuresHelp | Prints that fail and have to be done again. This percentage is added to the filament, electricity, printer wear, maintenance and overhead. | Impressões que falham e precisam ser refeitas. Esta porcentagem é somada ao filamento, à eletricidade, ao desgaste da impressora, à manutenção e aos custos de estrutura. |
 | settings.costs.shippingHelp | What it costs to get the order to the customer. Every new quote starts with the option you choose here, and you can change it in that quote. | O que custa levar o pedido até o cliente. Todo orçamento novo começa com a opção escolhida aqui, e você pode mudá-la naquele orçamento. |
-| spoolman.url | Spoolman address | Endereço do Spoolman |
-| spoolman.test | Test connection | Testar conexão |
-| spoolman.testing | Testing… | Testando… |
-| spoolman.connected | Connected. {spools} spools, {filaments} filaments, currency {currency}. | Conectado. {spools} carretéis, {filaments} filamentos, moeda {currency}. |
-| spoolman.spoolerHint | Spooler uses {url}. | O Spooler usa {url}. |
-| spoolman.useIt | Use it | Usar |
-| spoolman.promptPending | OrcaSlicer is asking for permission to reach {host}. Allow it in the dialog. | O OrcaSlicer está pedindo permissão para acessar {host}. Permita na janela. |
-| spoolman.offlineAlert | Spoolman isn't responding. Filament uses Orca preset prices until it's back. | O Spoolman não responde. O filamento usa o preço dos perfis do Orca até ele voltar. |
-| spoolman.error.scheme | Start the address with http:// or https://. | Comece o endereço com http:// ou https://. |
-| spoolman.error.bad_url | That address isn't valid. | Esse endereço não é válido. |
-| spoolman.error.timeout | Spoolman took too long to answer. | O Spoolman demorou demais para responder. |
-| spoolman.error.unreachable | Can't reach Spoolman at that address. | Não foi possível acessar o Spoolman nesse endereço. |
-| spoolman.error.http | Spoolman answered with error {status}. | O Spoolman respondeu com erro {status}. |
-| spoolman.error.bad_json | That address answered, but it isn't Spoolman. | O endereço respondeu, mas não é o Spoolman. |
-| spoolman.error.denied | OrcaSlicer didn't allow access to this address. Try again and choose Yes when OrcaSlicer asks. | O OrcaSlicer não permitiu o acesso a este endereço. Tente de novo e escolha Sim quando o OrcaSlicer perguntar. |
-| spoolman.error.unknown | Spoolman failed: {detail} | Falha no Spoolman: {detail} |
 | start.productHelp | Everything on the plate enters as one product, with one price. A plate with a single part, even in several copies, enters as a loose part. | Tudo o que está na placa entra como um só produto, com um só preço. Uma placa com uma única parte, mesmo em várias cópias, entra como parte avulsa. |
 | start.partsHelp | Each part enters on its own row, with its price and the number of pieces on the plates. You can join them into a product later. | Cada parte entra em sua própria linha, com seu preço e a quantidade de peças que há nas placas. Depois você pode juntá-las em um produto. |
 | start.emptyHelp | The quote starts empty. The parts are listed below it, under "{list}", and you add the ones you want or build products with them. | O orçamento começa vazio. As partes aparecem abaixo dele, em "{list}", e você adiciona as que quiser ou monta produtos com elas. |
@@ -1958,7 +1904,6 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | sheet.validityHelp | 0 hides the date. | 0 esconde a data. |
 | sheet.nextNo | Next quote number | Próximo número de orçamento |
 | currency.label | Currency | Moeda |
-| currency.fromSpoolman | {currency} from Spoolman | {currency} do Spoolman |
 | currency.invalid | Use a 3-letter currency code, like USD or BRL. | Use o código de 3 letras da moeda, como USD ou BRL. |
 | currency.mismatch | Defaults were entered in {old}. Check money values. | Os padrões foram definidos em {old}. Confira os valores. |
 | currency.fine | They're fine | Estão certos |
@@ -1967,12 +1912,9 @@ via `Intl.PluralRules` with `_one` / `_other` suffixed keys. `i18n.ts` exports `
 | about.resetConfirm | Click again to reset | Clique de novo para restaurar |
 | about.resetDone | Settings reset | Ajustes restaurados |
 | setup.title | Set up once | Configure uma vez |
-| setup.filament | Filament prices | Preço do filamento |
+| setup.filament | Filament cost | Custo do filamento |
+| setup.filamentHelp | What you usually pay for a kg. Later you can add each filament with its own price, in Settings › Costs. | O que você costuma pagar por um kg. Depois você pode adicionar cada filamento com seu preço, em Ajustes › Custos. |
 | setup.permission | When you enabled the plugin, OrcaSlicer granted it read access to its temporary slicing folder. That's how plate times and grams arrive. Nothing leaves your computer. | Ao ativar o plugin, o OrcaSlicer liberou a leitura da pasta temporária de fatiamento. É assim que chegam o tempo e os gramas de cada placa. Nada sai do seu computador. |
-| setup.spoolerFound | Spooler uses Spoolman at {url}. | O Spooler usa o Spoolman em {url}. |
-| setup.useSpoolman | Use this Spoolman | Usar este Spoolman |
-| setup.connect | Connect | Conectar |
-| setup.skip | Skip, use preset prices | Pular e usar o preço dos perfis |
 | setup.energy | Energy price | Preço da energia |
 | setup.time | Your time | Seu tempo |
 | setup.done | Done | Concluir |
@@ -2004,7 +1946,7 @@ Quote-engine problem codes map to field errors (`path` prefix → field): `not_i
 `price.materialConflict`; `engine_range` → `price.engineRange`; `overflow` (path `quantity`) →
 `price.overflow` + `field.error.max` on Quantity. Channel problems: `margin_impossible` →
 `price.impossibleTitle/Body`; `search_bound_exceeded` → `price.searchBound`; `channel_invalid` →
-`price.channelInvalid`; `overflow` → `price.overflow`. Host Spoolman error codes → `spoolman.error.*` (unknown → `.unknown`).
+`price.channelInvalid`; `overflow` → `price.overflow`.
 
 ---
 
@@ -2019,7 +1961,7 @@ charged to the customer, volume-discount note, the customer's tax, total, custom
 
 **Never on the customer sheet:** any cost line (filament, energy, wear, maintenance, failures, labor, fixed,
 extras cost, setup), unit cost, fees, the channel's tax, net, profit, margin, break-even, dead zones, channel name,
-spool/filament ids or prices, grams, print time, printer, absorbed shipping. T4.7 builds the sheet from an
+filament brands, ids or prices, grams, print time, printer, absorbed shipping. T4.7 builds the sheet from an
 explicit whitelist object (`SheetModel`), never by hiding fields of the internal result with CSS.
 
 ### 9.2 Layout (A4 and Letter, 720px on screen)
@@ -2063,7 +2005,7 @@ explicit whitelist object (`SheetModel`), never by hiding fields of the internal
 - Print CSS (`@media print`): hide everything except `.quote-sheet`; `@page { margin: 16mm }`; no backgrounds
   except the total border; black text `#000` except the total; font = host font; 11pt body.
 - Save HTML: `quoteExport.ts` renders the same `SheetModel` into a standalone HTML string (inline `<style>`, no
-  scripts, all text HTML-escaped — Spoolman and preset strings are untrusted) and calls `export_file {name:
+  scripts, all text HTML-escaped — preset and part names are untrusted) and calls `export_file {name:
   "quote-0042.html", text}`. Toast `export.saved` with the returned path + "Copy path" (Clipboard API with
   `document.execCommand("copy")` fallback). The page never opens the file (spike §8: `window.open` replaces the tab).
 - The host serializes quote-number reservations and writes the next unused number to `quote-number.json`
@@ -2133,18 +2075,18 @@ other tasks request changes through the lead, except the reserved regions below.
 | `theme.css` | T4.2 | tokens §4, base classes §4.5, print hiding hook `.app-chrome` |
 | `i18n.ts` | T4.2 | all keys §8; reserved regions `// region T4.3` … `// region T4.7` inside both `en` and `ptBR` objects for keys a task discovers it needs |
 | `format.ts` | T4.2 | `money`, `wholeMoney` ("Hide decimals"), `moneyPlain` (field text), `perUnit`, `percent`, `duration`, `grams`, `watts`, `date`, `quoteNo`, `count` per §8.1 |
-| `bridge.ts`, `mock/fixtures.ts`, `mock/scenarios.ts` | T4.2 | mock host with every `?state=` from §6 (`ok`, `loading`, `hostError`, `empty`, `stale`, `noSpoolman`, `offline`, `unmatched`, `impossible`, `savedQuote`, `firstRun`, `narrow` = ok data, `unknown` = one plate with `seconds: null` and one slot with
+| `bridge.ts`, `mock/fixtures.ts`, `mock/scenarios.ts` | T4.2 | mock host with every `?state=` from §6 (`ok`, `loading`, `hostError`, `empty`, `stale`, `presetPrices`, `unmatched`, `impossible`, `savedQuote`, `firstRun`, `narrow` = ok data, `unknown` = one plate with `seconds: null` and one slot with
 `grams: null` as from Bambu-vendor G-code, `imported` = plates with `source: "file"`; mock `import_sliced` errors
 by file name: `plain.3mf` → `no_slice_info`, `x.zip` → `not_zip`) plus `?theme=dark|light` and `?lang=` |
 | `state/types.ts`, `state/store.ts`, `state/derive.ts`, `state/toast.ts` | T4.2 | §5.1; store actions region `// region T4.x actions` per task for small additions |
 | `App.vue`, `views/CalculatorView.vue` | T4.2 | shell, grid §3, view switch, skip link, live region, PriceBar placement, preview sub-state switch |
 | `components/base/*` (`Icon.vue`, `icons.ts`, `NumberField.vue`, `MoneyField.vue`, `PercentField.vue`, `Stepper.vue`, `Section.vue`, `Segmented.vue`, `Badge.vue`, `InlineAlert.vue`, `ToastHost.vue`, `EmptyState.vue`, `Popover.vue`, `ResetButton.vue`) | T4.2 | §5.2 |
 | Stub files for every component below (typed props, `<div data-stub>` body) | T4.2 | so imports resolve; owners replace the body. T4.9 fails any remaining `data-stub` |
-| `components/plates/PlateList.vue`, `PlateCard.vue`, `FilamentChip.vue`, `MaterialRow.vue`, `SpoolPicker.vue`, `ImportButton.vue` | T4.3 | |
-| `components/AppHeader.vue`, `PrinterChip.vue`, `SpoolmanStatus.vue` | T4.4 | |
-| `components/costs/MachineSection.vue`, `LaborSection.vue`, `ExtrasSection.vue`, `ExtrasEditor.vue`, `ShippingSection.vue`, `SalesSection.vue` | T4.4 | |
+| `components/plates/PlateList.vue`, `PlateCard.vue`, `FilamentChip.vue`, `MaterialRow.vue`, `FilamentPicker.vue`, `ImportButton.vue` | T4.3 | |
+| `components/AppHeader.vue`, `PrinterChip.vue` | T4.4 | |
+| `components/costs/FilamentSection.vue`, `MachineSection.vue`, `LaborSection.vue`, `ExtrasSection.vue`, `ExtrasEditor.vue`, `ShippingSection.vue`, `SalesSection.vue` | T4.4 | |
 | `components/price/PricePanel.vue`, `OrderControls.vue`, `ChannelSelect.vue`, `PriceFlags.vue`, `BreakdownBars.vue`, `ChannelComparison.vue`, `BatchTable.vue`, `DiscountTierEditor.vue`, `PriceBar.vue` | T4.5 | `DiscountTierEditor` is reused by T4.6 |
-| `views/SettingsView.vue`, `components/settings/SpoolmanSettings.vue`, `CostDefaults.vue`, `PricingDefaults.vue`, `ChannelEditor.vue`, `ChannelDialog.vue`, `ChannelTierRows.vue`, `PrinterProfiles.vue`, `ExtrasCatalog.vue`, `SheetSettings.vue`, `LanguageCurrency.vue`, `AboutSettings.vue`, `components/FirstRunChecklist.vue` | T4.6 | |
+| `views/SettingsView.vue`, `components/settings/CostDefaults.vue`, `FilamentList.vue`, `FilamentDialog.vue`, `PricingDefaults.vue`, `ChannelEditor.vue`, `ChannelDialog.vue`, `ChannelTierRows.vue`, `PrinterProfiles.vue`, `ExtrasCatalog.vue`, `SheetSettings.vue`, `LanguageCurrency.vue`, `AboutSettings.vue`, `components/FirstRunChecklist.vue` | T4.6 | |
 | `views/QuotesView.vue`, `components/quotes/QuoteActions.vue`, `QuotePreview.vue`, `QuoteSheet.vue`, `quoteExport.ts` (SheetModel, HTML, CSV) | T4.7 | `quoteExport.ts` gets vitest tests (CSV quoting, injection guard, largest-remainder split) |
 | Motion tokens and transitions | T4.8 | edits `theme.css` motion section only, plus component `<style>` transition lines |
 
@@ -2165,7 +2107,7 @@ pt-BR, keyboard only for one full pass.
 - [ ] Every collapsed section header shows its cost summary; no section needs opening to audit the price.
 
 **States** (each reachable via `?state=`)
-- [ ] loading, hostError, empty (no project + nothing sliced), stale, noSpoolman, offline, unmatched, impossible, savedQuote, firstRun render as §6, including the price-panel sentence. No `0`, `NaN`, `undefined`, `null` or empty price anywhere.
+- [ ] loading, hostError, empty (no project + nothing sliced), stale, presetPrices, unmatched, impossible, savedQuote, firstRun render as §6, including the price-panel sentence. No `0`, `NaN`, `undefined`, `null` or empty price anywhere.
 - [ ] Unmatched / not-counted inputs are named in PriceFlags; export replaced by the reason line, no disabled buttons.
 - [ ] Impossible margin shows the sentence and the two actions; comparison still lists working channels.
 
@@ -2191,7 +2133,7 @@ pt-BR, keyboard only for one full pass.
 
 **Keyboard and screen reader**
 - [ ] Skip link first; focus order §7.7; Escape closes every popover and returns focus.
-- [ ] Segmented controls use arrows; listbox in SpoolPicker uses arrows/Enter/Home/End.
+- [ ] Segmented controls use arrows; listbox in FilamentPicker uses arrows/Enter/Home/End.
 - [ ] Live region announces price changes once per settle (VoiceOver check), not per keystroke.
 - [ ] All icon buttons have labels; badges are text; colour is never the only signal.
 
@@ -2234,10 +2176,7 @@ pt-BR, keyboard only for one full pass.
    `material`, plate `seconds` (nullable), `shape` (the id of its picture), `stale`, `name`, `slicedAt` (ISO, set by the
    host at capture), `source`, `fileName`. T3.4/T5.1 must emit it; for Bambu presets `printerModel` must come
    from presets on the UI thread (the config block is beyond the 4 KB head, spike §4).
-5. **Spoolman errors**: host returns a code (`scheme`, `bad_url`, `timeout`, `unreachable`, `http_<status>`,
-   `bad_json`, `denied`) not prose, so copy can be localised.
-6. **Manual price per kg** is a UI-layer rule (`manualPrices`, source `manual`) applied after `matchSlot`; `match.ts`
-   has no such source. Fine as-is; flag if T2.6 wants it in the engine.
+6. **The price of a slot** is a UI-layer rule (`priceSlot` in `state/filaments.ts`): the engine only gets the key and the price.
 7. **Printer profile** stores price and lifetime with the watts (depreciation is per machine); the plan only named
    watts.
 8. **No marketplace presets (owner decision).** The UI seeds one "Direct" channel itself and never calls

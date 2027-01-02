@@ -41,7 +41,7 @@ describe("reopening reproduces the saved price", () => {
     }
   });
   test("a quote saved on one channel keeps that channel's fees when the channel is edited afterwards", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     S.store.status = "ready";
     S.resetDraft();
     S.patchDraft({ channelId: "store" });
@@ -68,8 +68,7 @@ describe("reopening reproduces the saved price", () => {
     for (const code of ["JPY", "KWD"]) {
       S.store.draft = { ...S.store.draft, currency: null, frozenPlates: null };
       S.store.settings = { ...S.store.settings, currency: code };
-      S.store.spoolman = { ...S.store.spoolman, data: { ...S.store.spoolman.data, currency: null } };
-      drift();
+        drift();
       openQuote(q.id);
       expect(S.currency.value, code).toBe("USD");
       expect(price(), code).toBe(q.summary.price);

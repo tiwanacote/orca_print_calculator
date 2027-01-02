@@ -1,4 +1,4 @@
-"""Orca-free logic: G-code and slice-info parsing, Spoolman client, storage.
+"""Orca-free logic: G-code and slice-info parsing, storage.
 
 Standard library only. Nothing here imports `orca`, so it runs under plain unittest.
 Layout facts come from docs/spike.md.
@@ -12,17 +12,12 @@ import json
 import math
 import os
 import re
-import socket
 import struct
 import tempfile
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
-import http.client
 from pathlib import Path
 
 try:  # the store's sidecar lock: fcntl on macOS and Linux, msvcrt on Windows
@@ -35,15 +30,10 @@ HEAD_BYTES = 4096
 HEAD_CAP = 512 * 1024
 TAIL_BYTES = 192 * 1024
 SLICE_INFO_CAP = 5 * 1024 * 1024
-SPOOLMAN_MAX_BYTES = 20 * 1024 * 1024
 JSON_FILE_CAP = 5 * 1024 * 1024
 # settings.json / quotes.json: a file the plugin wrote must never look oversized to the plugin.
 STORE_SAVE_CAP = 16 * 1024 * 1024
 STORE_LOAD_CAP = 2 * STORE_SAVE_CAP
-SPOOLMAN_TIMEOUT = 5     # per socket operation
-SPOOLMAN_DEADLINE = 15   # whole fetch (all requests and reads); worst case deadline + one timeout
-PROBE_TIMEOUT = 2        # UI-thread probe that lets Orca show its network prompt
-PROBE_DEADLINE = 3
 ZIP_ENTRY_CAP = 10000    # a sliced 3mf holds tens of entries
 ZIP_CD_CAP = 4 * 1024 * 1024
 clock = time.monotonic   # replaced in tests
@@ -493,320 +483,6 @@ def _project_fields(box):
     }
 
 
-# ------------------------------------------------------------ Spoolman (T3.2)
-
-def normalize_base_url(text):
-    """User text -> `scheme://host[:port][/prefix]`. Raises ValueError(code): empty, invalid,
-    scheme, credentials, host, port."""
-    text = (text or "").strip() if isinstance(text, str) else ""
-    if not text:
-        raise ValueError("empty")
-    if re.search(r"[\s\x00-\x1f\x7f]", text):
-        raise ValueError("invalid")
-    if "://" not in text:
-        text = "http://" + text  # "localhost:7912" is the common way to type it
-    parts = urllib.parse.urlsplit(text)
-    if parts.scheme.lower() not in ("http", "https"):
-        raise ValueError("scheme")
-    if "@" in parts.netloc or parts.username is not None or parts.password is not None:
-        raise ValueError("credentials")
-    try:
-        port = parts.port
-    except ValueError as exc:
-        raise ValueError("port") from exc
-    host = parts.hostname
-    if not host:
-        raise ValueError("host")
-    netloc = "[%s]" % host if ":" in host else host
-    if port is not None:
-        netloc += ":%d" % port
-    path = re.sub(r"/api/v1/?$", "", parts.path.rstrip("/"), flags=re.I).rstrip("/")
-    return "%s://%s%s" % (parts.scheme.lower(), netloc, path)
-
-
-def _map_fetch_error(exc):
-    if isinstance(exc, CoreError):
-        return exc
-    if isinstance(exc, urllib.error.HTTPError):
-        return CoreError("http_%d" % exc.code, str(exc.reason))
-    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
-    if isinstance(reason, PermissionError):
-        return CoreError("denied", str(reason))
-    if isinstance(reason, (TimeoutError, socket.timeout)):
-        return CoreError("timeout", str(reason))
-    if isinstance(exc, (json.JSONDecodeError, UnicodeDecodeError, RecursionError)):
-        return CoreError("bad_json", str(exc))
-    return CoreError("unreachable", str(reason))
-
-
-def _origin(url):
-    parts = urllib.parse.urlsplit(url)
-    scheme = parts.scheme.lower()
-    try:
-        port = parts.port or {"http": 80, "https": 443}.get(scheme)
-    except ValueError:
-        port = -1
-    return scheme, (parts.hostname or "").lower(), port
-
-
-class _SameOriginRedirect(urllib.request.HTTPRedirectHandler):
-    """Follow a redirect only when scheme, host and port all stay the same: no cross-host GET, no
-    https->http downgrade, no ftp/file hop. Checked before the new request is made."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if _origin(newurl) != _origin(req.full_url):
-            raise CoreError("redirected", "")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-    def http_error_302(self, req, fp, code, msg, headers):
-        # urllib refuses file:// etc. with its own HTTPError before redirect_request; keep one code for all.
-        new = headers.get("location") or headers.get("uri")
-        if new is not None and _origin(urllib.parse.urljoin(req.full_url, new)) != _origin(req.full_url):
-            fp.close()
-            raise CoreError("redirected", "")
-        return super().http_error_302(req, fp, code, msg, headers)
-
-    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
-
-
-open_url = urllib.request.build_opener(_SameOriginRedirect).open
-
-
-def _read_capped(resp, cap, end):
-    """Read in chunks until EOF, the size cap or the deadline. `read1` returns after one socket read,
-    so a trickling server cannot hold a single call past one per-op timeout."""
-    read = getattr(resp, "read1", None) or resp.read
-    buf = bytearray()
-    while True:
-        if clock() > end:
-            raise CoreError("timeout", "deadline")
-        chunk = read(64 * 1024)
-        if not chunk:
-            return bytes(buf)
-        buf += chunk
-        if len(buf) > cap:
-            raise CoreError("too_large", "response")
-
-
-def _get_json(base, path, opener, timeout, end):
-    url = base + path
-    try:
-        left = end - clock()
-        if left <= 0:
-            raise CoreError("timeout", "deadline")
-        with opener(urllib.request.Request(url, headers={"Accept": "application/json"}),
-                    timeout=min(timeout, left)) as resp:
-            final = resp.geturl() if hasattr(resp, "geturl") else url
-            raw = _read_capped(resp, SPOOLMAN_MAX_BYTES, end)
-        if _origin(final) != _origin(url):  # second line of defence for openers without the handler
-            raise CoreError("redirected", "")
-        return json.loads(raw.decode("utf-8"))
-    except (CoreError, urllib.error.URLError, OSError, http.client.HTTPException,
-            ValueError, RecursionError) as exc:
-        raise _map_fetch_error(exc) from exc
-
-
-def _text(value, limit):
-    return value[:limit] if isinstance(value, str) else None
-
-
-def _money(value):
-    """Finite non-negative number or None. Bools are not numbers."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value) if math.isfinite(value) and value >= 0 else None
-
-
-def _row_id(row):
-    value = row.get("id")
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
-ORCA_PRESET_FIELD = "orca_filament_preset"  # Spoolman extra field Spooler and U1 Control write: the Orca preset it fits
-
-
-def _extra_text(row, key):
-    """A Spoolman extra field as text. Extra values are JSON-encoded (`"\\"Generic PLA\\""`); blank or bad -> None."""
-    extra = row.get("extra")
-    value = extra.get(key) if isinstance(extra, dict) else None
-    if isinstance(value, str) and value.startswith('"'):
-        try:
-            value = json.loads(value)
-        except ValueError:
-            return None
-    return (value.strip()[:200] or None) if isinstance(value, str) else None
-
-
-def _filament_row(row):
-    if not isinstance(row, dict) or _row_id(row) is None:
-        return None
-    vendor = row.get("vendor")
-    color = row.get("color_hex")
-    return {
-        "id": row["id"],
-        "name": _text(row.get("name"), 200),
-        "vendor": _text(vendor.get("name"), 200) if isinstance(vendor, dict) else None,
-        "material": _text(row.get("material"), 100),
-        "price": _money(row.get("price")),
-        "weight": _money(row.get("weight")),
-        "color_hex": color[:6] if isinstance(color, str) and re.fullmatch(r"[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?", color) else None,  # RGBA: alpha dropped
-        "orca_preset": _extra_text(row, ORCA_PRESET_FIELD),
-    }
-
-
-def _spool_row(row):
-    if not isinstance(row, dict) or _row_id(row) is None:
-        return None
-    nested = row.get("filament")
-    filament_id = row.get("filament_id")
-    if filament_id is None and isinstance(nested, dict):
-        filament_id = nested.get("id")
-    if isinstance(filament_id, bool) or not isinstance(filament_id, int):
-        return None
-    return {
-        "id": row["id"],
-        "filament_id": filament_id,
-        "price": _money(row.get("price")),
-        "initial_weight": _money(row.get("initial_weight")),
-        "remaining_weight": _money(row.get("remaining_weight")),
-        "archived": row.get("archived") is True,
-        "last_used": _text(row.get("last_used"), 64),
-        "orca_preset": _extra_text(row, ORCA_PRESET_FIELD),
-    }
-
-
-def _rows(payload, convert, path):
-    if not isinstance(payload, list):
-        raise CoreError("bad_json", "%s: list expected" % path)
-    good = [r for r in map(convert, payload) if r is not None]
-    skipped = len(payload) - len(good)
-    distinct = len({r["id"] for r in good})
-    if len(good) != distinct:
-        # Only an active spool supersedes its archived copies. Keep surviving rows in input order.
-        active = {r["id"] for r in good if not r.get("archived")}
-        good = [r for r in good if not r.get("archived") or r["id"] not in active]
-        if len(good) != distinct:
-            raise CoreError("bad_json", "%s: duplicate id" % path)
-    return good, skipped
-
-
-def _currency(base, opener, timeout, end):
-    """Spoolman stores the code JSON-encoded (`"\\"BRL\\""`). Unset or invalid -> None."""
-    try:
-        payload = _get_json(base, "/api/v1/setting/currency", opener, timeout, end)
-    except CoreError as exc:
-        if exc.code == "http_404":
-            return None
-        raise
-    if not isinstance(payload, dict) or payload.get("is_set") is False:
-        return None
-    value = payload.get("value")
-    if isinstance(value, str) and value.startswith('"'):
-        try:
-            value = json.loads(value)
-        except ValueError:
-            return None
-    if isinstance(value, str) and re.fullmatch(r"[A-Za-z]{3}", value.strip()):
-        return value.strip().upper()
-    return None
-
-
-def _base(base_url):
-    try:
-        return normalize_base_url(base_url)
-    except ValueError as exc:
-        raise CoreError("bad_url", str(exc)) from exc
-
-
-def spoolman_probe(base_url, opener=None):
-    """One short `/api/v1/info` GET. Run on Orca's UI thread so its network prompt can appear;
-    bounded by PROBE_DEADLINE (+ one PROBE_TIMEOUT). Raises CoreError."""
-    _get_json(_base(base_url), "/api/v1/info", opener or open_url, PROBE_TIMEOUT, clock() + PROBE_DEADLINE)
-
-
-def spoolman_fetch(base_url, opener=None, timeout=SPOOLMAN_TIMEOUT, deadline=SPOOLMAN_DEADLINE):
-    """Read-only GETs against Spoolman. Malformed rows are skipped and counted.
-    Ambiguous spool or filament IDs reject the whole fetch with CoreError("bad_json").
-    One `deadline` (seconds) covers every request and read; redirects leaving the origin are refused
-    before they are followed (code `redirected`)."""
-    base = _base(base_url)
-    opener = opener or open_url
-    end = clock() + deadline
-    info = _get_json(base, "/api/v1/info", opener, timeout, end)
-    currency = _currency(base, opener, timeout, end)
-    filaments, bad_f = _rows(_get_json(base, "/api/v1/filament", opener, timeout, end),
-                             _filament_row, "filament")
-    # Archived spools too (flagged `archived`): a slot's picked spool that was archived is kept, a deleted one is dropped.
-    spools, bad_s = _rows(_get_json(base, "/api/v1/spool?allow_archived=true", opener, timeout, end),
-                          _spool_row, "spool")
-    version = info.get("version") if isinstance(info, dict) else None
-    return {"currency": currency, "version": _text(version, 50), "filaments": filaments,
-            "spools": spools, "skipped": bad_f + bad_s}
-
-
-# ------------------------------------------------------ Spooler files (T3.2)
-
-def _read_small_json(path):
-    """Parsed dict, or None for a missing, large or broken file. A refused read (PermissionError) is raised."""
-    try:
-        if path.stat().st_size > JSON_FILE_CAP:
-            return None
-        data = json.loads(path.read_text("utf-8"))
-    except PermissionError:
-        raise
-    except (OSError, ValueError, RecursionError):  # RecursionError: nesting bomb
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def _invert_profiles(profiles, section="filaments"):
-    """profiles.json `filaments` or `spools` ({"<id>": {"<printer>": "<preset>"}}) -> {preset: id}, by full
-    preset name and by its last path segment."""
-    out = {}
-    filaments = profiles.get(section) if profiles else None
-    if not isinstance(filaments, dict):
-        return out
-    for key, printers in filaments.items():
-        if not (isinstance(key, str) and key.isdecimal() and isinstance(printers, dict)):
-            continue
-        for value in printers.values():
-            if isinstance(value, str) and value:
-                out.setdefault(value, int(key))
-                out.setdefault(value.rsplit("/", 1)[-1], int(key))
-    return out
-
-
-# Any one of these in <data folder>/spooler/ means Spooler runs in this OrcaSlicer: presence.json and spooler.log are
-# written on every load, the other two once it is set up (a Bambu Lab spool source or no Spoolman yet writes no URL).
-SPOOLER_FILES = ("presence.json", "spooler.log", "spooler_settings.json", "profiles.json")
-
-
-def read_spooler_files(datadir):
-    """Spooler plugin data -> {detected, spoolman_url, preset_to_filament, preset_to_spool}. Never raises.
-    `preset_to_spool` comes from profiles.json `spools` (Spooler's presets per spool), which win over the filament's.
-    A refused read adds `read_error: "denied"` (detected: the caller only reads when the mesh sees Spooler running).
-    OrcaSlicer 2.5.3 allows plugins its whole data folder (PluginAuditManager::install_hook), so no grant is asked."""
-    result = {"detected": False, "spoolman_url": None, "preset_to_filament": {}, "preset_to_spool": {}}
-    try:
-        root = Path(datadir) / "spooler"
-        if not any((root / name).is_file() for name in SPOOLER_FILES):
-            return result
-        profiles = _read_small_json(root / "profiles.json")
-        mapping = _invert_profiles(profiles)
-        spools = _invert_profiles(profiles, "spools")
-        settings = _read_small_json(root / "spooler_settings.json") or {}
-        try:
-            url = normalize_base_url(settings.get("spoolman_url"))
-        except ValueError:
-            url = None
-    except PermissionError:
-        return {**result, "detected": True, "read_error": "denied"}
-    except (OSError, TypeError, ValueError):
-        return result
-    return {"detected": True, "spoolman_url": url, "preset_to_filament": mapping,
-            "preset_to_spool": spools}
-
-
 # -------------------------------------------------------------- storage (T3.3)
 
 def deny_listed(path):
@@ -1009,12 +685,6 @@ def _merge_rows(base, mine, disk):
 
 
 def merge_settings(base, mine, disk):
-    out = _merge_settings(base, mine, disk)
-    _picks_follow_server(base, mine, disk, out)
-    return out
-
-
-def _merge_settings(base, mine, disk):
     """Three-way merge: what this window changed since it last read (`base`) wins, everything else comes from disk.
     Lists of rows with an id (channels, catalog extras) merge row by row; other lists are one value. A raised next
     quote number never goes below the other window's."""
@@ -1028,63 +698,13 @@ def _merge_settings(base, mine, disk):
             if k in base and base[k] == disk.get(k):
                 out.pop(k, None)  # removed here, unchanged there
         elif isinstance(mine[k], dict) and isinstance(base.get(k), dict) and isinstance(disk.get(k), dict):
-            out[k] = _merge_settings(base[k], mine[k], disk[k])
+            out[k] = merge_settings(base[k], mine[k], disk[k])
         elif mine[k] != base.get(k, _MISSING):
             out[k] = _merge_rows(base.get(k), mine[k], disk[k]) if _id_rows(mine[k]) and _id_rows(disk.get(k)) else mine[k]
     mine_no, disk_no = _next_no(mine), _next_no(disk)
     if mine_no is not None and disk_no is not None and mine_no > (_next_no(base) or 0) and isinstance(out.get("sheet"), dict):  # raised here
         out["sheet"] = {**out["sheet"], "nextNo": max(mine_no, disk_no)}
     return out
-
-
-_PICKS = ("slotSpools", "slotOverrides")
-
-
-def _server(doc):
-    """The Spoolman server a settings document's spool picks belong to (its address, else the one a cleared address
-    remembers), written one way: the page's serverOf. None: no server known."""
-    sm = doc.get("spoolman") if isinstance(doc, dict) else None
-    if not isinstance(sm, dict):
-        return None
-    url = sm.get("url") if isinstance(sm.get("url"), str) and sm.get("url").strip() else sm.get("picksUrl")
-    if not isinstance(url, str) or not url.strip():
-        return None
-    try:
-        return re.sub(r"^(http://[^/]+):80(?=/|$)|^(https://[^/]+):443(?=/|$)", r"\1\2", normalize_base_url(url))
-    except ValueError:
-        return re.sub(r"/api/v1/*$", "", url.strip().rstrip("/"), flags=re.I).rstrip("/").lower()
-
-
-def _picks_follow_server(base, mine, disk, out):
-    """Spool and filament ids belong to one Spoolman, so picks never merge across a server switch: a window that switched
-    keeps exactly its own (cleared) picks, and a window that did not switch loses its pick edits to the window that did.
-    The address goes with the picks, so they never end up under another server's address."""
-    if not isinstance(base, dict) or not base or not isinstance(disk, dict):
-        return
-    was = _server(base)
-    now_mine, now_disk = _server(mine), _server(disk)
-    if now_mine == now_disk:  # no switch, or both windows moved to the same server: rows merge as usual
-        return
-    # no server yet and only one window picked one: nothing to switch away from (the page keeps picks then too). Two
-    # windows that each picked a different server from none are a switch: this save's picks stay with its server.
-    if was is None and (now_mine is None or now_disk is None):
-        return
-    # a forgotten server (Reset all settings: no url, no picksUrl) is a switch too, so its cleared picks win
-    if now_mine != was:
-        side = mine
-    elif now_disk != was:
-        side = disk
-    else:
-        return
-    for k in _PICKS:
-        if k in side:
-            out[k] = side[k]
-        else:
-            out.pop(k, None)
-    sm = side.get("spoolman")
-    if isinstance(out.get("spoolman"), dict) and isinstance(sm, dict):
-        keep = {k: v for k, v in out["spoolman"].items() if k not in ("url", "picksUrl")}
-        out["spoolman"] = {**keep, **{k: sm[k] for k in ("url", "picksUrl") if k in sm}}
 
 
 def _next_no(doc):

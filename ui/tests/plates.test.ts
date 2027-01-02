@@ -9,7 +9,6 @@ import { store } from "../src/state/store";
 import { clearToasts, toastList as toasts } from "@orca-plugins/ui-foundation/src/components/toast";
 import { setLocale } from "../src/i18n";
 import { buildScenario, type ScenarioName } from "../src/mock/scenarios";
-import { spoolman } from "../src/mock/fixtures";
 import PlateList from "../src/components/plates/PlateList.vue";
 import PlateNotices from "../src/components/plates/PlateNotices.vue";
 import AppHeader from "../src/components/AppHeader.vue";
@@ -23,7 +22,7 @@ let app: App | null = null;
 let root: HTMLElement;
 const flush = async () => { for (let i = 0; i < 5; i++) { await nextTick(); await Promise.resolve(); } };
 
-function seed(name: ScenarioName, sm = true): void {
+function seed(name: ScenarioName): void {
   const { state } = buildScenario(name);
   store.host = state.host;
   store.plates = state.plates;
@@ -31,8 +30,6 @@ function seed(name: ScenarioName, sm = true): void {
   store.settings = state.settings!;
   store.draft = newDraft(state.settings!);
   store.quotes = [];
-  store.spooler = state.spooler;
-  store.spoolman = sm ? { state: "ok", data: spoolman(), error: null } : { state: "unset", data: { currency: "BRL", filaments: [], spools: [] }, error: null };
 }
 const mount = async (c: unknown, props: Record<string, unknown> = {}) => { app = createApp({ render: () => h(c as never, props) }); app.mount(root); await flush(); };
 
@@ -125,7 +122,7 @@ describe("chips, rows and picker", () => {
   });
   test("a material row names its preset cleanly in the text, the tooltip and the accessible name", async () => {
     seed("ok");
-    store.plates = store.plates.map((p, i) => (i ? p : { ...p, slots: p.slots.map((s, j) => (j ? s : { ...s, preset: "_local/spooler/PLA (#12) Silk @Snapmaker U1" })) }));
+    store.plates = store.plates.map((p, i) => (i ? p : { ...p, slots: p.slots.map((s, j) => (j ? s : { ...s, preset: "_local/shop/PLA (#12) Silk @Snapmaker U1" })) }));
     await mount(PlateList);
     root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
     const row = root.querySelector(".mrow")!;
@@ -164,7 +161,7 @@ describe("chips, rows and picker", () => {
     expect(selected()).toBe("general");
   });
   test("a cost taken from the OrcaSlicer preset says so, and what to do instead", async () => {
-    seed("noSpoolman");
+    seed("presetPrices");
     await mount(PlateList);
     root.querySelector<HTMLButtonElement>(".chip")!.click(); await flush();
     expect(root.querySelector(".mrow [data-priced-by]")?.textContent).toBe("Orca preset");

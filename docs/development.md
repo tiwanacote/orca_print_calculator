@@ -64,7 +64,7 @@ The script supports macOS only. Linux and Windows plugin paths are not verified.
 
 ## What the tests are
 
-Tests are mock-only (mock host, fixtures, a fake `orca` module, headless Chrome). Nothing has run against a real OrcaSlicer, Spoolman server, printer or camera. See [release.md](release.md#what-the-tests-cover-and-what-they-do-not).
+Tests are mock-only (mock host, fixtures, a fake `orca` module, headless Chrome). Nothing has run against a real OrcaSlicer, printer or camera. See [release.md](release.md#what-the-tests-cover-and-what-they-do-not).
 
 ## Store and README images
 

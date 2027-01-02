@@ -6,7 +6,6 @@ vi.mock("../src/bridge", async (orig) => ({ ...(await orig<typeof import("../src
 import { call } from "../src/bridge";
 import CostDefaults from "../src/components/settings/CostDefaults.vue";
 import PlateCard from "../src/components/plates/PlateCard.vue";
-import { refresh } from "../src/components/plates/refresh";
 import { foreignCurrency, saveSectionDefaults, useDefault } from "../src/components/costs/shared";
 import { t } from "../src/i18n";
 import { savedQuotes } from "../src/mock/fixtures";
@@ -94,16 +93,6 @@ describe("plate card", () => {
   test("a plate whose usage the file did not report is unknown weight", async () => {
     expect(await card(snap({ seconds: 60, secondsKnown: true, consumption: "missing" }))).toContain(t("breakdown.unknown.grams"));
   });
-});
-
-test("Refresh takes Spooler's mapping as the host reads it now", async () => {
-  load("ok");
-  const fresh = { url: "http://spoolman.example:7912", presetToFilament: { "Any PLA": 9 } };
-  vi.mocked(call).mockImplementation(async (cmd: string) => (cmd === "get_state" ? { host: S.store.host, plates: S.store.plates, spooler: fresh, spoolerLooked: ["x"], spoolerState: "running" } : {}) as never);
-  await refresh();
-  expect(S.store.spooler).toEqual(fresh);
-  expect(S.store.spoolerState).toBe("running");
-  vi.mocked(call).mockImplementation(async () => ({}) as never);
 });
 
 test("plate totals: unreported usage is unknown, a zero plate is 0 g, an unflagged saved 0 s is unknown", async () => {

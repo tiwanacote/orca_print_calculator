@@ -4,7 +4,6 @@ import { createOrcaApp as createApp } from "../src/orcaUi";
 import { defaultSettings, mergeSettings, newDraft } from "../src/state/defaults";
 import { setLocale } from "../src/i18n";
 import { buildScenario, type ScenarioName } from "../src/mock/scenarios";
-import { spoolman } from "../src/mock/fixtures";
 import { openQuote } from "../src/state/quotes";
 import { acceptQuotes, derived, store } from "../src/state/store";
 import type { Draft, Settings } from "../src/state/types";
@@ -17,8 +16,6 @@ export function load(name: ScenarioName, edit: { settings?: (s: Settings) => Set
   if (edit.settings) store.settings = edit.settings(store.settings);
   store.plates = state.plates;
   acceptQuotes(state.quotes ?? null);
-  store.spooler = state.spooler ?? null;
-  store.spoolman = name === "noSpoolman" ? { state: "unset", data: { currency: null, filaments: [], spools: [] }, error: null } : { state: "ok", data: spoolman(), error: null };
   store.settings = { ...store.settings, currency: "BRL" };
   store.draft = newDraft(store.settings);
   if (name === "savedQuote" && store.quotes[0]) openQuote(store.quotes[0].id);

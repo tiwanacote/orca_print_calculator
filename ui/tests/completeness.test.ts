@@ -30,7 +30,7 @@ const roundTrip = (q: SavedQuote): SavedQuote => parseQuotes(JSON.parse(JSON.str
 
 describe("F01: unknown stays unknown after saving", () => {
   test("save, reopen, reload from disk and duplicate keep the block and the not-counted list", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.quotes = [];
     store.plates = unknownPlate();
     expect(exportBlock()).toBe("quote.blockedUnknown");
@@ -59,7 +59,7 @@ describe("F01: unknown stays unknown after saving", () => {
   });
 
   test("the list's CSV, the list's print and the preview refuse an incomplete record with a reason and a way to fix it", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.quotes = [];
     store.plates = unknownPlate();
     const q = (await saveQuote())!;
@@ -147,25 +147,25 @@ describe("F01: legitimate zeros survive, legacy zeros are read conservatively", 
 
 describe("F02: a plate with no consumption data is not free material", () => {
   test("time without slots is flagged, blocks every output, and says what is missing", () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.plates = [{ ...store.plates[0]!, seconds: 3600, slots: [], consumption: "missing" }];
     expect(notCounted.value).toContainEqual({ kind: "consumption", plate: 1 });
     expect(exportBlock()).toBe("quote.blockedUnknown");
   });
   test("an older host (no consumption field) with no slots is treated the same", () => {
-    load("noSpoolman");
+    load("presetPrices");
     const { consumption: _drop, ...rest } = store.plates[0]!;
     store.plates = [{ ...rest, seconds: 3600, slots: [] }];
     expect(exportBlock()).toBe("quote.blockedUnknown");
   });
   test("a file that states zero use is a confirmed zero and may be exported", () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.plates = [{ ...store.plates[0]!, seconds: 3600, slots: [], consumption: "zero" }];
     expect(notCounted.value.some((n) => n.kind === "consumption")).toBe(false);
     expect(exportBlock()).toBe("");
   });
   test("it survives save and reload as missing", async () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.quotes = [];
     store.plates = [{ ...store.plates[0]!, seconds: 3600, slots: [], consumption: "missing" }];
     const q = (await saveQuote())!;
@@ -173,7 +173,7 @@ describe("F02: a plate with no consumption data is not free material", () => {
     expect(savedExportBlock(roundTrip(q))).toBe("quote.blockedUnknown");
   });
   test("the not-counted sentence names the plate", () => {
-    load("noSpoolman");
+    load("presetPrices");
     store.plates = [{ ...store.plates[0]!, slots: [], consumption: "missing" }];
     expect(t("notCounted.consumption", { n: 1 })).toContain("filament use of plate 1");
   });

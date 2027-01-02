@@ -163,14 +163,13 @@ describe("settings migration junk", () => {
     expect(migrateSettings(raw)).toBeNull();
   });
   test("bad scalars and nested groups are reset and named", () => {
-    const raw = { currency: "eur", language: "xx", sheet: 5, spoolman: { url: 1, refreshS: 5 }, ui: { open: { a: "yes" } }, defaults: { failureBp: 9999, pretty: "x" } };
+    const raw = { currency: "eur", language: "xx", sheet: 5, ui: { open: { a: "yes" } }, defaults: { failureBp: 9999, pretty: "x" } };
     const s = mergeSettings(raw, base);
     expect(s.currency).toBe(base.currency);
     expect(s.language).toBe(base.language);
     expect(s.sheet).toEqual(base.sheet);
-    expect(s.spoolman).toEqual(base.spoolman);
     expect(s.defaults.failureBp).toBe(base.defaults.failureBp);
-    expect(resetNames(raw)).toEqual(expect.arrayContaining(["currency", "language", "sheet", "spoolman.url", "spoolman.refreshS", "ui.open", "failureBp", "pretty"]));
+    expect(resetNames(raw)).toEqual(expect.arrayContaining(["currency", "language", "sheet", "ui.open", "failureBp", "pretty"]));
   });
   test("a defaultChannelId that names no channel falls back to the first", () => {
     expect(mergeSettings({ defaultChannelId: "ghost" }, base).defaultChannelId).toBe(base.channels[0]!.id);

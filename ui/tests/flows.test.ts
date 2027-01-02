@@ -1,5 +1,5 @@
 // Whole-app flows through the real bridge and the dev mock host (no Orca): calculator -> save -> Quotes -> open -> edit ->
-// close dirty -> Undo -> save -> reopen -> export; an incomplete quote; an offline Spoolman; Extras and Settings; pt-BR.
+// close dirty -> Undo -> save -> reopen -> export; an incomplete quote; Extras and Settings; pt-BR.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { h, nextTick, type App as VueApp } from "vue";
 import { createOrcaApp as createApp } from "../src/orcaUi";
@@ -168,28 +168,13 @@ describe("incomplete quote", () => {
   });
 });
 
-describe("offline Spoolman", () => {
-  test("Quotes, Extras and Settings still open", async () => {
-    const el = await boot("offline");
-    await tick(9000); // the mock Spoolman times out
-    expect(store.spoolman.state).toBe("offline");
-    expect(el.querySelector("[data-spoolman-offline]")).not.toBeNull();
-    for (const [name, sel] of [["Quotes", "#quotes-title"], ["Extras and stock", "main.stock"], ["Settings", "main.settings"]] as const) {
-      tab(el, name).click();
-      await tick();
-      expect(el.querySelector(sel), name).not.toBeNull();
-    }
-    expect(el.querySelector("main.stock")?.textContent ?? el.textContent).toContain("Spoolman");
-  });
-});
-
 describe("Extras and Settings", () => {
   test("Extras: add an extra to the catalog and see it in the list; Settings: language lives here and changes the whole UI", async () => {
     const el = await boot("ok");
     tab(el, "Extras and stock").click();
     await tick();
     expect(el.querySelector("main.stock [data-view-title]")?.textContent).toBe("Extras and stock");
-    expect(el.querySelector("[data-testid=filament-table]")).not.toBeNull(); // Spoolman is ok: the stock table is there
+    expect(el.querySelectorAll("main.stock .oui-panel")).toHaveLength(1); // no filament stock: a filament is a cost, in Settings
     tab(el, "Settings").click();
     await tick();
     const lang = [...el.querySelectorAll("select")].find((s) => s.getAttribute("aria-label") === "Language" || s.id.includes("lang") || s.closest("[id*=language]"));
@@ -200,55 +185,13 @@ describe("Extras and Settings", () => {
     expect(el.querySelector("header select")).toBeNull(); // not duplicated in the header
     expect(document.documentElement.lang).toBe("pt-BR");
   });
-  test("pt-BR first run at the header: tabs, no language select, the printer and Spoolman chips keep full text for assistive tech", async () => {
+  test("pt-BR first run at the header: tabs, no language select, the currency guessed from the language", async () => {
     const el = await boot("firstRun");
     setLanguage("pt-BR");
     await tick();
     const names = [...el.querySelectorAll<HTMLElement>("header [role=tab]")].map(tabName);
     expect(names).toEqual(["Calculadora", "Orçamentos", "Extras e estoque", "Ajustes"]);
     expect(el.querySelector("header select")).toBeNull();
-    const sp = [...el.querySelectorAll<HTMLElement>("header .chip")].find((c) => /Spoolman/.test(c.getAttribute("aria-label") ?? ""));
-    expect(sp?.getAttribute("title")).toBe("Spoolman não configurado");
   });
 });
 
-describe("Extras and stock, Spoolman states", () => {
-  test("a configured Spoolman that is offline gets a retry, not the first-time setup", async () => {
-    const el = await boot("offline");
-    await tick(9000);
-    tab(el, "Extras and stock").click();
-    await tick();
-    const off = el.querySelector("[data-stock-offline]")!;
-    expect(off.textContent).toContain("Spoolman isn't responding, so filament stock can't be shown.");
-    expect(off.textContent).not.toContain("192.168.1.10"); // the address stays in Settings
-    expect(el.textContent).not.toContain("Connect Spoolman to see");
-    expect(off.querySelectorAll("button")).toHaveLength(3); // Retry, Settings, Close
-    (off.querySelector('[aria-label="Close"]') as HTMLButtonElement).click();
-    await tick();
-    expect(el.querySelector("[data-stock-offline]")).toBeNull();
-    await tick(70_000); // the retry poll (connecting, then offline again) keeps it down: it stays closed
-    expect(el.querySelector("[data-stock-offline]")).toBeNull();
-  });
-  test("a closed outage notice shows again when Spoolman answers and later goes down again", async () => {
-    const el = await boot("offline");
-    await tick(9000);
-    tab(el, "Extras and stock").click();
-    await tick();
-    (el.querySelector('[data-stock-offline] [aria-label="Close"]') as HTMLButtonElement).click();
-    await tick();
-    expect(el.querySelector("[data-stock-offline]")).toBeNull();
-    const down = store.spoolman;
-    store.spoolman = { ...down, state: "ok", error: null };
-    await tick();
-    store.spoolman = down; // same address, same error
-    await tick();
-    expect(el.querySelector("[data-stock-offline]")?.textContent).toContain("isn't responding");
-  });
-  test("never configured: the first-time setup stays", async () => {
-    const el = await boot("noSpoolman");
-    tab(el, "Extras and stock").click();
-    await tick();
-    expect(el.querySelector("[data-stock-offline]")).toBeNull();
-    expect(el.textContent).toContain("Connect Spoolman to see");
-  });
-});

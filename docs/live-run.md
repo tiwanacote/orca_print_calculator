@@ -19,8 +19,6 @@ Paths used below:
 - OrcaSlicer 2.5.0 (about box).
 - A project with 3 plates, multi-filament, on a non-Bambu printer (the spike used a Snapmaker U1). Save a copy
   first. Plates must differ in content so they can be told apart.
-- Optional: a Spoolman server reachable from this Mac, with a few spools. Optional: the Spooler plugin with some
-  presets.
 - Python 3.12 (`python3 --version`), `pnpm` on `PATH`. The build runs `pnpm install --frozen-lockfile`.
 - Remove the old spike first. It is a separate plugin and shares nothing, but two tabs confuse the log reading:
   Plugins dialog, select **Print Calc Spike**, disable it. To remove it, quit Orca and delete
@@ -61,7 +59,7 @@ patterns below as substrings. Where a pattern is not listed, copy what you saw i
 Do: launch Orca 2.5 with the 3-plate project not yet open. Open Plugins, find **orca_print_calculator**, confirm it
 is listed disabled, enable it with full access **off**.
 
-See: the permission prompt lists `threading` and a read grant for `<tmp>/orcaslicer_<uid>/orcaslicer_model/*`
+See: the permission prompt lists only a read grant for `<tmp>/orcaslicer_<uid>/orcaslicer_model/*`
 (on this Mac `<tmp>` is `$TMPDIR`; run `echo $TMPDIR` and compare). One combined prompt, accept it.
 Check that the plugin data folder exists afterwards and note its real name.
 
@@ -148,23 +146,21 @@ See: (a) to (c) show the stale banner. Source reading says (d), (e) and (f) fire
 **expected not to appear**. Record what you see for each.
 Confirms: Q6 (stale marking and its blind spots).
 
-### 10. Spoolman connect
+### 10. Filament list
 
-Do: Settings, enter the Spoolman URL, connect.
+Do: in Settings › Costs › Filament enter a general cost and add two filaments, one with a price and one without. Slice two plates that
+load the same filament. On one of them press its name, **Change**, and choose the one with a price.
 
-See: one host prompt for the Spoolman address, once. Currency switches to the server's. Slots match via Spooler
-presets. Then force each fallback in turn and watch the slot's source label: the `(#ID)` name rule, the filament
-note, a manual pick, the preset `filament_cost`. Hand-check one slot: spool price / weight * grams.
-Log: no host name appears in the log by design; failure shows `spoolman_fetch failed: <code>`.
-Watch for `spoolman_fetch failed: denied` repeating after you allowed access: that means the grant from the UI-thread probe did not cover the worker's later requests.
-Confirms: Q5; checklist C10.
+See: both plates take that filament and its price, and OrcaSlicer asks for no permission. Hand-check one slot: price per kg × grams ÷
+1000. Slice again: the choice stays. Choose **General cost**: both go back to it. Empty the general cost: both take the preset's
+`filament_cost` and say "Orca preset".
 
-### 11. Spoolman unreachable
+### 11. The same filament for another order
 
-Do: stop Spoolman, press connect or refresh.
+Do: choose the filament again, change its price in **Costs › Filament**, and save the quote. Change that filament in Settings, quit
+Orca, relaunch, open the quote.
 
-See: offline state, costs fall back to preset `filament_cost` and say so.
-Log: `spoolman_fetch failed: <code>`. After `denied` the host runs one short (about 5 s) `/api/v1/info` probe on the UI thread so the prompt can appear.
+See: the quote has the brand, color name and price it was saved with. **Use current slice** keeps them.
 
 ### 12. Watts edit persists
 
@@ -235,7 +231,7 @@ not at file open).
 Log: `export stashed` then `plate K captured` after you select a plate, or nothing.
 Confirms: Q3.
 
-Also check that the plugin data folder is under `orca_plugins/plugin_data/` (C13; Spooler detection relies on it).
+Also check that the plugin data folder is under `orca_plugins/plugin_data/` (C13).
 
 ### 18. Dark and light toggle
 
@@ -307,10 +303,9 @@ From the host author, verbatim. Fill the Result column (pass, fail, not seen) du
 | C7 | A slice-complete with code `Warn` always means cancelled. Any code other than `Ok` drops the plate update. | 6 | |
 | C8 | Plate-deleted events carry the deleted plate's index. If the index is -1, I mark every plate stale instead of shifting. | 7 | |
 | C9 | The page gets lifecycle events before its tab is first opened (spike step 2). If not, slices made before opening the tab are lost. | 3 | |
-| C10 | A network request denied on a background thread arrives as `PermissionError` (mapped to the `denied` code), and a prompt answered on the UI thread then covers the whole host. | 10, 11 | |
 | C11 | In a real `.gcode.3mf`, `project_settings.config` is JSON lists, and the `<filament id>` values in `slice_info` start at 1. | 16 | |
 | C12 | OrcaSlicer leaves no picture of a plate where the plugin can read one: two slices of 2.5.4 on Windows (Bambu Lab A1) had no `plate_N.png` beside the temp G-code and no `; thumbnail` block in it (a Snapmaker U1 one has the block). The page draws the pieces instead, from `ModelVolume.mesh()`. | "A picture of each plate" below | Read on disk, 2.5.4. The drawing was never run in Orca. |
-| C13 | A plugin's storage folder sits under `<datadir>/orca_plugins/...`. Spooler detection relies on that to find the Orca data folder. | 17 | Source, not a live run (v2.5.3): the storage folder is under `data_dir()/orca_plugins`, and `data_dir()` is a globally allowed read/write root for plugins (`PluginAuditManager::install_hook`), so Spooler's files there need no grant. Pass from source. |
+| C13 | A plugin's storage folder sits under `<datadir>/orca_plugins/...`. | 17 | Source, not a live run (v2.5.3): the storage folder is under `data_dir()/orca_plugins`, and `data_dir()` is a globally allowed read/write root for plugins (`PluginAuditManager::install_hook`). Pass from source. |
 | C14 | Orca keeps one temp G-code path per plate for the plate's lifetime (spike §2), so a path seen before is paired with its own plate even when another plate is selected when the job completes. Neither export event carries a plate index (spike §2: `index` is -1), so a path not seen before goes to the plate that was selected when the job's `SliceStarted` fired (tracked on the UI thread from `PlateSelected`), never to the plate selected at completion; with no plate known, the slice is not recorded (log: `the sliced plate is unknown`). Check: start the first slice of plate 1, select plate 2 before it ends; the numbers land on plate 1. The path map is cleared on `PlateCreated` (a plate inserted before others may renumber them without `PlateDeleted`). | 4, 5 | Source, not a live run (v2.5.3): `PartPlate::get_tmp_gcode_path` makes the path once per plate (`.<pid>.<counter>.gcode`) and keeps it in `m_tmp_gcode_path`; the name carries a global counter, not the plate index. Pass from source. |
 | C15 | A user "Export G-code" fires `GCodeExportFinished` with a path outside the temp tree. It is never read (log: `export outside Orca's temp tree (user export?); not read`), and exports older than 120 s or beyond the last 8 are dropped before pairing. | 8 | |
 | C16 | Orca has no plate move/reorder event. `PlateCreated` marks every plate stale; reordering plates by drag is not detected until the next slice. `PlateDeleted` pushes `plates` with `deleted: <index>`. | 7 | |
@@ -377,7 +372,7 @@ Record the exact version (`pyproject.toml`) and the SHA-256 of the wheel you ins
 
 1. A slice whose G-code has a time but no filament use (rare; a post-processor can strip the weight lines): the plate shows "filament use of plate N" as not counted and Print/CSV stay unavailable.
 2. Save a draft with an unknown plate time, reopen it, duplicate it, restart Orca: it is still blocked in the calculator, in the quote list (CSV, Print) and in the preview.
-3. Remove the Spoolman address: prices and currency come from the preset or your manual values again.
+3. Empty the general cost in Settings › Costs: a slot with no filament chosen takes the preset's price and says so.
 4. Switch language with a money field on screen: same value, new punctuation.
 5. Open Quotes with the keyboard: focus lands on the title (confirm the screen reader announces it).
 
@@ -387,7 +382,7 @@ Record the exact version (`pyproject.toml`) and the SHA-256 of the wheel you ins
 2. Open a second Orca project while a quote has unsaved fields: the fields can be recovered with Undo (the old project's plates are not).
 3. pt-BR at 1100 and 1280 px, then Orca zoom 200%: all four tabs are whole, the current tab keeps its name, the Help button is visible.
 4. Slice with an unknown time: the price is neutral with "Incomplete", "See what's missing" moves focus to the list (confirm a screen reader announces it); the breakdown shows Energy and Printer wear as a dash.
-5. Stop Spoolman: the price names the profile prices, and Extras and stock offers Retry. Windows high contrast: focus rings and the current tab are visible.
+5. Windows high contrast: focus rings and the current tab are visible.
 6. A quote saved before the flags with a 0 g slot beside a positive one: it asks for "Confirm 0" for that slot (it is no longer read as a stated zero).
 
 ## Added by the Vue and UI foundation 6 migrations (not yet run in Orca)

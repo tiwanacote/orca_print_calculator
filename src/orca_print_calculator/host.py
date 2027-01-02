@@ -48,7 +48,7 @@ STASH_CAP = 8          # exports waiting for a SlicingJobComplete; a user "Expor
 STASH_MAX_AGE = 120    # seconds; an older export is not this job's
 # The picture of a plate. The page draws it from the pieces' triangles, read one call at a time on OrcaSlicer's UI thread
 # (its bulk arrays need numpy, which this plugin does not install): a plate over any of these limits has no picture.
-SHAPE_READ = 200_000        # triangles read for one plate; copies of a piece are read once
+SHAPE_READ = 600_000        # triangles read for one plate; copies of a piece are read once. The page draws no more in a row
 SHAPE_DRAWN = 1_000_000     # triangles drawn for one plate, copies included
 SHAPE_TIME = 1.0            # seconds the reading may hold the window
 SHAPES_CAP = 64 * 1024 * 1024  # characters kept for all plates; over it the oldest go
@@ -286,7 +286,7 @@ def _read(count, item, kind, end):
     out = array(kind)
     for i in range(count):
         if i % 4096 == 0 and clock() > end:
-            raise TimeoutError("the pieces took too long to read")
+            raise TimeoutError("the pieces took too long to read: %d of %d in the last list" % (i, count))
         out.extend(item(i))
     return base64.b64encode(out.tobytes()).decode("ascii")
 

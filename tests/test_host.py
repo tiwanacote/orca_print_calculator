@@ -511,6 +511,10 @@ class Capture(HostCase):
             self.assertIsNotNone(self.sliced_parts(0, objects))
             self.assertIsNone(self.shape())
 
+    def test_a_detailed_piece_has_a_shape(self):
+        self.sliced_parts(0, [model_object("Assembly", [0], facets=225_154)])   # a real one, over the first limit of 200,000
+        self.assertEqual(len(base64.b64decode(self.shape()["meshes"][0]["t"])), 225_154 * 12)
+
     def test_a_mesh_that_fails_or_takes_too_long_leaves_the_plate_without_a_picture(self):
         def broken(facets):
             raise RuntimeError("no mesh")

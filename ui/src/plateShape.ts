@@ -18,7 +18,11 @@ const PLAIN = "#9A9AA2"; // a filament with no colour
 const MOST = 600_000; // triangles in the picture of a row: more would freeze the page for seconds
 type Vec = [number, number, number];
 
-const bytes = (b64: string): ArrayBuffer => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
+function bytes(b64: string): ArrayBuffer { // a plain loop: Uint8Array.from takes ten times as long, and a detailed piece has megabytes
+  const raw = atob(b64), out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out.buffer;
+}
 const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
